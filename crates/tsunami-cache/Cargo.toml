@@ -1,0 +1,9 @@
+[package]
+name = "tsunami-cache"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+tsunami-core = { path = "../tsunami-core" }
+serde.workspace = true

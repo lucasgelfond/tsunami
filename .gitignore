@@ -1,0 +1,6 @@
+/target
+/web/pkg
+node_modules
+.DS_Store
+*.tsu
+*.gguf

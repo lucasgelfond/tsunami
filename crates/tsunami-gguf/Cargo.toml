@@ -1,0 +1,10 @@
+[package]
+name = "tsunami-gguf"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+tsunami-core = { path = "../tsunami-core" }
+serde.workspace = true
+serde_json.workspace = true

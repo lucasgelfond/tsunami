@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Tsunami — WebGPU + OPFS MoE Streaming Harness</title>
+  <style>
+    body { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; max-width: 860px; margin: 2rem auto; padding: 0 1rem; background: #0b0f14; color: #e6edf3; }
+    button { background: #238636; color: #fff; border: 0; padding: 0.6rem 1rem; border-radius: 6px; cursor: pointer; font-family: inherit; margin-right: 0.5rem; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    input { background: #161b22; color: #e6edf3; border: 1px solid #30363d; padding: 0.55rem; width: 100%; border-radius: 6px; font-family: inherit; margin: 0.5rem 0; }
+    pre { background: #161b22; border: 1px solid #30363d; padding: 1rem; border-radius: 6px; overflow-x: auto; font-size: 13px; line-height: 1.45; }
+    .row { margin: 1rem 0; }
+  </style>
+</head>
+<body>
+  <h1>Tsunami</h1>
+  <p>Seismic-free Rust + WebGPU + OPFS streaming engine for MoE, dense, and looped transformers.</p>
+
+  <div class="row">
+    <button id="btn-probe">1. Probe WebGPU + OPFS</button>
+    <button id="btn-bench" disabled>2. Run Synthetic OPFS→WebGPU MoE Benchmark</button>
+  </div>
+
+  <div class="row">
+    <label for="gguf-url">Inspect any Hugging Face GGUF header (Range request → Tsunami RepackPlan):</label>
+    <input id="gguf-url" placeholder="https://huggingface.co/.../resolve/main/model.gguf" />
+    <button id="btn-plan" disabled>Plan GGUF → .tsu Repack</button>
+  </div>
+
+  <pre id="log">Click "1. Probe WebGPU + OPFS" to start.</pre>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
