@@ -3,10 +3,12 @@ import initWasm, {
   plan_gguf_repack_json,
 } from './pkg/tsunami_webgpu.js';
 import { probeHardware, PagedMoeRunner } from './webgpu-runtime.js';
+import { benchWebNnMlp } from './webnn-backend.js';
 
 const logEl = document.getElementById('log');
 const btnProbe = document.getElementById('btn-probe');
 const btnBench = document.getElementById('btn-bench');
+const btnWebnn = document.getElementById('btn-webnn');
 const btnPlan = document.getElementById('btn-plan');
 const urlInput = document.getElementById('gguf-url');
 
@@ -42,7 +44,9 @@ btnProbe.onclick = async () => {
     await initWasm();
     state = await probeHardware(opfsCall);
     log(JSON.stringify(state.profile, null, 2));
+    log(`WebNN: ${state.webnn.note}`);
     btnBench.disabled = false;
+    btnWebnn.disabled = !state.webnn.available;
     btnPlan.disabled = false;
   } catch (err) {
     log(`ERROR: ${err}`);
@@ -112,6 +116,27 @@ btnBench.onclick = async () => {
   const mbMoved = (8 * topK * slotStrideBytes) / 1048576;
   log(`8 MoE layer steps (B=${batchTokens}, topK=${topK}, ${mbMoved.toFixed(1)} MiB streamed):`);
   log(`  total: ${totalMs.toFixed(1)} ms | OPFS read: ${totalReadMs.toFixed(1)} ms | effective: ${(mbMoved / (totalMs / 1000)).toFixed(0)} MiB/s`);
+};
+
+btnWebnn.onclick = async () => {
+  if (!state?.webnn?.available) return;
+  const preferred = state.webnn.devices.includes('npu')
+    ? 'npu'
+    : state.webnn.devices.includes('gpu')
+      ? 'gpu'
+      : state.webnn.devices[0];
+  log(`\n--- Running Experimental WebNN MLP Benchmark (device=${preferred}) ---`);
+  try {
+    const res = await benchWebNnMlp(state.webnn.contexts[preferred], {
+      batch: 1,
+      hidden: 1024,
+      inter: 2048,
+      iterations: 20,
+    });
+    log(`WebNN (${preferred}): compile=${res.compileMs.toFixed(1)} ms | avg step=${res.avgStepMs.toFixed(2)} ms (${res.iterations} iters)`);
+  } catch (err) {
+    log(`WebNN ERROR: ${err}`);
+  }
 };
 
 btnPlan.onclick = async () => {

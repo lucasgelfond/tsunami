@@ -462,7 +462,18 @@ impl ModelSpec {
     }
 }
 
-/// Hardware capabilities probed in the browser (WebGPU + storage estimate) or host.
+/// Pluggable backend family (swappable across WebGPU, experimental WebNN, and future native Metal/ANE).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum BackendKind {
+    WebGpu,
+    WebNnNpu,
+    WebNnGpu,
+    Metal,
+    AneCoreMl,
+    CpuRef,
+}
+
+/// Hardware capabilities probed in the browser (WebGPU + optional WebNN + OPFS) or native host.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct HardwareProfile {
     pub adapter_name: String,
@@ -471,6 +482,9 @@ pub struct HardwareProfile {
     pub supports_f16: bool,
     pub supports_subgroups: bool,
     pub supports_subgroup_matrix: bool,
+    pub webnn_available: bool,
+    pub webnn_devices: Vec<String>,
+    pub webnn_webgpu_interop: bool,
     pub vram_budget_bytes: u64,
     pub ram_budget_bytes: u64,
     pub opfs_quota_bytes: u64,
@@ -486,6 +500,9 @@ impl Default for HardwareProfile {
             supports_f16: true,
             supports_subgroups: true,
             supports_subgroup_matrix: false,
+            webnn_available: false,
+            webnn_devices: Vec::new(),
+            webnn_webgpu_interop: false,
             vram_budget_bytes: 2 * 1024 * 1024 * 1024,
             ram_budget_bytes: 1024 * 1024 * 1024,
             opfs_quota_bytes: 32 * 1024 * 1024 * 1024,
@@ -494,15 +511,24 @@ impl Default for HardwareProfile {
     }
 }
 
-/// Trait boundary for compute backends (WebGPU primary, CPU reference for tests,
-/// future WebNN/CoreML drafter sidecar if WebNN ships).
+/// Swappable compute backend boundary (`tsunami-webgpu`, `tsunami-webnn`, `tsunami-metal`, `tsunami-ane`).
 pub trait ComputeBackend {
     type Buffer;
     type Error: core::fmt::Debug;
 
+    fn kind(&self) -> BackendKind;
     fn allocate_buffer(&mut self, byte_len: u64) -> Result<Self::Buffer, Self::Error>;
     fn write_buffer(&mut self, buf: &mut Self::Buffer, offset: u64, data: &[u8]) -> Result<(), Self::Error>;
     fn read_buffer(&self, buf: &Self::Buffer, offset: u64, out: &mut [u8]) -> Result<(), Self::Error>;
+}
+
+/// Swappable speculative / MTP drafter sidecar (e.g. WebNN NPU in Chrome Canary, Core ML ANE on iOS/Mac,
+/// or small WebGPU/Metal draft model) returning `k` candidate token IDs for parallel target verification.
+pub trait DrafterBackend {
+    type Error: core::fmt::Debug;
+
+    fn kind(&self) -> BackendKind;
+    fn draft_tokens(&mut self, context_tail: &[u32], k: usize) -> Result<Vec<u32>, Self::Error>;
 }
 
 /// Quantize `f32` values into GGML `Q4_0` blocks (32 elements -> 18 bytes: f16 scale + 16 packed nibbles).

@@ -1,5 +1,7 @@
 // WebGPU device profiler, double-buffered staging ring, and slot-mapped MoE runner.
 
+import { probeWebNN } from './webnn-backend.js';
+
 export async function probeHardware(opfsCall) {
   if (!navigator.gpu) {
     throw new Error('WebGPU is not available in this browser');
@@ -38,6 +40,8 @@ export async function probeHardware(opfsCall) {
     measuredMbS = 0;
   }
 
+  const webnn = await probeWebNN(device);
+
   const profile = {
     adapter_name: info.description || info.architecture || info.vendor || 'webgpu-adapter',
     max_buffer_size: adapter.limits.maxBufferSize,
@@ -45,13 +49,16 @@ export async function probeHardware(opfsCall) {
     supports_f16: features.includes('shader-f16'),
     supports_subgroups: features.includes('subgroups'),
     supports_subgroup_matrix: adapter.features.has('chromium-experimental-subgroup-matrix'),
+    webnn_available: webnn.available,
+    webnn_devices: webnn.devices,
+    webnn_webgpu_interop: webnn.webgpuInterop,
     vram_budget_bytes: Math.min(adapter.limits.maxBufferSize, 2 * 1024 * 1024 * 1024),
     ram_budget_bytes: 1024 * 1024 * 1024,
     opfs_quota_bytes: est.quota ?? 0,
     measured_opfs_read_mb_s: measuredMbS,
   };
 
-  return { adapter, device, profile };
+  return { adapter, device, webnn, profile };
 }
 
 export class PagedMoeRunner {
