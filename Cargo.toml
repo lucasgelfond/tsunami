@@ -6,6 +6,7 @@ members = [
     "crates/tsunami-cache",
     "crates/tsunami-scheduler",
     "crates/tsunami-webgpu",
+    "crates/tsunami-ane",
 ]
 
 [workspace.package]

@@ -105,6 +105,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "tsunami-ane"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "tsunami-core",
+]
+
+[[package]]
 name = "tsunami-cache"
 version = "0.1.0"
 dependencies = [
