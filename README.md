@@ -1,5 +1,5 @@
 <p align="center">
-  <img alt="tsunami" src="assets/hero-banner.png" width="320">
+  <img alt="TSUNAMI" src="assets/hero-banner.svg" width="340">
 </p>
 
 <p align="center">
