@@ -412,4 +412,95 @@ mod tests {
             .all(|op| matches!(op, TransferOp::PromoteRamToVram { .. })));
         assert_eq!(cache.stats.prefetch_hits, 2);
     }
+
+    #[test]
+    fn rejects_step_exceeding_vram_capacity_and_all_pinned_pressure() {
+        let mut cache = ExpertCache::new(2, 2);
+
+        // Exceeding total VRAM capacity in one step must fail cleanly without mutating slots.
+        let too_many = [ExpertId::new(0, 0), ExpertId::new(0, 1), ExpertId::new(0, 2)];
+        let err = cache.resolve_step(&too_many, None, None, 0).unwrap_err();
+        assert!(err.contains("exceeding VRAM slot pool"));
+        assert_eq!(cache.stats.total_lookups(), 0);
+
+        // Pin all 2 VRAM slots, then request a 3rd without calling `unpin_all()`.
+        cache
+            .resolve_step(&[ExpertId::new(0, 0), ExpertId::new(0, 1)], None, None, 0)
+            .unwrap();
+        let pin_err = cache
+            .resolve_step(&[ExpertId::new(0, 2)], None, None, 0)
+            .unwrap_err();
+        assert!(pin_err.contains("pinned"));
+        // Existing pinned experts must remain intact in VRAM.
+        assert!(cache.vram_slot_of(ExpertId::new(0, 0)).is_some());
+        assert!(cache.vram_slot_of(ExpertId::new(0, 1)).is_some());
+    }
+
+    #[test]
+    fn deduplicates_step_experts_and_supports_zero_ram_tier() {
+        let mut cache = ExpertCache::new(2, 0);
+        let dup = [
+            ExpertId::new(0, 3),
+            ExpertId::new(0, 3),
+            ExpertId::new(0, 7),
+            ExpertId::new(0, 3),
+        ];
+        let res = cache.resolve_step(&dup, None, Some(1), 4).unwrap();
+        assert_eq!(res.slot_assignments.len(), 2);
+        assert_eq!(res.required_transfers.len(), 2);
+        assert!(res.prefetch_transfers.is_empty());
+        cache.unpin_all();
+
+        // Re-touch expert (0,3) so freq >= 2, then evict; with ram_capacity=0, no DemoteVramToRam is emitted.
+        cache.resolve_step(&[ExpertId::new(0, 3)], None, None, 0).unwrap();
+        cache.unpin_all();
+        let evict_res = cache
+            .resolve_step(&[ExpertId::new(1, 0), ExpertId::new(1, 1)], None, None, 0)
+            .unwrap();
+        assert!(!evict_res
+            .required_transfers
+            .iter()
+            .any(|op| matches!(op, TransferOp::DemoteVramToRam { .. })));
+        assert_eq!(cache.stats.evictions, 2);
+    }
+
+    #[test]
+    fn zipf_pressure_thrash_preserves_invariants_and_demotes_hot_experts() {
+        let mut cache = ExpertCache::new(5, 4);
+        let hot = [ExpertId::new(0, 0), ExpertId::new(0, 1)];
+        let mut demotions = 0usize;
+
+        for step in 0u16..200 {
+            let phase = (step / 25) % 2;
+            let warm_a = ExpertId::new(0, 2 + phase * 2);
+            let warm_b = ExpertId::new(0, 3 + phase * 2);
+            let cold = ExpertId::new((step % 6) + 1, (step * 7) % 16);
+            let req = [hot[0], hot[1], warm_a, warm_b, cold];
+            let res = cache.resolve_step(&req, None, Some(1), 2).unwrap();
+            for op in &res.required_transfers {
+                if matches!(op, TransferOp::DemoteVramToRam { .. }) {
+                    demotions += 1;
+                }
+            }
+            // Every requested expert must now have a distinct valid VRAM slot.
+            let mut used = HashSet::new();
+            for &(e, slot) in &res.slot_assignments {
+                assert!((slot as usize) < cache.vram_capacity());
+                assert_eq!(cache.vram_slot_of(e), Some(slot));
+                assert!(used.insert(slot), "duplicate VRAM slot assigned in one step");
+            }
+            cache.unpin_all();
+        }
+
+        // Verify internal index <-> slot table bijection after heavy thrashing.
+        let occupied = cache.vram_slots.iter().filter(|s| s.is_some()).count();
+        assert_eq!(occupied, cache.vram_index.len());
+        assert!(cache.stats.evictions > 50);
+        assert!(
+            cache.stats.vram_hit_rate() > 0.45,
+            "expected hot experts to stay resident in VRAM, hit rate={}",
+            cache.stats.vram_hit_rate()
+        );
+        assert!(demotions > 0, "expected warm victims to demote into RAM tier");
+    }
 }

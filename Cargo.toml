@@ -7,8 +7,11 @@ members = [
     "crates/tsunami-scheduler",
     "crates/tsunami-webgpu",
     "crates/tsunami-ane",
+    "crates/tsunami-coreml",
+    "crates/tsunami-ane-native",
     "crates/seismic-compat",
 ]
+exclude = ["crates/tsunami-magnitude"]
 
 [workspace.package]
 version = "0.1.0"

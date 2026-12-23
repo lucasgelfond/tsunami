@@ -1,0 +1,114 @@
+diff --git a/.changeset/feat-623-nanbeige-architecture.md b/.changeset/feat-623-nanbeige-architecture.md
+new file mode 100644
+index 0000000000..7d1fc6a8c2
+--- /dev/null
++++ b/.changeset/feat-623-nanbeige-architecture.md
+@@ -0,0 +1,5 @@
++---
++"@magnitudedev/cli": patch
++---
++
++Read `nanbeige` GGUFs (Nanbeige 4.3) as `llama` models that repeat their blocks; the norm between repeats is refused by name (#623).
+diff --git a/inference/engine/families/llama/src/family.rs b/inference/engine/families/llama/src/family.rs
+index 0a364d883b..cebb81a2d2 100644
+--- a/inference/engine/families/llama/src/family.rs
++++ b/inference/engine/families/llama/src/family.rs
+@@ -1,6 +1,6 @@
+ //! The strict `llama` feature set as a registered model family.
+ 
+-use crate::{inspect_components, FAMILY_ID};
++use crate::{inspect_components, FAMILY_ID, NANBEIGE};
+ use magnitude_artifacts::{gguf::Directory, PackageIdentity};
+ use magnitude_family_common::TextInput;
+ use magnitude_family_contracts::{
+@@ -15,7 +15,7 @@ impl ModelFamily for LlamaFamily {
+     }
+ 
+     fn architectures(&self) -> &'static [&'static str] {
+-        &[FAMILY_ID]
++        &[FAMILY_ID, NANBEIGE]
+     }
+ 
+     fn inspect(
+diff --git a/inference/engine/families/llama/src/lib.rs b/inference/engine/families/llama/src/lib.rs
+index cfa9b62629..8236c70954 100644
+--- a/inference/engine/families/llama/src/lib.rs
++++ b/inference/engine/families/llama/src/lib.rs
+@@ -34,6 +34,9 @@ use std::{error, fmt};
+ /// The family identity every definition this crate builds carries.
+ pub const FAMILY_ID: &str = "llama";
+ 
++/// The architecture of Nanbeige 4.3: `llama` run `num_loops` times over the same weights.
++pub const NANBEIGE: &str = "nanbeige";
++
+ /// A feature of a `llama` artifact outside the admitted set: an unknown
+ /// key, an admitted key given per layer, rope scaling, a tensor no admitted
+ /// role binds, or a head tied to the embedding.
+@@ -234,18 +237,27 @@ pub fn inspect_components(
+     projector: Option<&Directory>,
+     identity: PackageIdentity,
+ ) -> Result<ModelDefinition, Error> {
+-    match directory
++    let architecture = match directory
+         .value("general.architecture")
+         .and_then(Value::string)
+     {
+-        Some(FAMILY_ID) => {}
++        Some(architecture @ (FAMILY_ID | NANBEIGE)) => architecture,
+         architecture => return Err(Error::Architecture(architecture.map(str::to_owned))),
+-    }
++    };
+     if projector.is_some() {
+         return Err(Error::Projector);
+     }
+-    let m = Metadata::new(directory, FAMILY_ID);
++    let m = Metadata::new(directory, architecture);
+     m.reject_rope_scaling()?;
++    let loops = match architecture {
++        NANBEIGE => m.bounded_block_count("num_loops")?,
++        _ => 1,
++    };
++    // The decoder has no form for the output norm between loops.
++    if loops > 1 && !m.default_flag("skip_loop_final_norm", false)? {
++        let key = m.key("skip_loop_final_norm");
++        return Err(Error::Unadmitted(vec![Feature::UnknownMetadata(key)]));
++    }
+     let block_count = m.bounded_block_count("block_count")?;
+     let context_limit = m.integer("context_length")?;
+     let hidden = m.integer("embedding_length")?;
+@@ -385,7 +397,7 @@ pub fn inspect_components(
+                 norm: None,
+                 per_layer: None,
+             },
+-            blocks,
++            blocks: vec![blocks; loops as usize].concat(),
+             exit: ExitForm {
+                 norm: ExitNorm::Rms(rms(output_norm)),
+                 output,
+diff --git a/inference/engine/families/llama/tests/interpretation.rs b/inference/engine/families/llama/tests/interpretation.rs
+index 19906e5d06..bdb3c37acb 100644
+--- a/inference/engine/families/llama/tests/interpretation.rs
++++ b/inference/engine/families/llama/tests/interpretation.rs
+@@ -509,3 +509,22 @@ fn llama_operand_recipes_bind_legacy_marked_and_refuse_unresolved() {
+         "expected unresolved operand recipe error naming the tensor, got: {err}"
+     );
+ }
++
++#[test]
++fn nanbeige_repeats_the_blocks_and_refuses_the_norm_between_loops() {
++    let llama = minicpm5();
++    let mut nanbeige = llama.clone();
++    for entry in &mut nanbeige.metadata {
++        entry.name = entry.name.replace("llama.", "nanbeige.");
++    }
++    let architecture = Value::Scalar(Scalar::String("nanbeige".into()));
++    set_metadata(&mut nanbeige, "general.architecture", architecture);
++    set_metadata(&mut nanbeige, "nanbeige.num_loops", Value::Scalar(Scalar::Unsigned(2)));
++    let norm = Feature::UnknownMetadata("nanbeige.skip_loop_final_norm".into());
++    assert_eq!(inspect(&nanbeige), Err(Error::Unadmitted(vec![norm])));
++
++    let skip = Value::Scalar(Scalar::Bool(true));
++    set_metadata(&mut nanbeige, "nanbeige.skip_loop_final_norm", skip);
++    let blocks = inspect(&llama).unwrap().decoder.blocks;
++    assert_eq!(inspect(&nanbeige).unwrap().decoder.blocks, [blocks.clone(), blocks].concat());
++}

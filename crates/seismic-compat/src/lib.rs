@@ -677,7 +677,7 @@ mod tests {
         let ane_dev = Arc::new(ane::AneDevice::open(ane::AneRuntimeMode::MacOsAneNative));
         let ane_tc = ane_dev.toolchain();
         let mil_src = ProgramSource {
-            text: tsunami_ane::emit_ane_swiglu_mil(1024, 2048, 1),
+            text: tsunami_ane_native::emit_ane_swiglu_mil(1024, 2048, 1),
             entries: vec![ProgramEntry::named("main")],
         };
         let (ane_art, _) = ane_tc.compile(&mil_src).unwrap();

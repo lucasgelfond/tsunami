@@ -4,9 +4,7 @@ use std::process::Command;
 
 fn main() {
     println!("cargo::rustc-check-cfg=cfg(has_apple_coreml)");
-    println!("cargo::rustc-check-cfg=cfg(has_ane_native)");
     println!("cargo:rerun-if-changed=csrc/coreml_drafter.m");
-    println!("cargo:rerun-if-env-changed=ANE_NATIVE_DIR");
 
     let target_vendor = env::var("CARGO_CFG_TARGET_VENDOR").unwrap_or_default();
     let target_os = env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
@@ -26,12 +24,16 @@ fn main() {
             obj.to_str().unwrap(),
         ]);
 
-        // Pick matching Apple SDK for macOS / iOS / iOS simulator
+        let rust_target = env::var("TARGET").unwrap_or_default();
         let sdk_name = match target_os.as_str() {
             "ios" => {
-                if env::var("TARGET").unwrap_or_default().contains("sim") {
+                if rust_target.contains("sim") {
+                    cmd.args(["-target", "arm64-apple-ios18.0-simulator"]);
                     "iphonesimulator"
                 } else {
+                    let min_ios = env::var("IPHONEOS_DEPLOYMENT_TARGET")
+                        .unwrap_or_else(|_| "18.0".to_string());
+                    cmd.args(["-target", &format!("arm64-apple-ios{min_ios}")]);
                     "iphoneos"
                 }
             }
@@ -49,37 +51,24 @@ fn main() {
             }
         }
 
-        let status = cmd.status().expect("failed to invoke clang for coreml_drafter.m");
+        let status = cmd
+            .status()
+            .expect("failed to invoke clang for coreml_drafter.m");
         assert!(status.success(), "clang failed compiling csrc/coreml_drafter.m");
 
         let ar_status = Command::new("ar")
             .args(["rcs", lib.to_str().unwrap(), obj.to_str().unwrap()])
             .status()
             .expect("failed to invoke ar");
-        assert!(ar_status.success(), "ar failed archiving libtsunami_coreml_drafter.a");
+        assert!(
+            ar_status.success(),
+            "ar failed archiving libtsunami_coreml_drafter.a"
+        );
 
         println!("cargo:rustc-link-search=native={}", out_dir.display());
         println!("cargo:rustc-link-lib=static=tsunami_coreml_drafter");
         println!("cargo:rustc-link-lib=framework=CoreML");
         println!("cargo:rustc-link-lib=framework=Foundation");
         println!("cargo:rustc-cfg=has_apple_coreml");
-    }
-
-    // Optional macOS `paoloanzn/ane-native` integration (non-App-Store macOS direct ANE C/C++17 API).
-    if target_os == "macos" && env::var_os("CARGO_FEATURE_MACOS_ANE_NATIVE").is_some() {
-        let ane_dir = env::var("ANE_NATIVE_DIR")
-            .map(PathBuf::from)
-            .unwrap_or_else(|_| PathBuf::from("vendor/ane-native"));
-        if ane_dir.join("include").exists() {
-            println!("cargo:rustc-cfg=has_ane_native");
-            println!("cargo:rustc-link-search=native={}", ane_dir.join("build").display());
-            println!("cargo:rustc-link-lib=static=ane_native");
-            println!("cargo:rustc-link-lib=c++");
-        } else {
-            println!(
-                "cargo:warning=macos-ane-native enabled but {} not found; clone https://github.com/paoloanzn/ane-native.git and set ANE_NATIVE_DIR",
-                ane_dir.display()
-            );
-        }
     }
 }

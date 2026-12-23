@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Tsunami">
+  <rect width="128" height="128" rx="28" fill="#1d4ed8"/>
+  <g fill="none" stroke="#ffffff" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 18 71 C 36 71, 44 28, 70 28 C 89 28, 99 44, 91 59 C 88 64, 83 66, 80 64"/>
+    <path d="M 78 46 C 63 45, 56 61, 66 72 C 75 82, 92 81, 106 71"/>
+    <path d="M 28 92 C 44 83, 58 85, 70 93 C 81 100, 93 100, 102 94"/>
+  </g>
+</svg>

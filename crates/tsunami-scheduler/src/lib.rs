@@ -469,4 +469,126 @@ mod tests {
         assert_eq!(b2.steps[1].start_pos, 8);
         assert_eq!(b2.steps[1].input_tokens, vec![200]);
     }
+
+    #[test]
+    fn kv_pool_oom_defers_gracefully_and_reclaims_lru_prefix_blocks() {
+        // Tight pool: only 3 blocks of 4 tokens each (12 tokens total VRAM).
+        let mut sched = ContinuousBatchScheduler::new(3, 4, 1, 16, 4);
+
+        // Request 1 uses 2 blocks (8 prompt tokens -> 1 full prefix block + 1 partial block) and finishes on EOS.
+        let s1 = sched.add_request(vec![1, 2, 3, 4, 5], 4);
+        let b1 = sched.schedule_step();
+        assert_eq!(b1.steps.len(), 1);
+        sched.commit_tokens(s1, &[99], None); // seals prefix block [1,2,3,4], enters Decode
+        sched.commit_tokens(s1, &[2], Some(2)); // EOS -> finishes and releases blocks (block 0 stays cached at ref_count=0)
+        assert_eq!(sched.active_count(), 0);
+
+        // Request 2 hits cached prefix [1,2,3,4], and Request 3 asks for a brand-new 8-token prompt.
+        let s2 = sched.add_request(vec![1, 2, 3, 4, 6], 4);
+        let s3 = sched.add_request(vec![10, 11, 12, 13, 14], 4);
+        let b2 = sched.schedule_step();
+        // s2 needs 2 blocks (1 shared + 1 new = 2); s3 needs 2 more blocks -> total 4 > pool(3),
+        // so s3 must be gracefully deferred without panicking or corrupting s2!
+        assert_eq!(b2.steps.len(), 1);
+        assert_eq!(b2.steps[0].seq_id, s2);
+        assert_eq!(b2.steps[0].start_pos, 4); // prefix hit!
+
+        // Finish s2 -> frees blocks so s3 can now evict the LRU prefix block and run cleanly.
+        sched.commit_tokens(s2, &[50], None);
+        sched.commit_tokens(s2, &[2], Some(2));
+        assert_eq!(sched.active_count(), 1);
+
+        let b3 = sched.schedule_step();
+        assert_eq!(b3.steps.len(), 1);
+        assert_eq!(b3.steps[0].seq_id, s3);
+        assert_eq!(b3.steps[0].input_tokens, vec![10, 11, 12, 13, 14]);
+        sched.commit_tokens(s3, &[60], None);
+        sched.commit_tokens(s3, &[2], Some(2));
+        assert_eq!(sched.active_count(), 0);
+
+        // Zero-leak check: every block in the pool must now have ref_count == 0 and be allocatable again.
+        let mut allocated = Vec::new();
+        for _ in 0..3 {
+            allocated.push(sched.kv_pool.allocate_block().expect("all 3 blocks must be reclaimable"));
+        }
+        assert!(sched.kv_pool.allocate_block().is_none(), "pool of 3 blocks should now be exhausted");
+        sched.kv_pool.release_blocks(&allocated);
+    }
+
+    #[test]
+    fn opfs_prefix_checkpoint_restores_and_survives_eviction() {
+        let mut sched = ContinuousBatchScheduler::new(4, 4, 7, 16, 4);
+        let blk0 = [100u32, 101, 102, 103];
+        let blk1 = [104u32, 105, 106, 107];
+        let h0 = hash_prefix_block(PrefixHash(0), &blk0, 7);
+        let h1 = hash_prefix_block(h0, &blk1, 7);
+        sched.kv_pool.register_opfs_checkpoint(PrefixCheckpointEntry {
+            hash: h0,
+            block_tokens: blk0.to_vec(),
+            opfs_offset: 0,
+            byte_len: 4096,
+        });
+        sched.kv_pool.register_opfs_checkpoint(PrefixCheckpointEntry {
+            hash: h1,
+            block_tokens: blk1.to_vec(),
+            opfs_offset: 4096,
+            byte_len: 4096,
+        });
+
+        let mut prompt = Vec::new();
+        prompt.extend_from_slice(&blk0);
+        prompt.extend_from_slice(&blk1);
+        prompt.push(999);
+
+        let s1 = sched.add_request(prompt.clone(), 2);
+        let batch = sched.schedule_step();
+        assert_eq!(batch.opfs_prefix_restores.len(), 2);
+        assert_eq!(batch.steps[0].seq_id, s1);
+        assert_eq!(batch.steps[0].start_pos, 8);
+        assert_eq!(batch.steps[0].input_tokens, vec![999]);
+
+        // Second request sharing the same prefix hits VRAM directly (0 new OPFS restores).
+        let s2 = sched.add_request(prompt, 2);
+        let batch2 = sched.schedule_step();
+        assert!(batch2.opfs_prefix_restores.is_empty());
+        assert!(batch2.steps.iter().any(|st| st.seq_id == s2 && st.start_pos == 8));
+    }
+
+    #[test]
+    fn chunked_prefill_seals_blocks_across_batches_and_handles_speculative_eos() {
+        // max_batch_tokens = 4 forces a 9-token prompt across 3 prefill chunks (4 + 4 + 1).
+        let mut sched = ContinuousBatchScheduler::new(16, 4, 0, 4, 4);
+        let prompt = vec![1, 2, 3, 4, 5, 6, 7, 8, 9];
+        let s1 = sched.add_request(prompt.clone(), 8);
+
+        let c1 = sched.schedule_step();
+        assert_eq!(c1.steps[0].input_tokens, vec![1, 2, 3, 4]);
+        sched.commit_tokens(s1, &[], None);
+
+        let c2 = sched.schedule_step();
+        assert_eq!(c2.steps[0].start_pos, 4);
+        assert_eq!(c2.steps[0].input_tokens, vec![5, 6, 7, 8]);
+        sched.commit_tokens(s1, &[], None);
+
+        let c3 = sched.schedule_step();
+        assert_eq!(c3.steps[0].start_pos, 8);
+        assert_eq!(c3.steps[0].input_tokens, vec![9]);
+        sched.commit_tokens(s1, &[42], None);
+
+        // A new request with the same 8-token prefix must hit BOTH chunk-sealed blocks!
+        let mut prompt2 = prompt[..8].to_vec();
+        prompt2.push(77);
+        let s2 = sched.add_request(prompt2, 2);
+
+        // Speculative commit containing EOS in the middle stops generation early and frees s1.
+        sched.queue_draft_tokens(s1, vec![43, 999, 44]);
+        let dec = sched.schedule_step();
+        assert_eq!(dec.steps[0].seq_id, s1);
+        assert!(dec.steps[0].is_draft_verify);
+        sched.commit_tokens(s1, &[43, 999, 44], Some(999));
+        assert_eq!(sched.active_count(), 1); // s1 finished on EOS=999, s2 still active
+        let b_s2 = sched.schedule_step();
+        assert_eq!(b_s2.steps[0].seq_id, s2);
+        assert_eq!(b_s2.steps[0].start_pos, 8);
+    }
 }

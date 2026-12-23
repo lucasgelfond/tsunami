@@ -1,6 +1,10 @@
-# Tsunami
+<p align="center">
+  <img alt="tsunami" src="assets/hero-banner.png" width="320">
+</p>
 
-A lightweight, Seismic-free **Rust + WebGPU + OPFS** inference engine for running **sparse MoE, dense, hybrid, and looped (recurrent-depth) transformers** directly in the browser.
+<p align="center">
+  A lightweight <strong>TypeScript + Rust · WebGPU + WebNN / ANE + OPFS</strong> inference engine for running dense, hybrid, sparse MoE, and looped transformers with speculative decoding in the browser and natively on Apple Silicon.
+</p>
 
 ## Architecture
 
@@ -11,18 +15,37 @@ A lightweight, Seismic-free **Rust + WebGPU + OPFS** inference engine for runnin
 - **`crates/tsunami-webgpu`** — Hand-written WGSL compute kernels (including slot-mapped quantized MoE SwiGLU matmul) and `wasm-bindgen` bindings.
 - **`web/`** — Browser harness: dedicated OPFS `FileSystemSyncAccessHandle` worker, double-buffered WebGPU `MAP_WRITE` staging ring, hardware profiler, and interactive streaming benchmark.
 
+## Magnitude Integration & Vendored Patches
+
+Tsunami integrates with [Magnitude](https://github.com/magnitudedev/magnitude) through minimal, surgical seams rather than forking the engine (`crates/tsunami-magnitude`). While our upstream PRs are pending review, we vendor the exact patch series in [`patches/magnitude/`](./patches/magnitude/README.md) — we would love to upstream all of these cleanly:
+
+- **PR #646** (`0001-nanbeige-sentencepiece-tokenizer-pr646.patch`): SentencePiece BPE tokenizer for Nanbeige 4.3
+- **PR #647** (`0002-nanbeige-family-architecture-pr647.patch`): Nanbeige looped-Llama architecture recognition
+- **PR #814** (`0003-external-drafter-ane-pr814.patch`): `ExternalDrafter` seam for Core ML / ANE / WebNN drafters
+
+```bash
+# Populate vendor/magnitude with all 3 patches applied
+./patches/magnitude/apply.sh
+
+# Test the Magnitude + Tsunami bridge crate
+cargo test --manifest-path crates/tsunami-magnitude/Cargo.toml
+```
+
 ## Quick start
 
 ```bash
-# Run all native unit & end-to-end tests
+# TypeScript typecheck & unit tests (WebGPU + WebNN browser runtime in src/)
+npm run typecheck
+npm test
+
+# Run all native Rust unit & Core ML ANE parity tests
 cargo test --workspace
 
-# Check wasm32 build
-cargo check -p tsunami-webgpu --target wasm32-unknown-unknown
-
-# Build wasm package into web/pkg
-wasm-pack build crates/tsunami-webgpu --target web --out-dir ../../web/pkg
-
-# Serve web/ with COOP/COEP headers for SharedArrayBuffer + OPFS
+# Serve web/ + demo/ with COOP/COEP headers
 node web/serve.mjs
+
+# Record a sequential 3-way comparison video with Playwright + ffmpeg
+npm run bench:video                                                # LFM 3 1.7B (1-stream)
+node web/bench-video.mjs --model=lfm3 --streams=2 --prompts=4      # LFM 3 1.7B (2-stream)
+node web/bench-video.mjs --model=nanbeige --streams=2              # Nanbeige 4.3 3B (2-stream)
 ```

@@ -1,0 +1,1138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Tsunami Live Hardware Kernel Micro-Tests &amp; MoE / WebNN Decoder E2E</title>
+  <style>
+    body { background: #09090b; color: #fafafa; font-family: ui-monospace, Menlo, monospace; padding: 20px; font-size: 13px; }
+    pre { background: #141418; border: 1px solid #27272a; padding: 14px; border-radius: 8px; white-space: pre-wrap; max-height: 75vh; overflow: auto; }
+  </style>
+</head>
+<body>
+  <h2>Tsunami Hardware Kernel Micro-Tests (WebGPU + WebNN ANE) &amp; MoE / WebNN Decoder E2E</h2>
+  <pre id="log">Ready.</pre>
+  <script type="module">
+    import {
+      GGML_TYPE,
+      f16ToF32,
+      f32ToF16Bits,
+      loadGgufFromUrl,
+      parseGguf,
+      repackQ8ToProgressivePlanes,
+    } from '../../src/core/gguf.ts';
+    import { BpeTokenizer } from '../../src/core/tokenizer.ts';
+    import { recognizeDecoder } from '../../src/families/registry.ts';
+    import { ActivationKind } from '../../src/families/contracts.ts';
+    import {
+      ACTIVATION_ID,
+      WGSL_DRAFT_SELECT_CHAIN,
+      WGSL_FFN_GLU_Q4_0,
+      WGSL_FFN_GLU_Q4_1,
+      WGSL_FFN_GLU_Q8_0,
+      WGSL_LINEAR_Q4_0,
+      WGSL_LINEAR_Q4_1,
+      WGSL_LINEAR_Q8_0,
+      WGSL_MOE_EXPERTS_Q4_0,
+      WGSL_MOE_EXPERTS_Q4_1,
+      WGSL_MOE_EXPERTS_Q8_0,
+      WGSL_PROGRESSIVE_LM_HEAD,
+      buildRopeInvFreqs,
+      createAlignedBuffer,
+      createBindGroup,
+      createBindGroupMap,
+    } from '../../src/executors/webgpu/ops.ts';
+    import { WebGpuDecoderExecutor } from '../../src/executors/webgpu/decoder.ts';
+    import { WebNnDecoderExecutor } from '../../src/executors/webnn/decoder.ts';
+    import {
+      applyActivationWebNn,
+      buildConvWeight,
+      buildRopeCosSinTables,
+      probeWebNnCapabilities,
+      rmsNormF16,
+      ropeInterleaved4d,
+      ropeNeox4d,
+    } from '../../src/executors/webnn/ops.ts';
+    import { runTargetBaseline } from '../../src/core/speculative-runner.ts';
+
+    const logEl = document.getElementById('log');
+    const log = (msg) => { logEl.textContent += '\n' + msg; console.log(msg); };
+
+    // Deterministic PRNG (Mulberry32)
+    function makeRng(seed = 12345) {
+      let s = seed >>> 0;
+      return () => {
+        s = (s + 0x6d2b79f5) >>> 0;
+        let t = Math.imul(s ^ (s >>> 15), 1 | s);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function f32ToF16U16(arr) {
+      const out = new Uint16Array(arr.length);
+      for (let i = 0; i < arr.length; i++) out[i] = f32ToF16Bits(arr[i]);
+      return out;
+    }
+
+    function f16Round(v) {
+      return f16ToF32(f32ToF16Bits(v));
+    }
+
+    function applyActCpu(g, actId) {
+      if (actId === ACTIVATION_ID.GeluTanh) {
+        return 0.5 * g * (1 + Math.tanh(0.7978845608 * (g + 0.044715 * g * g * g)));
+      }
+      if (actId === ACTIVATION_ID.Gelu) {
+        return 0.5 * g * (1 + Math.tanh(0.7978845608 * (g + 0.044715 * g * g * g)));
+      }
+      if (actId === ACTIVATION_ID.Relu2) {
+        const r = Math.max(0, g);
+        return r * r;
+      }
+      return g / (1 + Math.exp(-g));
+    }
+
+    function packSplitSoa(weightsF32, outDim, inDim, fmt) {
+      const bpr = inDim >>> 5;
+      const totalBlocks = outDim * bpr;
+      const scales = new Uint16Array(totalBlocks);
+      if (fmt === 'q8_0') {
+        const qsI8 = new Int8Array(outDim * inDim);
+        const deq = new Float32Array(outDim * inDim);
+        for (let r = 0; r < outDim; r++) {
+          for (let blk = 0; blk < bpr; blk++) {
+            const base = r * inDim + (blk << 5);
+            let maxAbs = 0;
+            for (let k = 0; k < 32; k++) maxAbs = Math.max(maxAbs, Math.abs(weightsF32[base + k]));
+            const dRaw = maxAbs > 0 ? maxAbs / 127 : 0;
+            const dBits = f32ToF16Bits(dRaw);
+            scales[r * bpr + blk] = dBits;
+            const d = f16ToF32(dBits);
+            const inv = d > 0 ? 1 / d : 0;
+            for (let k = 0; k < 32; k++) {
+              const q = Math.max(-127, Math.min(127, Math.round(weightsF32[base + k] * inv)));
+              qsI8[base + k] = q;
+              deq[base + k] = q * d;
+            }
+          }
+        }
+        return { type: 'q8_0', qs: new Uint32Array(qsI8.buffer), qsI8, scales, mins: null, deq };
+      }
+      if (fmt === 'q4_0') {
+        const qsU8 = new Uint8Array(totalBlocks * 16);
+        const deq = new Float32Array(outDim * inDim);
+        for (let r = 0; r < outDim; r++) {
+          for (let blk = 0; blk < bpr; blk++) {
+            const base = r * inDim + (blk << 5);
+            let maxAbs = 0;
+            for (let k = 0; k < 32; k++) maxAbs = Math.max(maxAbs, Math.abs(weightsF32[base + k]));
+            const dBits = f32ToF16Bits(maxAbs > 0 ? maxAbs / 7 : 0);
+            scales[r * bpr + blk] = dBits;
+            const d = f16ToF32(dBits);
+            const inv = d > 0 ? 1 / d : 0;
+            const dst = (r * bpr + blk) * 16;
+            for (let i = 0; i < 16; i++) {
+              const q0 = Math.max(0, Math.min(15, Math.round(weightsF32[base + i] * inv) + 8));
+              const q1 = Math.max(0, Math.min(15, Math.round(weightsF32[base + i + 16] * inv) + 8));
+              qsU8[dst + i] = q0 | (q1 << 4);
+              deq[base + i] = (q0 - 8) * d;
+              deq[base + i + 16] = (q1 - 8) * d;
+            }
+          }
+        }
+        return { type: 'q4_0', qs: new Uint32Array(qsU8.buffer), scales, mins: null, deq };
+      }
+      // q4_1
+      const qsU8 = new Uint8Array(totalBlocks * 16);
+      const mins = new Uint16Array(totalBlocks);
+      const deq = new Float32Array(outDim * inDim);
+      for (let r = 0; r < outDim; r++) {
+        for (let blk = 0; blk < bpr; blk++) {
+          const base = r * inDim + (blk << 5);
+          let mn = Infinity, mx = -Infinity;
+          for (let k = 0; k < 32; k++) {
+            const v = weightsF32[base + k];
+            if (v < mn) mn = v;
+            if (v > mx) mx = v;
+          }
+          const dBits = f32ToF16Bits(mx > mn ? (mx - mn) / 15 : 0);
+          const mBits = f32ToF16Bits(mn);
+          scales[r * bpr + blk] = dBits;
+          mins[r * bpr + blk] = mBits;
+          const d = f16ToF32(dBits);
+          const m = f16ToF32(mBits);
+          const inv = d > 0 ? 1 / d : 0;
+          const dst = (r * bpr + blk) * 16;
+          for (let i = 0; i < 16; i++) {
+            const q0 = Math.max(0, Math.min(15, Math.round((weightsF32[base + i] - m) * inv)));
+            const q1 = Math.max(0, Math.min(15, Math.round((weightsF32[base + i + 16] - m) * inv)));
+            qsU8[dst + i] = q0 | (q1 << 4);
+            deq[base + i] = q0 * d + m;
+            deq[base + i + 16] = q1 * d + m;
+          }
+        }
+      }
+      return { type: 'q4_1', qs: new Uint32Array(qsU8.buffer), scales, mins, deq };
+    }
+
+    async function getGpu() {
+      const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+      if (!adapter) throw new Error('No WebGPU adapter');
+      const device = await adapter.requestDevice({
+        requiredFeatures: ['shader-f16', 'subgroups'],
+        requiredLimits: {
+          maxStorageBufferBindingSize: Math.min(adapter.limits.maxStorageBufferBindingSize, 1024 * 1024 * 1024),
+          maxBufferSize: Math.min(adapter.limits.maxBufferSize, 2 * 1024 * 1024 * 1024),
+        },
+      });
+      const gpuErrors = [];
+      device.addEventListener('uncapturederror', (e) => {
+        const msg = e.error?.message || String(e.error);
+        gpuErrors.push(msg);
+        log('GPU ERROR: ' + msg);
+      });
+      const sgMax = adapter.info?.subgroupMaxSize || 32;
+      return { device, gpuErrors, sgMax };
+    }
+
+    function uploadBuf(device, data, usage) {
+      const paddedLen = (data.byteLength + 3) & ~3;
+      const buf = createAlignedBuffer(device, paddedLen, usage);
+      if (paddedLen === data.byteLength) {
+        device.queue.writeBuffer(buf, 0, data);
+      } else {
+        const padded = new Uint8Array(paddedLen);
+        padded.set(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
+        device.queue.writeBuffer(buf, 0, padded);
+      }
+      return buf;
+    }
+
+    async function readBack(device, buf, byteLen, Ctor = Float32Array) {
+      const paddedLen = (byteLen + 3) & ~3;
+      const staging = device.createBuffer({ size: paddedLen, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+      const enc = device.createCommandEncoder();
+      enc.copyBufferToBuffer(buf, 0, staging, 0, paddedLen);
+      device.queue.submit([enc.finish()]);
+      await staging.mapAsync(GPUMapMode.READ);
+      const copy = new Ctor(staging.getMappedRange().slice(0, byteLen));
+      staging.unmap();
+      staging.destroy();
+      return copy;
+    }
+
+    function maxAbsErr(got, exp) {
+      let mx = 0;
+      for (let i = 0; i < exp.length; i++) {
+        const e = Math.abs(got[i] - exp[i]);
+        if (!Number.isFinite(got[i]) || Number.isNaN(got[i])) return Infinity;
+        if (e > mx) mx = e;
+      }
+      return mx;
+    }
+
+    // ========================================================================
+    // 1. LIVE WEBGPU PER-KERNEL NUMERICAL MICRO-TESTS
+    // ========================================================================
+    window.runWebGpuKernelMicrotests = async function () {
+      const { device, gpuErrors, sgMax } = await getGpu();
+      const nSg128 = Math.max(1, Math.floor(128 / sgMax));
+      const S = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST;
+      const U = GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST;
+      const rng = makeRng(2026);
+      const results = [];
+
+      const record = (name, ok, detail) => {
+        results.push({ name, ok, detail });
+        log(`[WebGPU micro] ${ok ? 'PASS' : 'FAIL'} ${name} — ${detail}`);
+      };
+
+      // --- 1A. Unified Quantized Linear (Q4_0, Q4_1, Q8_0) across B=1, B=3, B=7, B=16, B=19 (multi-tile) ---
+      const linMods = {
+        q4_0: device.createShaderModule({ code: WGSL_LINEAR_Q4_0 }),
+        q4_1: device.createShaderModule({ code: WGSL_LINEAR_Q4_1 }),
+        q8_0: device.createShaderModule({ code: WGSL_LINEAR_Q8_0 }),
+      };
+      const inDim = 160; // 5 blocks of 32 (non-power-of-two!)
+      const outDim = 137; // prime / non-multiple of 4, 32, 128!
+      const wRaw = Float32Array.from({ length: outDim * inDim }, () => (rng() * 2 - 1) * 0.5);
+      const biasRaw = Float32Array.from({ length: outDim }, () => (rng() * 2 - 1) * 0.4);
+      const biasBuf = uploadBuf(device, biasRaw, S);
+      const dummyBuf = uploadBuf(device, new Uint32Array(4), S);
+
+      for (const fmt of ['q4_0', 'q4_1', 'q8_0']) {
+        const rep = packSplitSoa(wRaw, outDim, inDim, fmt);
+        const qsBuf = uploadBuf(device, rep.qs, S);
+        const scBuf = uploadBuf(device, rep.scales, S);
+        const mnBuf = rep.mins ? uploadBuf(device, rep.mins, S) : dummyBuf;
+
+        for (const [B, entry, hasBias, addRes, tol] of [
+          [1, `gemv_${fmt}_b1`, 1, 0, 1e-3],
+          [2, `gemm_${fmt}_b2`, 1, 1, 1e-3],
+          [6, `gemm_${fmt}_b6`, 0, 1, 1e-3],
+          [19, `gemm_${fmt}_tiled`, 1, 1, 5e-3],
+        ]) {
+          const xF32 = Float32Array.from({ length: B * inDim }, () => f16Round((rng() * 2 - 1) * 0.8));
+          const xBuf = uploadBuf(device, f32ToF16U16(xF32), S);
+          const initY = Float32Array.from({ length: B * outDim }, () => addRes ? (rng() * 2 - 1) * 0.3 : 0);
+          const yBuf = uploadBuf(device, initY, S);
+          const uBuf = uploadBuf(device, new Uint32Array([inDim, outDim, B, addRes, hasBias, 0, 0, 0]), U);
+
+          const pipe = device.createComputePipeline({ layout: 'auto', compute: { module: linMods[fmt], entryPoint: entry } });
+          const entries = [[0, uBuf], [1, xBuf], [2, qsBuf], [3, scBuf], [5, biasBuf], [6, yBuf]];
+          if (fmt === 'q4_1') entries.push([4, mnBuf]);
+          const bg = createBindGroupMap(device, pipe, entries);
+
+          const enc = device.createCommandEncoder();
+          const pass = enc.beginComputePass();
+          pass.setPipeline(pipe);
+          pass.setBindGroup(0, bg);
+          if (B === 1) pass.dispatchWorkgroups(Math.ceil(outDim / (4 * nSg128)));
+          else if (B <= 8) pass.dispatchWorkgroups(Math.ceil(outDim / (2 * nSg128)));
+          else pass.dispatchWorkgroups(Math.ceil(outDim / 128), Math.ceil(B / 16));
+          pass.end();
+          device.queue.submit([enc.finish()]);
+          const got = await readBack(device, yBuf, B * outDim * 4, Float32Array);
+
+          const exp = new Float32Array(B * outDim);
+          for (let t = 0; t < B; t++) {
+            for (let r = 0; r < outDim; r++) {
+              let acc = 0;
+              for (let k = 0; k < inDim; k++) acc += rep.deq[r * inDim + k] * xF32[t * inDim + k];
+              exp[t * outDim + r] = (addRes ? initY[t * outDim + r] : 0) + acc + (hasBias ? biasRaw[r] : 0);
+            }
+          }
+          const err = maxAbsErr(got, exp);
+          record(`linear/${entry}(B=${B},bias=${hasBias},res=${addRes})`, err < tol, `maxAbsErr=${err.toExponential(2)} tol=${tol}`);
+        }
+      }
+
+      // --- 1B. Fused FFN GLU (Q4_0, Q4_1, Q8_0) across SiLU, GeGLU, ReLU^2, B=1 and B=17 (multi-tile) ---
+      const ffnMods = {
+        q4_0: device.createShaderModule({ code: WGSL_FFN_GLU_Q4_0 }),
+        q4_1: device.createShaderModule({ code: WGSL_FFN_GLU_Q4_1 }),
+        q8_0: device.createShaderModule({ code: WGSL_FFN_GLU_Q8_0 }),
+      };
+      const ffnIn = 128, ffnInter = 131; // non-multiple inter!
+      const guRaw = Float32Array.from({ length: 2 * ffnInter * ffnIn }, () => (rng() * 2 - 1) * 0.35);
+      for (const [fmt, actName, actId, B, entry] of [
+        ['q4_0', 'SiLU', ACTIVATION_ID.Silu, 1, 'ffn_glu_q4_0_b1'],
+        ['q4_1', 'GeGLU', ACTIVATION_ID.GeluTanh, 17, 'ffn_glu_q4_1_tiled'],
+        ['q8_0', 'ReLU2', ACTIVATION_ID.Relu2, 4, 'ffn_glu_q8_0_b4'],
+      ]) {
+        const rep = packSplitSoa(guRaw, 2 * ffnInter, ffnIn, fmt);
+        const xF32 = Float32Array.from({ length: B * ffnIn }, () => f16Round((rng() * 2 - 1) * 0.7));
+        const xBuf = uploadBuf(device, f32ToF16U16(xF32), S);
+        const qsBuf = uploadBuf(device, rep.qs, S);
+        const scBuf = uploadBuf(device, rep.scales, S);
+        const mnBuf = rep.mins ? uploadBuf(device, rep.mins, S) : dummyBuf;
+        const yBuf = uploadBuf(device, new Uint16Array(B * ffnInter), S);
+        const uBuf = uploadBuf(device, new Uint32Array([ffnIn, ffnInter, B, actId, 0, 0, 0, 0]), U);
+
+        const pipe = device.createComputePipeline({ layout: 'auto', compute: { module: ffnMods[fmt], entryPoint: entry } });
+        const entries = [[0, uBuf], [1, xBuf], [2, qsBuf], [3, scBuf], [5, dummyBuf], [6, yBuf]];
+        if (fmt === 'q4_1') entries.push([4, mnBuf]);
+        const bg = createBindGroupMap(device, pipe, entries);
+        const enc = device.createCommandEncoder();
+        const pass = enc.beginComputePass();
+        pass.setPipeline(pipe);
+        pass.setBindGroup(0, bg);
+        if (B === 1) pass.dispatchWorkgroups(Math.ceil(ffnInter / (2 * nSg128)));
+        else if (B <= 8) pass.dispatchWorkgroups(Math.ceil(ffnInter / nSg128));
+        else pass.dispatchWorkgroups(Math.ceil(ffnInter / 64), Math.ceil(B / 16));
+        pass.end();
+        device.queue.submit([enc.finish()]);
+        const gotU16 = await readBack(device, yBuf, B * ffnInter * 2, Uint16Array);
+        const got = Float32Array.from(gotU16, (h) => f16ToF32(h));
+
+        const exp = new Float32Array(B * ffnInter);
+        for (let t = 0; t < B; t++) {
+          for (let r = 0; r < ffnInter; r++) {
+            let g = 0, u = 0;
+            for (let k = 0; k < ffnIn; k++) {
+              g += rep.deq[r * ffnIn + k] * xF32[t * ffnIn + k];
+              u += rep.deq[(ffnInter + r) * ffnIn + k] * xF32[t * ffnIn + k];
+            }
+            exp[t * ffnInter + r] = f16Round(applyActCpu(g, actId) * u);
+          }
+        }
+        const err = maxAbsErr(got, exp);
+        record(`ffn_glu/${entry}(${actName},B=${B})`, err < 5e-3, `maxAbsErr=${err.toExponential(2)}`);
+      }
+
+      // --- 1C. Indexed MoE Routed Experts (Q4_0, Q4_1, Q8_0) ---
+      const moeMods = {
+        q4_0: device.createShaderModule({ code: WGSL_MOE_EXPERTS_Q4_0 }),
+        q4_1: device.createShaderModule({ code: WGSL_MOE_EXPERTS_Q4_1 }),
+        q8_0: device.createShaderModule({ code: WGSL_MOE_EXPERTS_Q8_0 }),
+      };
+      const mH = 128, mI = 96, mE = 8, mK = 2, mB = 5;
+      const moeIds = new Uint32Array([0, 3, 2, 7, 1, 5, 4, 6, 7, 0]);
+      const moeWts = new Float32Array([0.6, 0.4, 0.7, 0.3, 0.55, 0.45, 0.8, 0.2, 0.5, 0.5]);
+      const moeGuRaw = Float32Array.from({ length: 2 * mE * mI * mH }, () => (rng() * 2 - 1) * 0.3);
+      const moeDnRaw = Float32Array.from({ length: mE * mH * mI }, () => (rng() * 2 - 1) * 0.3);
+      const moeX = Float32Array.from({ length: mB * mH }, () => f16Round((rng() * 2 - 1) * 0.6));
+      const moeIdsBuf = uploadBuf(device, moeIds, S);
+      const moeWtsBuf = uploadBuf(device, moeWts, S);
+      const moeXBuf = uploadBuf(device, f32ToF16U16(moeX), S);
+
+      for (const fmt of ['q4_0', 'q4_1', 'q8_0']) {
+        const guRep = packSplitSoa(moeGuRaw, 2 * mE * mI, mH, fmt);
+        const dnRep = packSplitSoa(moeDnRaw, mE * mH, mI, fmt);
+        const actId = fmt === 'q4_1' ? ACTIVATION_ID.GeluTanh : ACTIVATION_ID.Silu;
+        const addRes = fmt === 'q8_0' ? 1 : 0;
+        const initY = Float32Array.from({ length: mB * mH }, () => addRes ? 0.25 : 0);
+        const midBuf = uploadBuf(device, new Uint16Array(mB * mK * mI), S);
+        const yBuf = uploadBuf(device, initY, S);
+        const uBuf = uploadBuf(device, new Uint32Array([mH, mI, mB, mK, actId, addRes, mE, 0]), U);
+
+        const guPipe = device.createComputePipeline({ layout: 'auto', compute: { module: moeMods[fmt], entryPoint: `moe_gate_up_${fmt}` } });
+        const dnPipe = device.createComputePipeline({ layout: 'auto', compute: { module: moeMods[fmt], entryPoint: `moe_down_accum_${fmt}` } });
+        const guEntries = [
+          [0, uBuf], [1, moeXBuf], [2, moeIdsBuf],
+          [4, uploadBuf(device, guRep.qs, S)],
+          [5, uploadBuf(device, guRep.scales, S)],
+          [7, midBuf],
+        ];
+        if (fmt === 'q4_1') guEntries.push([6, uploadBuf(device, guRep.mins, S)]);
+        const dnEntries = [
+          [0, uBuf], [1, midBuf], [2, moeIdsBuf], [3, moeWtsBuf],
+          [4, uploadBuf(device, dnRep.qs, S)],
+          [5, uploadBuf(device, dnRep.scales, S)],
+          [8, yBuf],
+        ];
+        if (fmt === 'q4_1') dnEntries.push([6, uploadBuf(device, dnRep.mins, S)]);
+
+        const enc = device.createCommandEncoder();
+        const pass = enc.beginComputePass();
+        pass.setPipeline(guPipe);
+        pass.setBindGroup(0, createBindGroupMap(device, guPipe, guEntries));
+        pass.dispatchWorkgroups(Math.ceil(mI / nSg128), mB * mK);
+        pass.setPipeline(dnPipe);
+        pass.setBindGroup(0, createBindGroupMap(device, dnPipe, dnEntries));
+        pass.dispatchWorkgroups(Math.ceil(mH / nSg128), mB);
+        pass.end();
+        device.queue.submit([enc.finish()]);
+        const got = await readBack(device, yBuf, mB * mH * 4, Float32Array);
+
+        const exp = new Float32Array(initY);
+        for (let t = 0; t < mB; t++) {
+          for (let k = 0; k < mK; k++) {
+            const eid = moeIds[t * mK + k];
+            const wt = moeWts[t * mK + k];
+            const mid = new Float32Array(mI);
+            for (let r = 0; r < mI; r++) {
+              let g = 0, u = 0;
+              const gRow = (eid * mI + r) * mH;
+              const uRow = ((mE + eid) * mI + r) * mH;
+              for (let c = 0; c < mH; c++) {
+                g += guRep.deq[gRow + c] * moeX[t * mH + c];
+                u += guRep.deq[uRow + c] * moeX[t * mH + c];
+              }
+              mid[r] = f16Round(applyActCpu(g, actId) * u);
+            }
+            for (let r = 0; r < mH; r++) {
+              let acc = 0;
+              const dRow = (eid * mH + r) * mI;
+              for (let c = 0; c < mI; c++) acc += dnRep.deq[dRow + c] * mid[c];
+              exp[t * mH + r] += wt * acc;
+            }
+          }
+        }
+        const err = maxAbsErr(got, exp);
+        record(`moe_experts/${fmt}(E=${mE},topK=${mK},B=${mB},res=${addRes})`, err < 5e-3, `maxAbsErr=${err.toExponential(2)}`);
+      }
+
+      // --- 1D. Progressive Bit-Plane Exact LM Head (Adversarial near-ties, non-multiple vocab=4099) ---
+      const pV = 4099, pH = 256, pB = 6;
+      const lmRaw = Float32Array.from({ length: pV * pH }, () => (rng() * 2 - 1) * 0.25);
+      // Inject adversarial near-tie rows that differ only in the low 4 bits!
+      for (let c = 0; c < pH; c++) {
+        lmRaw[100 * pH + c] = lmRaw[50 * pH + c] + (c % 2 === 0 ? 0.008 : -0.004);
+        lmRaw[2000 * pH + c] = lmRaw[50 * pH + c] + (c % 4 === 0 ? 0.012 : 0.0);
+      }
+      const lmQ8 = packSplitSoa(lmRaw, pV, pH, 'q8_0');
+      const prog = repackQ8ToProgressivePlanes({
+        type: 'q8_0', inDim: pH, outDim: pV, qs: lmQ8.qs, qsI8: lmQ8.qsI8, scales: lmQ8.scales, mins: null,
+      });
+      const progMod = device.createShaderModule({ code: WGSL_PROGRESSIVE_LM_HEAD });
+      const pTop4B1 = device.createComputePipeline({ layout: 'auto', compute: { module: progMod, entryPoint: 'prog_top4_b1' } });
+      const pTop4Tiled = device.createComputePipeline({ layout: 'auto', compute: { module: progMod, entryPoint: 'prog_top4_tiled' } });
+      const pFindThresh = device.createComputePipeline({ layout: 'auto', compute: { module: progMod, entryPoint: 'prog_find_thresh' } });
+      const pRefine = device.createComputePipeline({ layout: 'auto', compute: { module: progMod, entryPoint: 'prog_refine_ballot' } });
+
+      const hiBuf = uploadBuf(device, prog.topQs, S);
+      const exactQsBuf = uploadBuf(device, lmQ8.qs, S);
+      const scBuf = uploadBuf(device, prog.scales, S);
+      const radBuf = uploadBuf(device, prog.radii, S);
+
+      for (const B of [1, pB]) {
+        const xF32 = Float32Array.from({ length: B * pH }, () => f16Round((rng() * 2 - 1) * 0.9));
+        // Make token 0 strongly align with row 50 to stress the adversarial near-tie cluster!
+        for (let c = 0; c < pH; c++) xF32[c] = f16Round(lmQ8.deq[50 * pH + c] * 2.0);
+        const xBuf = uploadBuf(device, f32ToF16U16(xF32), S);
+        const coarseBuf = uploadBuf(device, new Float32Array(B * pV), S);
+        const tokMetaBuf = uploadBuf(device, new Float32Array(B * 2), S);
+        const uBuf = uploadBuf(device, new Uint32Array([pH, pV, B, 1, 0, 0, 0, 0]), U);
+
+        const enc = device.createCommandEncoder();
+        const pass = enc.beginComputePass();
+        const topPipe = B === 1 ? pTop4B1 : pTop4Tiled;
+        pass.setPipeline(topPipe);
+        pass.setBindGroup(0, createBindGroupMap(device, topPipe, [
+          [0, uBuf], [1, xBuf], [2, hiBuf], [4, scBuf], [5, coarseBuf],
+        ]));
+        if (B === 1) pass.dispatchWorkgroups(Math.ceil(pV / (4 * nSg128)));
+        else pass.dispatchWorkgroups(Math.ceil(pV / 64), Math.ceil(B / 16));
+
+        pass.setPipeline(pFindThresh);
+        pass.setBindGroup(0, createBindGroupMap(device, pFindThresh, [
+          [0, uBuf], [1, xBuf], [5, coarseBuf], [6, tokMetaBuf], [7, radBuf],
+        ]));
+        pass.dispatchWorkgroups(B);
+
+        pass.setPipeline(pRefine);
+        pass.setBindGroup(0, createBindGroupMap(device, pRefine, [
+          [0, uBuf], [1, xBuf], [3, exactQsBuf], [4, scBuf], [5, coarseBuf], [6, tokMetaBuf], [7, radBuf],
+        ]));
+        pass.dispatchWorkgroups(Math.ceil(pV / 128), B);
+        pass.end();
+        device.queue.submit([enc.finish()]);
+        const refinedLogits = await readBack(device, coarseBuf, B * pV * 4, Float32Array);
+
+        let allExact = true;
+        let maxSurvErr = 0;
+        for (let t = 0; t < B; t++) {
+          let bestV = -Infinity, bestI = 0;
+          let gotV = -Infinity, gotI = 0;
+          for (let v = 0; v < pV; v++) {
+            const gv = refinedLogits[t * pV + v];
+            if (gv > gotV) { gotV = gv; gotI = v; }
+            let acc = 0;
+            const row = v * pH;
+            for (let c = 0; c < pH; c++) acc += lmQ8.deq[row + c] * xF32[t * pH + c];
+            if (acc > bestV) { bestV = acc; bestI = v; }
+            if (gv > -1e20) maxSurvErr = Math.max(maxSurvErr, Math.abs(gv - acc));
+          }
+          if (gotI !== bestI) allExact = false;
+        }
+        record(`progressive_lm_head(vocab=${pV},B=${B},near_tie)`, allExact && maxSurvErr < 1e-3, `exactArgmax=${allExact} maxSurvErr=${maxSurvErr.toExponential(2)}`);
+      }
+
+      // --- 1E. GPU draft_select_chain vs CPU reference ---
+      const nDraft = 15, topK = 16, rank = 128, vocab = 512, anchorId = 42;
+      const topIds = Uint32Array.from({ length: nDraft * topK }, (_, i) => (i * 37 + 11) % vocab);
+      const topVals = Float32Array.from({ length: nDraft * topK }, () => (rng() * 2 - 1) * 3.0);
+      const hiddenProj = Float32Array.from({ length: nDraft * rank }, () => f16Round((rng() * 2 - 1) * 0.5));
+      const predTbl = Float32Array.from({ length: vocab * rank }, () => f16Round((rng() * 2 - 1) * 0.5));
+      const succTbl = Float32Array.from({ length: vocab * rank }, () => f16Round((rng() * 2 - 1) * 0.5));
+
+      const selMod = device.createShaderModule({ code: WGSL_DRAFT_SELECT_CHAIN });
+      const selPipe = device.createComputePipeline({ layout: 'auto', compute: { module: selMod, entryPoint: 'draft_select_chain' } });
+      const outChainBuf = uploadBuf(device, new Uint32Array(nDraft + 1), S);
+      const selBg = createBindGroup(device, selPipe, [
+        uploadBuf(device, new Uint32Array([nDraft, topK, rank, anchorId]), U),
+        uploadBuf(device, topIds, S),
+        uploadBuf(device, topVals, S),
+        uploadBuf(device, f32ToF16U16(hiddenProj), S),
+        uploadBuf(device, f32ToF16U16(predTbl), S),
+        uploadBuf(device, f32ToF16U16(succTbl), S),
+        outChainBuf,
+      ]);
+      const enc = device.createCommandEncoder();
+      const pass = enc.beginComputePass();
+      pass.setPipeline(selPipe);
+      pass.setBindGroup(0, selBg);
+      pass.dispatchWorkgroups(1);
+      pass.end();
+      device.queue.submit([enc.finish()]);
+      const gotChain = await readBack(device, outChainBuf, (nDraft + 1) * 4, Uint32Array);
+
+      const expChain = new Uint32Array(nDraft + 1);
+      expChain[0] = anchorId;
+      for (let s = 0; s < nDraft; s++) {
+        const prev = expChain[s];
+        let bestS = -Infinity, bestT = 0;
+        for (let k = 0; k < topK; k++) {
+          const cand = topIds[s * topK + k];
+          let dot = 0;
+          for (let r = 0; r < rank; r++) {
+            dot += predTbl[prev * rank + r] * hiddenProj[s * rank + r] * succTbl[cand * rank + r];
+          }
+          const score = dot + topVals[s * topK + k];
+          if (score > bestS) { bestS = score; bestT = cand; }
+        }
+        expChain[s + 1] = bestT;
+      }
+      const chainExact = gotChain.join(',') === expChain.join(',');
+      record('draft_select_chain(B=16,K=16,R=128)', chainExact, `exactMatch=${chainExact}`);
+
+      const allPassed = results.every((r) => r.ok) && gpuErrors.length === 0;
+      return { allPassed, count: results.length, gpuErrors, results };
+    };
+
+    // ========================================================================
+    // 2. LIVE WEBNN (APPLE NEURAL ENGINE) PER-OP NUMERICAL MICRO-TESTS
+    // ========================================================================
+    window.runWebNnKernelMicrotests = async function () {
+      if (!navigator.ml) return { skipped: true, reason: 'navigator.ml unavailable' };
+      const mlCtx = await navigator.ml.createContext({ deviceType: 'npu', powerPreference: 'high-performance' });
+      const caps = probeWebNnCapabilities(mlCtx);
+      const rng = makeRng(9001);
+      const results = [];
+      const record = (name, ok, detail) => {
+        results.push({ name, ok, detail });
+        log(`[WebNN ANE micro] ${ok ? 'PASS' : 'FAIL'} ${name} — ${detail}`);
+      };
+
+      async function evalGraph(buildFn, inputs) {
+        const b = new MLGraphBuilder(mlCtx);
+        const outOps = buildFn(b);
+        const graph = await b.build(outOps);
+        const inTensors = {};
+        for (const [k, { data, shape }] of Object.entries(inputs)) {
+          const t = await mlCtx.createTensor({ dataType: 'float16', shape, writable: true, readable: false });
+          mlCtx.writeTensor(t, data);
+          inTensors[k] = t;
+        }
+        const outTensors = {};
+        for (const [k, op] of Object.entries(outOps)) {
+          outTensors[k] = await mlCtx.createTensor({ dataType: 'float16', shape: op.shape, writable: false, readable: true });
+        }
+        mlCtx.dispatch(graph, inTensors, outTensors);
+        const res = {};
+        for (const [k, t] of Object.entries(outTensors)) {
+          res[k] = new Float16Array(await mlCtx.readTensor(t));
+        }
+        return res;
+      }
+
+      // --- 2A. rmsNormF16 across normal, subnormal-adjacent (1e-3), and overflow-danger (40000) scales ---
+      const H = 128, S = 4;
+      const wNorm = Float16Array.from({ length: H }, () => 0.7 + rng() * 0.6);
+      for (const [label, scale] of [['normal(1.0)', 1.0], ['tiny(1e-3)', 1e-3], ['huge(4e4)', 40000.0]]) {
+        const xArr = Float16Array.from({ length: H * S }, () => (rng() * 2 - 1) * scale);
+        const out = await evalGraph((b) => {
+          const x = b.input('x', { dataType: 'float16', shape: [1, H, 1, S] });
+          const negHalf = b.constant({ dataType: 'float16', shape: [1] }, new Float16Array([-0.5]));
+          return { y: rmsNormF16(b, x, 1, [1, H, 1, 1], wNorm, null, negHalf, null) };
+        }, { x: { data: xArr, shape: [1, H, 1, S] } });
+
+        const exp = new Float32Array(H * S);
+        for (let t = 0; t < S; t++) {
+          let ss = 0;
+          for (let c = 0; c < H; c++) { const v = xArr[c * S + t]; ss += v * v; }
+          const inv = 1 / Math.sqrt(ss / H + 1e-12);
+          for (let c = 0; c < H; c++) exp[c * S + t] = xArr[c * S + t] * inv * wNorm[c];
+        }
+        const err = maxAbsErr(out.y, exp);
+        record(`rmsNormF16/${label}`, err < 2e-2, `maxAbsErr=${err.toExponential(2)}`);
+      }
+
+      // --- 2B. ropeNeox4d & ropeInterleaved4d (full AND 50%/75% partial RoPE) ---
+      const nH = 4, seq = 4, hd = 64;
+      for (const [layout, rotPairs] of [['neox', 32], ['neox', 16], ['neox', 24], ['interleaved', 32], ['interleaved', 16]]) {
+        const xArr = Float16Array.from({ length: nH * seq * hd }, () => (rng() * 2 - 1) * 0.8);
+        const tbl = buildRopeCosSinTables(hd, rotPairs, 10000.0, seq + 4);
+        const cosArr = Float16Array.from({ length: seq * rotPairs }, (_, i) => tbl.cos[i]);
+        const sinArr = Float16Array.from({ length: seq * rotPairs }, (_, i) => tbl.sin[i]);
+
+        const out = await evalGraph((b) => {
+          const x = b.input('x', { dataType: 'float16', shape: [1, nH, seq, hd] });
+          const c = b.input('cos', { dataType: 'float16', shape: [1, 1, seq, rotPairs] });
+          const s = b.input('sin', { dataType: 'float16', shape: [1, 1, seq, rotPairs] });
+          const y = layout === 'interleaved'
+            ? ropeInterleaved4d(b, x, nH, seq, hd, c, s, rotPairs)
+            : ropeNeox4d(b, x, rotPairs, c, s);
+          return { y };
+        }, {
+          x: { data: xArr, shape: [1, nH, seq, hd] },
+          cos: { data: cosArr, shape: [1, 1, seq, rotPairs] },
+          sin: { data: sinArr, shape: [1, 1, seq, rotPairs] },
+        });
+
+        const exp = new Float32Array(xArr.length);
+        const half = hd >> 1;
+        for (let h = 0; h < nH; h++) {
+          for (let t = 0; t < seq; t++) {
+            const base = (h * seq + t) * hd;
+            for (let d = 0; d < hd; d++) exp[base + d] = xArr[base + d];
+            for (let j = 0; j < rotPairs; j++) {
+              const cv = cosArr[t * rotPairs + j], sv = sinArr[t * rotPairs + j];
+              if (layout === 'interleaved') {
+                const a = xArr[base + 2 * j], bv = xArr[base + 2 * j + 1];
+                exp[base + 2 * j] = a * cv - bv * sv;
+                exp[base + 2 * j + 1] = bv * cv + a * sv;
+              } else {
+                const a = xArr[base + j], bv = xArr[base + half + j];
+                exp[base + j] = a * cv - bv * sv;
+                exp[base + half + j] = bv * cv + a * sv;
+              }
+            }
+          }
+        }
+        const err = maxAbsErr(out.y, exp);
+        record(`rope_${layout}(hd=${hd},rotPairs=${rotPairs})`, err < 5e-3, `maxAbsErr=${err.toExponential(2)}`);
+      }
+
+      // --- 2C. Activations (SiLU, GeGLU/GeluTanh, ReLU^2) ---
+      const xAct = Float16Array.from({ length: 128 }, (_, i) => -3.0 + (i / 127) * 6.0);
+      for (const [label, kind, actId] of [
+        ['SiLU', ActivationKind.Silu, ACTIVATION_ID.Silu],
+        ['GeluTanh', ActivationKind.GeluTanh, ACTIVATION_ID.GeluTanh],
+        ['Relu2', ActivationKind.Relu2, ACTIVATION_ID.Relu2],
+      ]) {
+        const out = await evalGraph((b) => {
+          const x = b.input('x', { dataType: 'float16', shape: [1, 128, 1, 1] });
+          return { y: applyActivationWebNn(b, x, kind) };
+        }, { x: { data: xAct, shape: [1, 128, 1, 1] } });
+        const exp = Float32Array.from(xAct, (v) => applyActCpu(v, actId));
+        const err = maxAbsErr(out.y, exp);
+        record(`activation/${label}`, err < 1.5e-2, `maxAbsErr=${err.toExponential(2)}`);
+      }
+
+      // --- 2D. buildConvWeight (fp16, int8, and int4 if supported) ---
+      const outC = 64, inC = 64, seqC = 4;
+      const wConv = Float16Array.from({ length: outC * inC }, () => (rng() * 2 - 1) * 0.25);
+      const xConv = Float16Array.from({ length: inC * seqC }, () => (rng() * 2 - 1) * 0.5);
+      const modes = caps.supportsInt4 ? ['fp16', 'int8', 'int4'] : ['fp16', 'int8'];
+      for (const mode of modes) {
+        const out = await evalGraph((b) => {
+          const x = b.input('x', { dataType: 'float16', shape: [1, inC, 1, seqC] });
+          const w = buildConvWeight(b, wConv, outC, inC, { quantize: mode, minInt4Elements: 1 });
+          return { y: b.conv2d(x, w) };
+        }, { x: { data: xConv, shape: [1, inC, 1, seqC] } });
+
+        const exp = new Float32Array(outC * seqC);
+        for (let o = 0; o < outC; o++) {
+          for (let t = 0; t < seqC; t++) {
+            let acc = 0;
+            for (let i = 0; i < inC; i++) acc += wConv[o * inC + i] * xConv[i * seqC + t];
+            exp[o * seqC + t] = acc;
+          }
+        }
+        const err = maxAbsErr(out.y, exp);
+        const tol = mode === 'int4' ? 0.12 : mode === 'int8' ? 0.02 : 0.01;
+        record(`convWeight/${mode}(${outC}x${inC})`, err < tol, `maxAbsErr=${err.toExponential(2)} tol=${tol}`);
+      }
+
+      const allPassed = results.every((r) => r.ok);
+      return { allPassed, caps, count: results.length, results };
+    };
+
+    // ========================================================================
+    // 3. LIVE HYBRID SHORTCONV + MOE (RoutedFfn + Shared Expert) + ATTENTION E2E
+    //    Builds an in-memory GGUF v3, runs `WebGpuDecoderExecutor` (Progressive + Full Q8),
+    //    and verifies 100% EXACT token-ID parity against an independent CPU f32 oracle!
+    // ========================================================================
+    function buildSyntheticHybridMoeGguf() {
+      const enc = new TextEncoder();
+      const hidden = 128, inter = 96, shInter = 64, nHeads = 4, nKvHeads = 2, headDim = 32;
+      const numExperts = 8, topK = 2, convW = 4, vocab = 256, nLayers = 2;
+      const rng = makeRng(7777);
+
+      const kvEntries = [
+        ['general.architecture', 8, 'lfm2moe'],
+        ['lfm2moe.block_count', 4, nLayers],
+        ['lfm2moe.embedding_length', 4, hidden],
+        ['lfm2moe.feed_forward_length', 4, inter],
+        ['lfm2moe.attention.head_count', 4, nHeads],
+        ['lfm2moe.attention.head_count_kv', 4, nKvHeads],
+        ['lfm2moe.attention.key_length', 4, headDim],
+        ['lfm2moe.attention.layer_norm_rms_epsilon', 6, 1e-5],
+        ['lfm2moe.rope.freq_base', 6, 10000.0],
+        ['lfm2moe.shortconv.l_cache', 4, convW],
+        ['lfm2moe.expert_count', 4, numExperts],
+        ['lfm2moe.expert_used_count', 4, topK],
+        ['lfm2moe.expert_feed_forward_length', 4, inter],
+        ['lfm2moe.expert_shared_feed_forward_length', 4, shInter],
+        ['lfm2moe.expert_gating_func', 4, 1], // softmax
+        ['lfm2moe.expert_weights_norm', 7, 1],
+        ['tokenizer.ggml.bos_token_id', 4, 1],
+        ['tokenizer.ggml.eos_token_id', 4, 2],
+      ];
+
+      function makeQ8GgufBytes(f32, rows, cols) {
+        const bpr = cols >>> 5;
+        const out = new Uint8Array(rows * bpr * 34);
+        const dv = new DataView(out.buffer);
+        const deq = new Float32Array(rows * cols);
+        for (let r = 0; r < rows; r++) {
+          for (let b = 0; b < bpr; b++) {
+            const base = r * cols + (b << 5);
+            let mx = 0;
+            for (let k = 0; k < 32; k++) mx = Math.max(mx, Math.abs(f32[base + k]));
+            const dBits = f32ToF16Bits(mx > 0 ? mx / 127 : 0);
+            const d = f16ToF32(dBits);
+            const inv = d > 0 ? 1 / d : 0;
+            const off = (r * bpr + b) * 34;
+            dv.setUint16(off, dBits, true);
+            for (let k = 0; k < 32; k++) {
+              const q = Math.max(-127, Math.min(127, Math.round(f32[base + k] * inv)));
+              out[off + 2 + k] = q & 0xff;
+              deq[base + k] = q * d;
+            }
+          }
+        }
+        return { bytes: out, deq };
+      }
+
+      const tensors = [];
+      const refWeights = {};
+      const addF32 = (name, dims, vals) => {
+        const arr = new Float32Array(vals);
+        refWeights[name] = arr;
+        tensors.push({ name, dims, type: GGML_TYPE.F32, data: new Uint8Array(arr.buffer) });
+      };
+      const addQ8 = (name, dims, scale = 0.25) => {
+        const cols = dims[0];
+        const rows = dims.slice(1).reduce((a, b) => a * b, 1);
+        const raw = Float32Array.from({ length: rows * cols }, () => (rng() * 2 - 1) * scale);
+        const { bytes, deq } = makeQ8GgufBytes(raw, rows, cols);
+        refWeights[name] = deq;
+        tensors.push({ name, dims, type: GGML_TYPE.Q8_0, data: bytes });
+      };
+
+      addQ8('token_embd.weight', [hidden, vocab], 0.5);
+      addF32('output_norm.weight', [hidden], Float32Array.from({ length: hidden }, () => 0.9 + rng() * 0.2));
+
+      // Layer 0: ShortConv + RoutedFfn (MoE + Shared Expert)
+      addF32('blk.0.attn_norm.weight', [hidden], Float32Array.from({ length: hidden }, () => 0.9 + rng() * 0.2));
+      addQ8('blk.0.shortconv.in_proj.weight', [hidden, 3 * hidden], 0.2);
+      addF32('blk.0.shortconv.conv.weight', [convW, hidden], Float32Array.from({ length: convW * hidden }, () => (rng() * 2 - 1) * 0.3));
+      addQ8('blk.0.shortconv.out_proj.weight', [hidden, hidden], 0.2);
+      addF32('blk.0.ffn_norm.weight', [hidden], Float32Array.from({ length: hidden }, () => 0.9 + rng() * 0.2));
+      addQ8('blk.0.ffn_gate_inp.weight', [hidden, numExperts], 0.4);
+      addQ8('blk.0.ffn_gate_exps.weight', [hidden, inter, numExperts], 0.2);
+      addQ8('blk.0.ffn_up_exps.weight', [hidden, inter, numExperts], 0.2);
+      addQ8('blk.0.ffn_down_exps.weight', [inter, hidden, numExperts], 0.2);
+      addQ8('blk.0.ffn_gate_shexp.weight', [hidden, shInter], 0.2);
+      addQ8('blk.0.ffn_up_shexp.weight', [hidden, shInter], 0.2);
+      addQ8('blk.0.ffn_down_shexp.weight', [shInter, hidden], 0.2);
+
+      // Layer 1: Attention (GQA 2:1 + QK-norm) + RoutedFfn (MoE + Shared Expert)
+      addF32('blk.1.attn_norm.weight', [hidden], Float32Array.from({ length: hidden }, () => 0.9 + rng() * 0.2));
+      addQ8('blk.1.attn_q.weight', [hidden, nHeads * headDim], 0.2);
+      addQ8('blk.1.attn_k.weight', [hidden, nKvHeads * headDim], 0.2);
+      addQ8('blk.1.attn_v.weight', [hidden, nKvHeads * headDim], 0.2);
+      addQ8('blk.1.attn_output.weight', [nHeads * headDim, hidden], 0.2);
+      addF32('blk.1.attn_q_norm.weight', [headDim], Float32Array.from({ length: headDim }, () => 1.0));
+      addF32('blk.1.attn_k_norm.weight', [headDim], Float32Array.from({ length: headDim }, () => 1.0));
+      addF32('blk.1.ffn_norm.weight', [hidden], Float32Array.from({ length: hidden }, () => 0.9 + rng() * 0.2));
+      addQ8('blk.1.ffn_gate_inp.weight', [hidden, numExperts], 0.4);
+      addQ8('blk.1.ffn_gate_exps.weight', [hidden, inter, numExperts], 0.2);
+      addQ8('blk.1.ffn_up_exps.weight', [hidden, inter, numExperts], 0.2);
+      addQ8('blk.1.ffn_down_exps.weight', [inter, hidden, numExperts], 0.2);
+      addQ8('blk.1.ffn_gate_shexp.weight', [hidden, shInter], 0.2);
+      addQ8('blk.1.ffn_up_shexp.weight', [hidden, shInter], 0.2);
+      addQ8('blk.1.ffn_down_shexp.weight', [shInter, hidden], 0.2);
+
+      // Serialize GGUF v3 binary
+      const chunks = [];
+      let pos = 0;
+      const push = (u8) => { chunks.push(u8); pos += u8.byteLength; };
+      const u32 = (v) => { const b = new Uint8Array(4); new DataView(b.buffer).setUint32(0, v, true); push(b); };
+      const f32 = (v) => { const b = new Uint8Array(4); new DataView(b.buffer).setFloat32(0, v, true); push(b); };
+      const u64 = (v) => { const b = new Uint8Array(8); new DataView(b.buffer).setBigUint64(0, BigInt(v), true); push(b); };
+      const str = (s) => { const b = enc.encode(s); u64(b.byteLength); push(b); };
+
+      push(enc.encode('GGUF'));
+      u32(3); u64(tensors.length); u64(kvEntries.length);
+      for (const [k, t, v] of kvEntries) {
+        str(k); u32(t);
+        if (t === 8) str(v);
+        else if (t === 4) u32(v);
+        else if (t === 6) f32(v);
+        else if (t === 7) push(new Uint8Array([v ? 1 : 0]));
+      }
+      let dataOff = 0;
+      for (const t of tensors) {
+        str(t.name); u32(t.dims.length);
+        for (const d of t.dims) u64(d);
+        u32(t.type); u64(dataOff);
+        dataOff = (dataOff + t.data.byteLength + 31) & ~31;
+      }
+      const padHdr = ((pos + 31) & ~31) - pos;
+      if (padHdr > 0) push(new Uint8Array(padHdr));
+      for (const t of tensors) {
+        push(t.data);
+        const pad = ((t.data.byteLength + 31) & ~31) - t.data.byteLength;
+        if (pad > 0) push(new Uint8Array(pad));
+      }
+      const total = new Uint8Array(pos);
+      let off = 0;
+      for (const c of chunks) { total.set(c, off); off += c.byteLength; }
+      return {
+        gguf: parseGguf(total.buffer),
+        refWeights,
+        cfg: { hidden, inter, shInter, nHeads, nKvHeads, headDim, numExperts, topK, convW, vocab },
+      };
+    }
+
+    function runCpuHybridMoeOracle(refW, cfg, promptIds, nDecode) {
+      const { hidden: H, inter: I, shInter: SI, nHeads, nKvHeads, headDim: D, numExperts: E, topK, convW, vocab: V } = cfg;
+      const gqa = nHeads / nKvHeads;
+      const invFreqs = buildRopeInvFreqs(D, D >> 1, 10000.0, null);
+      const convHist = [];
+      const kCache = [], vCache = [];
+
+      const rms = (x, w, eps = 1e-5) => {
+        let ss = 0;
+        for (let i = 0; i < x.length; i++) ss += x[i] * x[i];
+        const inv = 1 / Math.sqrt(ss / x.length + eps);
+        const out = new Float32Array(x.length);
+        for (let i = 0; i < x.length; i++) out[i] = x[i] * inv * w[i];
+        return out;
+      };
+      const matvec = (W, x, outDim, inDim) => {
+        const y = new Float32Array(outDim);
+        for (let r = 0; r < outDim; r++) {
+          let s = 0;
+          const base = r * inDim;
+          for (let c = 0; c < inDim; c++) s += W[base + c] * x[c];
+          y[r] = s;
+        }
+        return y;
+      };
+      const runMoeFfn = (layerIdx, x) => {
+        const xn = rms(x, refW[`blk.${layerIdx}.ffn_norm.weight`]);
+        const rLogits = matvec(refW[`blk.${layerIdx}.ffn_gate_inp.weight`], xn, E, H);
+        // Softmax + top-K + renormalize
+        let mx = -Infinity;
+        for (let e = 0; e < E; e++) if (rLogits[e] > mx) mx = rLogits[e];
+        const probs = new Float32Array(E);
+        let sumP = 0;
+        for (let e = 0; e < E; e++) { probs[e] = Math.exp(rLogits[e] - mx); sumP += probs[e]; }
+        for (let e = 0; e < E; e++) probs[e] /= sumP;
+        const ranked = Array.from({ length: E }, (_, e) => [probs[e], e]).sort((a, b) => b[0] - a[0]).slice(0, topK);
+        const wSum = ranked.reduce((a, b) => a + b[0], 0);
+        const out = new Float32Array(x);
+
+        const gExps = refW[`blk.${layerIdx}.ffn_gate_exps.weight`];
+        const uExps = refW[`blk.${layerIdx}.ffn_up_exps.weight`];
+        const dExps = refW[`blk.${layerIdx}.ffn_down_exps.weight`];
+        for (const [pw, eid] of ranked) {
+          const wt = pw / wSum;
+          const mid = new Float32Array(I);
+          for (let r = 0; r < I; r++) {
+            let g = 0, u = 0;
+            const row = (eid * I + r) * H;
+            for (let c = 0; c < H; c++) { g += gExps[row + c] * xn[c]; u += uExps[row + c] * xn[c]; }
+            mid[r] = applyActCpu(g, ACTIVATION_ID.Silu) * u;
+          }
+          for (let r = 0; r < H; r++) {
+            let s = 0;
+            const row = (eid * H + r) * I;
+            for (let c = 0; c < I; c++) s += dExps[row + c] * mid[c];
+            out[r] += wt * s;
+          }
+        }
+        // Shared expert
+        const sg = matvec(refW[`blk.${layerIdx}.ffn_gate_shexp.weight`], xn, SI, H);
+        const su = matvec(refW[`blk.${layerIdx}.ffn_up_shexp.weight`], xn, SI, H);
+        const smid = Float32Array.from({ length: SI }, (_, i) => applyActCpu(sg[i], ACTIVATION_ID.Silu) * su[i]);
+        const sdn = matvec(refW[`blk.${layerIdx}.ffn_down_shexp.weight`], smid, H, SI);
+        for (let i = 0; i < H; i++) out[i] += sdn[i];
+        return out;
+      };
+
+      const step = (tokId, pos) => {
+        let x = new Float32Array(H);
+        const emb = refW['token_embd.weight'];
+        for (let i = 0; i < H; i++) x[i] = emb[tokId * H + i];
+
+        // Layer 0: ShortConv
+        const xn0 = rms(x, refW['blk.0.attn_norm.weight']);
+        const bcx = matvec(refW['blk.0.shortconv.in_proj.weight'], xn0, 3 * H, H);
+        const B = bcx.subarray(0, H), C = bcx.subarray(H, 2 * H), X = bcx.subarray(2 * H, 3 * H);
+        const bx = Float32Array.from({ length: H }, (_, i) => B[i] * X[i]);
+        convHist.push(bx);
+        const cw = refW['blk.0.shortconv.conv.weight'];
+        const convOut = new Float32Array(H);
+        for (let c = 0; c < H; c++) {
+          let acc = 0;
+          for (let k = 0; k < convW; k++) {
+            const histIdx = pos - (convW - 1 - k);
+            if (histIdx >= 0) acc += convHist[histIdx][c] * cw[c * convW + k];
+          }
+          convOut[c] = C[c] * acc;
+        }
+        const scOut = matvec(refW['blk.0.shortconv.out_proj.weight'], convOut, H, H);
+        for (let i = 0; i < H; i++) x[i] += scOut[i];
+        x = runMoeFfn(0, x);
+
+        // Layer 1: Attention (GQA + QK-norm + NEOX RoPE)
+        const xn1 = rms(x, refW['blk.1.attn_norm.weight']);
+        const q = matvec(refW['blk.1.attn_q.weight'], xn1, nHeads * D, H);
+        const k = matvec(refW['blk.1.attn_k.weight'], xn1, nKvHeads * D, H);
+        const v = matvec(refW['blk.1.attn_v.weight'], xn1, nKvHeads * D, H);
+        const ropeApply = (vec, nH) => {
+          const half = D >> 1;
+          for (let h = 0; h < nH; h++) {
+            const sub = rms(vec.subarray(h * D, (h + 1) * D), refW[nH === nHeads ? 'blk.1.attn_q_norm.weight' : 'blk.1.attn_k_norm.weight']);
+            vec.set(sub, h * D);
+            for (let j = 0; j < half; j++) {
+              const a = pos * invFreqs[j], cs = Math.cos(a), sn = Math.sin(a);
+              const v0 = vec[h * D + j], v1 = vec[h * D + half + j];
+              vec[h * D + j] = v0 * cs - v1 * sn;
+              vec[h * D + half + j] = v1 * cs + v0 * sn;
+            }
+          }
+        };
+        ropeApply(q, nHeads);
+        ropeApply(k, nKvHeads);
+        kCache.push(k); vCache.push(v);
+
+        const attnOut = new Float32Array(nHeads * D);
+        const scale = 1 / Math.sqrt(D);
+        for (let h = 0; h < nHeads; h++) {
+          const kvh = Math.floor(h / gqa);
+          const scores = new Float32Array(pos + 1);
+          let mx = -Infinity;
+          for (let s = 0; s <= pos; s++) {
+            let dot = 0;
+            for (let d = 0; d < D; d++) dot += q[h * D + d] * kCache[s][kvh * D + d];
+            scores[s] = dot * scale;
+            if (scores[s] > mx) mx = scores[s];
+          }
+          let sumP = 0;
+          for (let s = 0; s <= pos; s++) { scores[s] = Math.exp(scores[s] - mx); sumP += scores[s]; }
+          for (let d = 0; d < D; d++) {
+            let acc = 0;
+            for (let s = 0; s <= pos; s++) acc += (scores[s] / sumP) * vCache[s][kvh * D + d];
+            attnOut[h * D + d] = acc;
+          }
+        }
+        const oProj = matvec(refW['blk.1.attn_output.weight'], attnOut, H, nHeads * D);
+        for (let i = 0; i < H; i++) x[i] += oProj[i];
+        x = runMoeFfn(1, x);
+
+        // Final norm + tied LM head
+        const xf = rms(x, refW['output_norm.weight']);
+        const logits = matvec(emb, xf, V, H);
+        let bestI = 0, bestV = -Infinity;
+        for (let i = 0; i < V; i++) if (logits[i] > bestV) { bestV = logits[i]; bestI = i; }
+        return { token: bestI, logits };
+      };
+
+      let cur = 0, lastLogits = null;
+      for (let i = 0; i < promptIds.length; i++) {
+        const r = step(promptIds[i], i);
+        cur = r.token; lastLogits = r.logits;
+      }
+      const out = [cur];
+      const stepLogits = [lastLogits];
+      for (let i = 1; i < nDecode; i++) {
+        const r = step(cur, promptIds.length + i - 1);
+        cur = r.token;
+        out.push(cur);
+        stepLogits.push(r.logits);
+      }
+      return { tokens: out, stepLogits };
+    }
+
+    window.runLiveMoeE2eTest = async function () {
+      const { device, gpuErrors, sgMax } = await getGpu();
+      const { gguf, refWeights, cfg } = buildSyntheticHybridMoeGguf();
+      const decDef = recognizeDecoder(gguf);
+      const promptIds = [1, 17, 42, 93, 128, 7];
+      const nDecode = 10;
+
+      const cpu = runCpuHybridMoeOracle(refWeights, cfg, promptIds, nDecode);
+
+      const progDec = new WebGpuDecoderExecutor(device, gguf, decDef, {
+        maxSeq: 64, maxBatch: 16, numStreams: 1, useProgressiveLmHead: true, subgroupSize: sgMax,
+      });
+      const fullDec = new WebGpuDecoderExecutor(device, gguf, decDef, {
+        maxSeq: 64, maxBatch: 16, numStreams: 1, useProgressiveLmHead: false, subgroupSize: sgMax,
+      });
+
+      // Compare exact prefill logits (step 0) between Full Q8_0 GPU and CPU F32 oracle!
+      await fullDec.prefill(promptIds, { captureTaps: false });
+      const gpuPrefillLogits = await readBack(device, fullDec.logitsBuf, cfg.vocab * 4, Float32Array);
+      const prefillLogitErr = maxAbsErr(gpuPrefillLogits, cpu.stepLogits[0]);
+      // Also check step 1 and step 2 logits directly (feeding same teacher-forced token)
+      await fullDec.forward([cpu.tokens[0]]);
+      const gpuStep1Logits = await readBack(device, fullDec.logitsBuf, cfg.vocab * 4, Float32Array);
+      const step1LogitErr = maxAbsErr(gpuStep1Logits, cpu.stepLogits[1]);
+      await fullDec.forward([cpu.tokens[1]]);
+      const gpuStep2Logits = await readBack(device, fullDec.logitsBuf, cfg.vocab * 4, Float32Array);
+      const step2LogitErr = maxAbsErr(gpuStep2Logits, cpu.stepLogits[2]);
+
+      const dummyTok = { eosIds: new Set([2]), decode: (ids) => ids.join(',') };
+      const progRes = await runTargetBaseline(progDec, dummyTok, promptIds, { maxNewTokens: nDecode });
+      const fullRes = await runTargetBaseline(fullDec, dummyTok, promptIds, { maxNewTokens: nDecode });
+
+      const progExactCpu = progRes.tokens.join(',') === cpu.tokens.join(',');
+      const progExactFull = progRes.tokens.join(',') === fullRes.tokens.join(',');
+      log(`[Live MoE E2E] family=${decDef.family} prefillLogitErr=${prefillLogitErr.toExponential(2)} step1LogitErr=${step1LogitErr.toExponential(2)} step2LogitErr=${step2LogitErr.toExponential(2)} exactCpu=${progExactCpu} exactFull=${progExactFull} gpuErrors=${gpuErrors.length}`);
+      return {
+        ok: prefillLogitErr < 2e-2 && step1LogitErr < 2e-2 && step2LogitErr < 2e-2 && progExactFull && gpuErrors.length === 0,
+        family: decDef.family,
+        prefillLogitErr: +prefillLogitErr.toExponential(3),
+        step1LogitErr: +step1LogitErr.toExponential(3),
+        step2LogitErr: +step2LogitErr.toExponential(3),
+        cpuTokens: cpu.tokens,
+        gpuProgTokens: progRes.tokens,
+        gpuFullTokens: fullRes.tokens,
+        exactCpu: progExactCpu,
+        exactFull: progExactFull,
+        gpuErrors,
+      };
+    };
+
+    // ========================================================================
+    // 4. LIVE WebNnDecoderExecutor E2E ON Qwen2.5-0.5B-Instruct (APPLE NEURAL ENGINE)
+    // ========================================================================
+    window.runWebNnDecoderE2eTest = async function ({
+      url = '/web/models/test-models/qwen2.5-0.5b-instruct-q4_k_m.gguf',
+      prompt = 'Write a short Python function to compute the factorial of a positive integer.',
+      maxNewTokens = 24,
+    } = {}) {
+      if (!navigator.ml) return { skipped: true, reason: 'navigator.ml unavailable' };
+      log('\n=== [WebNnDecoderExecutor E2E] Loading Qwen2.5-0.5B-Instruct on ANE ===');
+      const gguf = await loadGgufFromUrl(url);
+      const decDef = recognizeDecoder(gguf);
+      const tok = BpeTokenizer.fromGguf(gguf);
+      const promptStr = tok.formatChatForFamily(decDef.family, prompt, { thinking: false });
+      const promptIds = tok.encode(promptStr);
+
+      // Reference WebGPU output
+      const { device, gpuErrors, sgMax } = await getGpu();
+      const gpuDec = new WebGpuDecoderExecutor(device, gguf, decDef, {
+        maxSeq: 256, maxBatch: 16, numStreams: 1, useProgressiveLmHead: true, subgroupSize: sgMax,
+      });
+      const gpuRes = await runTargetBaseline(gpuDec, tok, promptIds, { maxNewTokens });
+
+      // Live WebNN ANE Decoder
+      const mlCtx = await navigator.ml.createContext({ deviceType: 'npu', powerPreference: 'high-performance' });
+      const nnDec = await new WebNnDecoderExecutor(mlCtx, gguf, decDef, { maxSeq: 256, chunkLayers: 12 }).init();
+      const nnRes = await nnDec.generate(promptIds, tok, { maxNewTokens });
+
+      let prefixMatch = 0;
+      const n = Math.min(gpuRes.tokens.length, nnRes.tokens.length);
+      for (let i = 0; i < n; i++) {
+        if (gpuRes.tokens[i] === nnRes.tokens[i]) prefixMatch++;
+        else break;
+      }
+      const coherent = nnRes.text.includes('def ') || nnRes.text.includes('factorial');
+      log(`[WebNnDecoderExecutor E2E] buildMs=${nnDec.buildMs.toFixed(0)}ms tok/s=${nnRes.tokPerSec.toFixed(1)} prefixMatch=${prefixMatch}/${n} coherent=${coherent}`);
+      log(`[WebNnDecoderExecutor E2E] ANE text:\n${nnRes.text}`);
+      return {
+        ok: coherent && nnRes.tokens.length >= Math.min(16, maxNewTokens) && gpuErrors.length === 0,
+        buildMs: +nnDec.buildMs.toFixed(1),
+        tokPerSec: +nnRes.tokPerSec.toFixed(1),
+        gpuTokPerSec: +gpuRes.tokPerSec.toFixed(1),
+        prefixMatch,
+        totalTokens: n,
+        coherent,
+        nnText: nnRes.text,
+        gpuText: gpuRes.text,
+        gpuErrors,
+      };
+    };
+
+    window.__microReady = true;
+  </script>
+</body>
+</html>

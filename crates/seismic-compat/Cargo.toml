@@ -8,5 +8,6 @@ license.workspace = true
 tsunami-core = { path = "../tsunami-core" }
 tsunami-webgpu = { path = "../tsunami-webgpu" }
 tsunami-ane = { path = "../tsunami-ane" }
+tsunami-ane-native = { path = "../tsunami-ane-native" }
 serde.workspace = true
 serde_json.workspace = true

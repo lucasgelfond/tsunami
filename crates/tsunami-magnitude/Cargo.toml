@@ -1,0 +1,22 @@
+[workspace]
+
+[package]
+name = "tsunami-magnitude"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+
+# Standalone bridge crate in Tsunami that builds against the vendored Magnitude
+# checkout populated by `./patches/magnitude/apply.sh` (upstream PRs #646, #647, #814).
+# Swap the `path` deps below for upstream `git` or crates.io once merged.
+[dependencies]
+tsunami-ane = { path = "../tsunami-ane" }
+tsunami-coreml = { path = "../tsunami-coreml" }
+tsunami-core = { path = "../tsunami-core" }
+seismic-compat = { path = "../seismic-compat" }
+magnitude-artifacts = { path = "../../vendor/magnitude/inference/engine/artifacts" }
+magnitude-executor = { path = "../../vendor/magnitude/inference/engine/executor" }
+magnitude-family-contracts = { path = "../../vendor/magnitude/inference/engine/families/contracts" }
+magnitude-generation = { path = "../../vendor/magnitude/inference/engine/generation" }
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.151"

@@ -1,0 +1,194 @@
+{
+  "model": "nanbeige",
+  "title": "Nanbeige 4.3 3B",
+  "maxTokensPerPrompt": 140,
+  "prompts": [
+    "Write a clean Python implementation of a binary search tree with insert, search, and in-order traversal methods.",
+    "Implement a concise TypeScript LRU cache class with get, set, and fixed capacity using Map.",
+    "Extract every person, company, role, and date as compact JSON only: \"On March 3, 2025, Priya Raman left Northwind Labs as VP Engineering to join Open Source Initiative.\"",
+    "Write a Python function parse_iso_duration(s: str) that parses strings like \"P3DT4H12M30S\" into a datetime.timedelta with validation."
+  ],
+  "videoPath": "/Users/lucasgelfond/Projects/tsunami/demo/nanbeige-2stream-3way-comparison.mp4",
+  "videoDurationSec": 32.18,
+  "runs": [
+    {
+      "engine": "ort",
+      "durationSec": 29.68,
+      "model": "nanbeige",
+      "streams": 2,
+      "continuous": true,
+      "overallTokPerSec": 18.8,
+      "avgTtftSec": 0.636,
+      "avgPrefillTokPerSec": 88.1,
+      "totalTokens": 502,
+      "totalDecodeMs": 26670.5,
+      "totalWallMs": 29216,
+      "perPrompt": [
+        {
+          "prompt": "Write a clean Python implementation of a binary search tree with insert, search, and in-order traversal methods.",
+          "stream": 0,
+          "engine": "ort",
+          "tokPerSec": 19.4,
+          "tokens": 140,
+          "promptTokens": 47,
+          "prefillMs": 575.4,
+          "prefillTokPerSec": 81.7,
+          "decodeMs": 7183.3,
+          "wallMs": 7760.5,
+          "text": "Here is a clean and well-structured Python implementation of a Binary Search Tree (BST) containing the `insert`, `search`, and `in_order_traversal` methods.\n\n### Python Implementation\n\n```python\nclass TreeNode:\n    \"\"\"Represents a single node in the Binary Search Tree.\"\"\"\n    def __init__(self, key):\n        self.key = key\n        self.left = None\n        self.right = None\n\n\nclass BinarySearchTree:\n    \"\"\"Binary Search Tree implementation with insert, search, and traversal.\"\"\"\n    def __init__(self):\n        self.root = None\n\n    def insert(self"
+        },
+        {
+          "prompt": "Implement a concise TypeScript LRU cache class with get, set, and fixed capacity using Map.",
+          "stream": 1,
+          "engine": "ort",
+          "tokPerSec": 18.8,
+          "tokens": 140,
+          "promptTokens": 44,
+          "prefillMs": 478.4,
+          "prefillTokPerSec": 92,
+          "decodeMs": 7400.8,
+          "wallMs": 7879.6,
+          "text": "Here is a concise TypeScript implementation of an **LRU Cache** using `Map`. \n\nIn JavaScript/TypeScript, `Map` maintains insertion order. By moving an accessed key to the end of the map (`map.set(key, value)`), we can achieve $O(1)$ average time complexity for both `get` and `set` operations.\n\n### Implementation\n\n```typescript\n/**\n * LRU Cache implementation using Map\n */\nclass LRUCache {\n  private capacity: number;\n  private cache: Map<string | number, any>;\n\n  constructor(capacity: number) {\n    this.capacity = capacity;"
+        },
+        {
+          "prompt": "Extract every person, company, role, and date as compact JSON only: \"On March 3, 2025, Priya Raman left Northwind Labs as VP Engineering to join Open Source Initiative.\"",
+          "stream": 0,
+          "engine": "ort",
+          "tokPerSec": 18.5,
+          "tokens": 86,
+          "promptTokens": 68,
+          "prefillMs": 739.7,
+          "prefillTokPerSec": 91.9,
+          "decodeMs": 4595.7,
+          "wallMs": 5335.9,
+          "text": "```json\n{\n  \"date\": \"March 3, 2025\",\n  \"person\": {\n    \"name\": \"Priya Raman\"\n  },\n  \"role\": {\n    \"position\": \"VP Engineering\",\n    \"previous_organization\": \"Northwind Labs\",\n    \"next_organization\": \"Open Source Initiative\"\n  }\n}\n```"
+        },
+        {
+          "prompt": "Write a Python function parse_iso_duration(s: str) that parses strings like \"P3DT4H12M30S\" into a datetime.timedelta with validation.",
+          "stream": 1,
+          "engine": "ort",
+          "tokPerSec": 18.6,
+          "tokens": 140,
+          "promptTokens": 65,
+          "prefillMs": 748.8,
+          "prefillTokPerSec": 86.8,
+          "decodeMs": 7490.7,
+          "wallMs": 8240,
+          "text": "Here is the complete implementation of the `parse_iso_duration` function using Python's standard library (`datetime`).\n\n### Implementation\n\n```python\nimport re\nfrom datetime import timedelta\n\n\ndef parse_iso_duration(s: str) -> timedelta:\n    \"\"\"Parses an ISO 8601 duration string (e.g., 'P3DT4H12M30S') into a datetime.timedelta.\n\n    Validations performed:\n    - Input type check (must be a string).\n    - Format validation (supports optional 'P' days, 'D' days, 'H' hours, 'M'"
+        }
+      ]
+    },
+    {
+      "engine": "webgpu",
+      "durationSec": 18.75,
+      "model": "nanbeige",
+      "streams": 2,
+      "continuous": true,
+      "overallTokPerSec": 32.2,
+      "avgTtftSec": 0.66,
+      "avgPrefillTokPerSec": 84.9,
+      "totalTokens": 502,
+      "overlapSteps": 73,
+      "avgOverlapWallMs": 123,
+      "avgGpuVerifyMs": 106.6,
+      "avgAneDraftMs": 89.3,
+      "avgLmHeadMs": 19.2,
+      "totalDecodeMs": 15591.4,
+      "totalWallMs": 18240.7,
+      "perPrompt": [
+        {
+          "promptIndex": 0,
+          "stream": 0,
+          "tokens": 140,
+          "promptTokens": 47,
+          "prefillMs": 594,
+          "avgAcceptLen": 6.36,
+          "text": "Here is a clean and well-structured Python implementation of a Binary Search Tree (BST) containing the `insert`, `search`, and `in_order_traversal` methods.\n\n### Python Implementation\n\n```python\nclass TreeNode:\n    \"\"\"Represents a single node in the Binary Search Tree.\"\"\"\n    def __init__(self, key):\n        self.key = key\n        self.left = None\n        self.right = None\n\n\nclass BinarySearchTree:\n    \"\"\"Binary Search Tree implementation with insert, search, and traversal.\"\"\"\n    def __init__(self):\n        self.root = None\n\n    def insert(self"
+        },
+        {
+          "promptIndex": 1,
+          "stream": 1,
+          "tokens": 140,
+          "promptTokens": 44,
+          "prefillMs": 491.9,
+          "avgAcceptLen": 4.06,
+          "text": "Here is a concise TypeScript implementation of an **LRU Cache** using `Map`. \n\nIn JavaScript/TypeScript, `Map` maintains insertion order. By moving an accessed key to the end of the map (`map.set(key, value)`), we can achieve $O(1)$ average time complexity for both `get` and `set` operations.\n\n### Implementation\n\n```typescript\n/**\n * LRU Cache implementation using Map\n */\nclass LRUCache {\n  private capacity: number;\n  private cache: Map<string | number, any>;\n\n  constructor(capacity: number) {\n    this.capacity = capacity;"
+        },
+        {
+          "promptIndex": 2,
+          "stream": 0,
+          "tokens": 86,
+          "promptTokens": 68,
+          "prefillMs": 775.7,
+          "avgAcceptLen": 5.73,
+          "text": "```json\n{\n  \"date\": \"March 3, 2025\",\n  \"person\": {\n    \"name\": \"Priya Raman\"\n  },\n  \"role\": {\n    \"position\": \"VP Engineering\",\n    \"previous_organization\": \"Northwind Labs\",\n    \"next_organization\": \"Open Source Initiative\"\n  }\n}\n```"
+        },
+        {
+          "promptIndex": 3,
+          "stream": 1,
+          "tokens": 140,
+          "promptTokens": 65,
+          "prefillMs": 777.9,
+          "avgAcceptLen": 4.17,
+          "text": "Here is the complete implementation of the `parse_iso_duration` function using Python's standard library (`datetime`).\n\n### Implementation\n\n```python\nimport re\nfrom datetime import timedelta\n\n\ndef parse_iso_duration(s: str) -> timedelta:\n    \"\"\"Parses an ISO 8601 duration string (e.g., 'P3DT4H12M30S') into a datetime.timedelta.\n\n    Validations performed:\n    - Input type check (must be a string).\n    - Format validation (supports optional 'P' days, 'D' days, 'H' hours, 'M'"
+        }
+      ]
+    },
+    {
+      "engine": "webnn",
+      "durationSec": 17.42,
+      "model": "nanbeige",
+      "streams": 2,
+      "continuous": true,
+      "overallTokPerSec": 35.1,
+      "avgTtftSec": 0.634,
+      "avgPrefillTokPerSec": 88.4,
+      "totalTokens": 502,
+      "overlapSteps": 75,
+      "avgOverlapWallMs": 106.3,
+      "avgGpuVerifyMs": 107.7,
+      "avgAneDraftMs": 15.8,
+      "avgLmHeadMs": 19.9,
+      "totalDecodeMs": 14286.2,
+      "totalWallMs": 16834.2,
+      "perPrompt": [
+        {
+          "promptIndex": 0,
+          "stream": 0,
+          "tokens": 140,
+          "promptTokens": 47,
+          "prefillMs": 580.4,
+          "avgAcceptLen": 6.09,
+          "text": "Here is a clean and well-structured Python implementation of a Binary Search Tree (BST) containing the `insert`, `search`, and `in_order_traversal` methods.\n\n### Python Implementation\n\n```python\nclass TreeNode:\n    \"\"\"Represents a single node in the Binary Search Tree.\"\"\"\n    def __init__(self, key):\n        self.key = key\n        self.left = None\n        self.right = None\n\n\nclass BinarySearchTree:\n    \"\"\"Binary Search Tree implementation with insert, search, and traversal.\"\"\"\n    def __init__(self):\n        self.root = None\n\n    def insert(self"
+        },
+        {
+          "promptIndex": 1,
+          "stream": 1,
+          "tokens": 140,
+          "promptTokens": 44,
+          "prefillMs": 483.4,
+          "avgAcceptLen": 4.06,
+          "text": "Here is a concise TypeScript implementation of an **LRU Cache** using `Map`. \n\nIn JavaScript/TypeScript, `Map` maintains insertion order. By moving an accessed key to the end of the map (`map.set(key, value)`), we can achieve $O(1)$ average time complexity for both `get` and `set` operations.\n\n### Implementation\n\n```typescript\n/**\n * LRU Cache implementation using Map\n */\nclass LRUCache {\n  private capacity: number;\n  private cache: Map<string | number, any>;\n\n  constructor(capacity: number) {\n    this.capacity = capacity;"
+        },
+        {
+          "promptIndex": 2,
+          "stream": 0,
+          "tokens": 86,
+          "promptTokens": 68,
+          "prefillMs": 722.9,
+          "avgAcceptLen": 5.73,
+          "text": "```json\n{\n  \"date\": \"March 3, 2025\",\n  \"person\": {\n    \"name\": \"Priya Raman\"\n  },\n  \"role\": {\n    \"position\": \"VP Engineering\",\n    \"previous_organization\": \"Northwind Labs\",\n    \"next_organization\": \"Open Source Initiative\"\n  }\n}\n```"
+        },
+        {
+          "promptIndex": 3,
+          "stream": 1,
+          "tokens": 140,
+          "promptTokens": 65,
+          "prefillMs": 748.4,
+          "avgAcceptLen": 4.42,
+          "text": "Here is the complete implementation of the `parse_iso_duration` function using Python's standard library (`datetime`).\n\n### Implementation\n\n```python\nimport re\nfrom datetime import timedelta\n\n\ndef parse_iso_duration(s: str) -> timedelta:\n    \"\"\"Parses an ISO 8601 duration string (e.g., 'P3DT4H12M30S') into a datetime.timedelta.\n\n    Validations performed:\n    - Input type check (must be a string).\n    - Format validation (supports optional 'P' days, 'D' days, 'H' hours, 'M'"
+        }
+      ]
+    }
+  ]
+}

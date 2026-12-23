@@ -1,0 +1,1905 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="/assets/icon-tile.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet" />
+  <title>LFM 3 1.7B — Tsunami</title>
+  <style>
+    :root {
+      --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --bg: #111112;
+      --panel-bg: #151518;
+      --card-bg: #242429;
+      --card-border: #34343c;
+      --code-bg: #151518;
+      --code-border: #2c2c34;
+      --border: #242429;
+      --border-hi: #3b3b44;
+      --fg: #ececef;
+      --muted: #a0a0aa;
+      --subtle: #6e6e78;
+
+      /* Soft Blue user bubble */
+      --user-bg: #233c5b;
+      --user-border: #3d6494;
+      --user-fg: #eef6ff;
+
+      /* Restrained syntax colors */
+      --syn-kw: #93c5fd;
+      --syn-fn: #f8fafc;
+      --syn-str: #86efac;
+      --syn-num: #fcd34d;
+      --syn-com: #71717a;
+      --syn-key: #7dd3fc;
+
+      /* Ambient chat blur (subtle 1.1px depth-of-field) */
+      --chat-blur: 1.1px;
+      --chat-opacity: 0.9;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.5;
+      letter-spacing: -0.01em;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 20px 22px 16px;
+      gap: 14px;
+    }
+
+    /* Single-panel capture mode (?panel=1&engine=ort|baseline|webgpu|webnn) for ffmpeg 3-up video */
+    body.panel-mode .app {
+      max-width: none;
+      padding: 14px 16px 14px;
+      gap: 10px;
+    }
+    body.panel-mode .model-title { display: none; }
+    body.panel-mode .engines { grid-template-columns: 1fr; }
+    body.panel-mode .engine-card:not(.panel-selected) { display: none; }
+
+    /* Top Model Heading (centered title) */
+    .model-title {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding-bottom: 13px;
+      border-bottom: 1px solid #3a3a42;
+      flex-shrink: 0;
+    }
+    .model-title h1 {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      color: var(--fg);
+      text-align: center;
+    }
+    .model-status {
+      position: absolute;
+      right: 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    /* Engine Strip */
+    .engines {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    /* Engine Card — unified monochrome Ristretto palette, large scannable headers & badges */
+    .engine-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      padding: 20px 22px 18px;
+      border-radius: 10px;
+      background: #16161a;
+      border: 1px solid #303038;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 0.16s, background 0.16s;
+      overflow: hidden;
+    }
+    .engine-card:hover:not(:disabled) { border-color: #464652; }
+    .engine-card:disabled { cursor: default; }
+    .engine-card.active { border-color: #4c4c58; background: #19191e; }
+
+    .engine-head {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+    .engine-name {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      color: #ffffff;
+      line-height: 1.12;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .engine-specs {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .spec-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 16.5px;
+      font-weight: 500;
+      color: #d4d4dc;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+    .spec-row.unsupported {
+      color: #7c7c86;
+    }
+    .hw-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 88px;
+      padding: 4px 10px;
+      border-radius: 5px;
+      font-size: 14.5px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      line-height: 1.2;
+      flex-shrink: 0;
+    }
+    .hw-badge.webgpu {
+      background: rgba(96, 165, 250, 0.14);
+      border: 1px solid rgba(96, 165, 250, 0.45);
+      color: #93c5fd;
+    }
+    .hw-badge.webnn {
+      background: rgba(52, 211, 153, 0.14);
+      border: 1px solid rgba(52, 211, 153, 0.5);
+      color: #5eead4;
+    }
+    .hw-badge.none {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid #303038;
+      color: #7c7c86;
+    }
+
+    /* Meter Block: Primary running average + TTFT/prefill on right + clean moving bar */
+    .meter-block {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      font-variant-numeric: tabular-nums;
+    }
+    .meter-top-row {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: nowrap;
+    }
+    .metric-avg-main {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+    .metric-avg-num {
+      font-size: 40px;
+      font-weight: 700;
+      line-height: 0.92;
+      letter-spacing: -0.035em;
+      color: #f4f4f6;
+      white-space: nowrap;
+    }
+    .metric-unit {
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .metric-prefill {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 3px;
+      font-size: 11.5px;
+      line-height: 1.2;
+      color: var(--muted);
+      text-align: right;
+      white-space: nowrap;
+      flex-shrink: 0;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+    .metric-prefill.ready { opacity: 1; }
+    .metric-prefill strong {
+      color: #e4e4ea;
+      font-weight: 600;
+    }
+
+    .meter-track {
+      height: 7px;
+      width: 100%;
+      background: #202026;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 99px;
+      background: #e4e4ec;
+      transition: width 0.12s linear;
+    }
+
+    /* Delta Speedup Pill Row (identical height across all 3 cards) */
+    .delta-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 28px;
+      padding-top: 1px;
+    }
+    .delta-pill {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 5px;
+      font-size: 13px;
+      line-height: 1.2;
+      white-space: nowrap;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+    .delta-pill.ready { opacity: 1; }
+    .delta-pill .pct {
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .delta-pill .ref {
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .delta-pill.base {
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid #2b2b33;
+      color: #7c7c86;
+    }
+    .delta-pill.webgpu {
+      background: rgba(96, 165, 250, 0.12);
+      border: 1px solid rgba(96, 165, 250, 0.42);
+      color: #a8c7ec;
+    }
+    .delta-pill.webgpu .pct { color: #93c5fd; }
+    .delta-pill.webnn {
+      background: rgba(52, 211, 153, 0.14);
+      border: 1px solid rgba(52, 211, 153, 0.48);
+      color: #a7dfd1;
+    }
+    .delta-pill.webnn .pct { color: #5eead4; }
+    .delta-pill.webnn-prev {
+      background: rgba(52, 211, 153, 0.07);
+      border: 1px solid rgba(52, 211, 153, 0.32);
+      color: #9ec8be;
+    }
+    .delta-pill.webnn-prev .pct { color: #5eead4; }
+
+    /* Compact multi-column fit when viewing all 3 cards interactively on smaller screens */
+    body:not(.panel-mode) .engine-name { font-size: 20px; }
+    body:not(.panel-mode) .spec-row { font-size: 13px; gap: 8px; }
+    body:not(.panel-mode) .hw-badge { font-size: 11.5px; min-width: 68px; padding: 3px 7px; }
+    body:not(.panel-mode) .metric-avg-num { font-size: 32px; }
+    body:not(.panel-mode) .metric-unit { font-size: 12.5px; }
+    body:not(.panel-mode) .metric-prefill { font-size: 10.5px; }
+    body:not(.panel-mode) .delta-pill { font-size: 10.5px; padding: 3px 7px; }
+    body:not(.panel-mode) .delta-pill .ref { font-size: 10px; }
+
+    /* Chat Viewport Wrapper with Ambient Blur + Soft Top/Bottom Edge Fades */
+    .chat-split {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    body.dual-stream .chat-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 0;
+    }
+    .chat-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    #chat-wrap-2 { display: none; }
+    body.dual-stream #chat-wrap-1 {
+      padding-right: 7px;
+    }
+    body.dual-stream #chat-wrap-2 {
+      display: flex;
+      padding-left: 7px;
+      border-left: 1px solid #26262e;
+    }
+    body.dual-stream .user-bubble {
+      max-width: 84%;
+      font-size: 7.4px;
+      padding: 4px 6px;
+    }
+    body.dual-stream .reply-card {
+      width: 96%;
+      font-size: 7.4px;
+      padding: 5px 6px;
+      gap: 4px;
+    }
+    body.dual-stream .code-pre {
+      font-size: 6.8px;
+      padding: 4px 5px;
+    }
+    body.dual-stream .code-head {
+      font-size: 6.6px;
+      padding: 2px 5px;
+    }
+    body.dual-stream main.chat-pane {
+      padding: 24px 1px 30px;
+      gap: 6px;
+    }
+    .stream-tag {
+      display: none;
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      z-index: 6;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(20, 20, 24, 0.88);
+      border: 1px solid #2e2e36;
+      font-size: 8.5px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #8c8c96;
+      pointer-events: none;
+    }
+    body.dual-stream #chat-wrap-2 .stream-tag { left: 13px; }
+    body.dual-stream .stream-tag { display: inline-block; }
+    .chat-fade-top,
+    .chat-fade-bottom {
+      position: absolute;
+      left: 0;
+      right: 0;
+      pointer-events: none;
+      z-index: 4;
+    }
+    .chat-fade-top {
+      top: 0;
+      height: 36px;
+      background: linear-gradient(to bottom, #111112 12%, rgba(17, 17, 18, 0) 100%);
+    }
+    .chat-fade-bottom {
+      bottom: 0;
+      height: 30px;
+      background: linear-gradient(to top, #111112 12%, rgba(17, 17, 18, 0) 100%);
+    }
+
+    main.chat-pane {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      overflow-anchor: none;
+      padding: 20px 2px 30px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      scrollbar-width: none;
+      will-change: scroll-position;
+      filter: blur(var(--chat-blur));
+      opacity: var(--chat-opacity);
+      transition: filter 0.18s ease, opacity 0.18s ease;
+    }
+    main.chat-pane::-webkit-scrollbar { display: none; }
+    body:not(.panel-mode) main.chat-pane:hover {
+      filter: blur(0px);
+      opacity: 1;
+    }
+
+    .empty-state {
+      margin: auto;
+      font-size: 11px;
+      color: var(--subtle);
+      text-align: center;
+    }
+    body.panel-mode .empty-state { display: none; }
+
+    .msg-row {
+      display: flex;
+      flex-direction: column;
+    }
+    .msg-row.user { align-items: flex-end; }
+    .msg-row.assistant { align-items: flex-start; }
+
+    /* User Prompt: Compact Soft-Blue Message Bubble on the Right */
+    .user-bubble {
+      max-width: 70%;
+      padding: 5px 8px;
+      border-radius: 10px 10px 3px 10px;
+      background: var(--user-bg);
+      border: 1px solid var(--user-border);
+      color: var(--user-fg);
+      font-size: 8.8px;
+      line-height: 1.42;
+      font-weight: 400;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* Assistant Reply: Fixed-Width Medium-Gray Card, smaller IBM Plex Mono, ZERO metadata below */
+    .reply-card {
+      width: 92%;
+      padding: 7px 9px;
+      border-radius: 9px 9px 9px 3px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      color: var(--fg);
+      font-size: 8.8px;
+      line-height: 1.44;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .reply-prose {
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .inline-code {
+      padding: 0 3px;
+      border-radius: 3px;
+      background: #17171b;
+      border: 1px solid #32323b;
+      font-size: 8.4px;
+      color: #dbeafe;
+    }
+
+    /* Code Block inside Assistant Card */
+    .code-block {
+      border-radius: 5px;
+      background: var(--code-bg);
+      border: 1px solid var(--code-border);
+      overflow: hidden;
+      width: 100%;
+    }
+    .code-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 7px;
+      background: #1b1b20;
+      border-bottom: 1px solid #26262e;
+      font-size: 7.8px;
+      font-weight: 500;
+      color: var(--subtle);
+      text-transform: lowercase;
+      letter-spacing: 0.03em;
+    }
+    .code-pre {
+      margin: 0;
+      padding: 6px 7px;
+      font-family: var(--mono);
+      font-size: 8.2px;
+      line-height: 1.4;
+      overflow-x: auto;
+      white-space: pre;
+      color: #e4e4e7;
+      scrollbar-width: none;
+    }
+    .code-pre::-webkit-scrollbar { display: none; }
+
+    .tok-kw { color: var(--syn-kw); font-weight: 500; }
+    .tok-fn { color: var(--syn-fn); font-weight: 600; }
+    .tok-str { color: var(--syn-str); }
+    .tok-num { color: var(--syn-num); }
+    .tok-com { color: var(--syn-com); font-style: italic; }
+    .tok-key { color: var(--syn-key); }
+
+    /* Clean Inline Tool Call Block */
+    .tool-block {
+      border-radius: 5px;
+      background: #181a20;
+      border: 1px solid #2f3542;
+      overflow: hidden;
+      font-size: 8.4px;
+    }
+    .tool-call-row {
+      display: flex;
+      align-items: baseline;
+      gap: 5px;
+      padding: 4px 7px;
+      line-height: 1.38;
+      flex-wrap: wrap;
+    }
+    .tool-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 1px 4px;
+      border-radius: 3px;
+      background: #232836;
+      border: 1px solid #353e54;
+      color: #93c5fd;
+      font-size: 7.6px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      flex-shrink: 0;
+    }
+    .tool-fn { color: #f8fafc; font-weight: 600; }
+    .tool-args { color: #a1a1aa; word-break: break-all; }
+    .tool-arg-k { color: #7dd3fc; }
+    .tool-arg-v { color: #86efac; }
+    .tool-res-row {
+      padding: 3px 7px;
+      border-top: 1px solid #262a34;
+      background: #14151a;
+      color: #9898a4;
+      font-size: 8px;
+      display: flex;
+      gap: 4px;
+    }
+    .tool-res-arrow { color: #52525e; }
+
+    .cursor {
+      display: inline-block;
+      width: 5px;
+      height: 10px;
+      margin-left: 2px;
+      vertical-align: -1px;
+      background: var(--muted);
+      animation: blink 0.7s steps(2) infinite;
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    /* Minimal Bottom Input Bar */
+    footer {
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .composer {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 6px 5px 11px;
+    }
+    .composer:focus-within { border-color: var(--border-hi); }
+    .composer input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: 0;
+      color: var(--fg);
+      font-family: var(--mono);
+      font-size: 11px;
+      outline: none;
+      padding: 4px 0;
+    }
+    .composer input::placeholder { color: var(--subtle); }
+    .composer button {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 6px;
+      border: 1px solid #383842;
+      background: #23232a;
+      color: #e4e4e8;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .composer button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .load-line {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      font-size: 10.5px;
+      color: var(--subtle);
+      padding: 0 2px;
+    }
+    .load-line.show { display: flex; }
+    .load-track {
+      flex: 1;
+      height: 2px;
+      background: var(--border);
+      overflow: hidden;
+    }
+    .load-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--fg);
+      transition: width 0.15s;
+    }
+
+    @media (max-width: 780px) {
+      .engines { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="model-title">
+      <h1 id="model-heading">LFM 3 1.7B</h1>
+      <span id="model-status" class="model-status">idle</span>
+    </div>
+
+    <div class="engines">
+      <button id="card-ort" class="engine-card" data-engine="ort" disabled>
+        <div class="engine-head">
+          <div class="engine-name" id="name-ort">ONNXRuntime</div>
+          <div class="engine-specs">
+            <div class="spec-row"><span class="hw-badge webgpu">WebGPU</span><span id="spec1-ort">main model</span></div>
+            <div class="spec-row unsupported"><span class="hw-badge none">×</span><span id="spec2-ort">drafter, unsupported</span></div>
+          </div>
+        </div>
+        <div class="meter-block">
+          <div class="meter-top-row">
+            <div class="metric-avg-main">
+              <span id="m-ort" class="metric-avg-num">--</span>
+              <span class="metric-unit">avg tok/s</span>
+            </div>
+            <div id="prefill-ort" class="metric-prefill">
+              <span><strong id="ttft-ort">--</strong> TTFT</span>
+              <span><strong id="pf-ort">--</strong> prefill</span>
+            </div>
+          </div>
+          <div class="meter-track"><div id="bar-ort" class="meter-fill"></div></div>
+          <div class="delta-row">
+            <span id="delta-ort-base" class="delta-pill base ready"><span class="ref">baseline</span></span>
+          </div>
+        </div>
+      </button>
+
+      <button id="card-webgpu" class="engine-card" data-engine="webgpu" disabled>
+        <div class="engine-head">
+          <div class="engine-name">Tsunami / Magnitude</div>
+          <div class="engine-specs">
+            <div class="spec-row"><span class="hw-badge webgpu">WebGPU</span><span>model</span></div>
+            <div class="spec-row"><span class="hw-badge webgpu">WebGPU</span><span id="spec2-webgpu">DFlash2 drafter</span></div>
+          </div>
+        </div>
+        <div class="meter-block">
+          <div class="meter-top-row">
+            <div class="metric-avg-main">
+              <span id="m-webgpu" class="metric-avg-num">--</span>
+              <span class="metric-unit">avg tok/s</span>
+            </div>
+            <div id="prefill-webgpu" class="metric-prefill">
+              <span><strong id="ttft-webgpu">--</strong> TTFT</span>
+              <span><strong id="pf-webgpu">--</strong> prefill</span>
+            </div>
+          </div>
+          <div class="meter-track"><div id="bar-webgpu" class="meter-fill"></div></div>
+          <div class="delta-row">
+            <span id="delta-webgpu-base" class="delta-pill webgpu"><span class="pct" id="pct-webgpu-base">--</span><span class="ref">vs base</span></span>
+          </div>
+        </div>
+      </button>
+
+      <button id="card-webnn" class="engine-card" data-engine="webnn" disabled>
+        <div class="engine-head">
+          <div class="engine-name">Tsunami / Magnitude</div>
+          <div class="engine-specs">
+            <div class="spec-row"><span class="hw-badge webgpu">WebGPU</span><span>model</span></div>
+            <div class="spec-row"><span class="hw-badge webnn">WebNN</span><span id="spec2-webnn">DFlash2 drafter</span></div>
+          </div>
+        </div>
+        <div class="meter-block">
+          <div class="meter-top-row">
+            <div class="metric-avg-main">
+              <span id="m-webnn" class="metric-avg-num">--</span>
+              <span class="metric-unit">avg tok/s</span>
+            </div>
+            <div id="prefill-webnn" class="metric-prefill">
+              <span><strong id="ttft-webnn">--</strong> TTFT</span>
+              <span><strong id="pf-webnn">--</strong> prefill</span>
+            </div>
+          </div>
+          <div class="meter-track"><div id="bar-webnn" class="meter-fill"></div></div>
+          <div class="delta-row">
+            <span id="delta-webnn-base" class="delta-pill webnn"><span class="pct" id="pct-webnn-base">--</span><span class="ref">vs base</span></span>
+            <span id="delta-webnn-prev" class="delta-pill webnn-prev"><span class="pct" id="pct-webnn-prev">--</span><span class="ref">vs WebGPU drafter</span></span>
+          </div>
+        </div>
+      </button>
+    </div>
+
+    <div class="chat-split">
+      <div class="chat-wrap" id="chat-wrap-1">
+        <span class="stream-tag">stream 1</span>
+        <div class="chat-fade-top"></div>
+        <main id="chat" class="chat-pane">
+          <div id="empty" class="empty-state">ready</div>
+        </main>
+        <div class="chat-fade-bottom"></div>
+      </div>
+      <div class="chat-wrap" id="chat-wrap-2">
+        <span class="stream-tag">stream 2</span>
+        <div class="chat-fade-top"></div>
+        <main id="chat-2" class="chat-pane"></main>
+        <div class="chat-fade-bottom"></div>
+      </div>
+    </div>
+
+    <footer>
+      <div id="load-line" class="load-line">
+        <span id="load-text">loading</span>
+        <div class="load-track"><div id="load-fill" class="load-fill"></div></div>
+      </div>
+      <div class="composer">
+        <input id="input" type="text" placeholder="Message LFM 3 1.7B..." disabled />
+        <button id="btn-action">Load model</button>
+      </div>
+    </footer>
+  </div>
+
+  <script type="module">
+    import { loadGgufFromUrl, parseSafetensors } from '../src/core/gguf.ts';
+    import { BpeTokenizer } from '../src/core/tokenizer.ts';
+    import { runBlockSpeculative, runContinuousDualStream, runPipelinedDualStream, runTargetBaseline } from '../src/core/speculative-runner.ts';
+    import { recognizeDecoder, recognizeDraft } from '../src/families/registry.ts';
+    import { WebGpuDecoderExecutor } from '../src/executors/webgpu/decoder.ts';
+    import { WebGpuDraftExecutor } from '../src/executors/webgpu/drafter.ts';
+    import { WebNnDraftExecutor } from '../src/executors/webnn/drafter.ts';
+
+    const $ = (id) => document.getElementById(id);
+    const params = new URLSearchParams(location.search);
+
+    const MODEL_CATALOG = {
+      lfm3: {
+        title: 'LFM 3 1.7B',
+        ggufUrl: '/web/models/lfm3/LFM3-1.7B-QAD-Q4_0.gguf',
+        draftUrl: '/web/models/lfm3/LFM3-1.7B-DFlash2.safetensors',
+        tokenizerUrl: '/web/models/lfm3/tokenizer.json',
+        onnxRepo: 'onnx-community/LFM3-1.7B-ONNX',
+        onnxDtype: 'q4f16',
+        drafterLabel: 'DFlash2 drafter',
+        baselineMode: 'ort',
+        meterMaxTps: 180,
+        adaptiveHorizon: true,
+        maxBatch: 16,
+      },
+      nanbeige: {
+        title: 'Nanbeige 4.3 3B',
+        ggufUrl: '/web/models/nanbeige/Nanbeige4.3-3B-Q4_K_M.gguf',
+        draftUrl: '/web/models/nanbeige/Nanbeige4.3-3B-Dflash2.safetensors',
+        tokenizerUrl: '/web/models/nanbeige/tokenizer.json',
+        onnxRepo: null,
+        drafterLabel: 'DFlash2 drafter',
+        baselineMode: 'tsunami-baseline',
+        meterMaxTps: 55,
+        adaptiveHorizon: false,
+        maxBatch: 8,
+      },
+      qwen3: {
+        title: 'Qwen 3 4B',
+        ggufUrl: '/web/models/Qwen3-4B-Q4_0.gguf',
+        draftUrl: '/web/models/Qwen3-4B-DFlash-b16.safetensors',
+        tokenizerUrl: '/web/models/qwen3-tokenizer.json',
+        onnxRepo: 'onnx-community/Qwen3-4B-ONNX',
+        onnxDtype: 'q4f16',
+        drafterLabel: 'DFlash drafter',
+        baselineMode: 'ort',
+        meterMaxTps: 140,
+        adaptiveHorizon: true,
+        maxBatch: 16,
+      },
+    };
+
+    const SYSTEM_PROMPT = 'You are a helpful assistant.';
+
+    const modelKey = (params.get('model') || 'lfm3').toLowerCase();
+    const modelCfg = MODEL_CATALOG[modelKey] || MODEL_CATALOG.lfm3;
+    const pinnedEngine = params.get('engine'); // 'ort' | 'webgpu' | 'webnn' | null
+    const isPanelMode = params.get('panel') === '1' && Boolean(pinnedEngine);
+    const numStreams = Math.max(1, Math.min(2, Number(params.get('streams') || 1)));
+    const isDualStream = numStreams === 2;
+    const maxNewTokensParam = Number(params.get('max_tokens') || 260);
+    const refBaseTpsParam = Number(params.get('base_tps') || 0);
+    const refPrevTpsParam = Number(params.get('prev_tps') || 0);
+    const latestAvgTps = { ort: 0, webgpu: 0, webnn: 0 };
+    if (isDualStream) document.body.classList.add('dual-stream');
+    const blurParam = params.get('blur');
+    if (blurParam !== null) {
+      const px = Number(blurParam);
+      if (Number.isFinite(px)) {
+        document.documentElement.style.setProperty('--chat-blur', `${px}px`);
+        document.documentElement.style.setProperty('--chat-opacity', px > 0 ? '0.84' : '1');
+      }
+    }
+
+    $('model-heading').textContent = modelCfg.title;
+    $('input').placeholder = `Message ${modelCfg.title}...`;
+    document.title = `${modelCfg.title} — Tsunami`;
+    $('spec2-webgpu').textContent = modelCfg.drafterLabel;
+    $('spec2-webnn').textContent = modelCfg.drafterLabel;
+    if (modelCfg.baselineMode === 'tsunami-baseline') {
+      $('name-ort').textContent = 'Tsunami / Magnitude';
+      $('spec1-ort').textContent = 'model';
+      $('spec2-ort').textContent = 'no drafter';
+    }
+
+    if (isPanelMode) {
+      document.body.classList.add('panel-mode');
+      const card = $(`card-${pinnedEngine}`);
+      if (card) card.classList.add('panel-selected');
+    }
+
+    let loaded = false;
+    let loading = false;
+    let busy = false;
+    let lastPrompt = '';
+
+    let ortGenerator = null;
+    let ortTextStreamerCtor = null;
+    let tok = null;
+    let decoderDef = null;
+    let targetGpu = null;
+    let gpuDrafter = null;
+    let aneDrafter = null;
+
+    const METER_MAX_TPS = modelCfg.meterMaxTps || 180;
+
+    // Independent smooth 60fps velocity-damped scrollers for Stream 1 & Stream 2
+    const smoothScrollY = [0, 0];
+    const scrollRafIds = [null, null];
+    const getChatPane = (streamIdx = 0) => (streamIdx === 1 ? $('chat-2') : $('chat'));
+    function ensureSmoothScrollLoop(streamIdx = 0) {
+      if (scrollRafIds[streamIdx] !== null) return;
+      let prevT = performance.now();
+      const step = (now) => {
+        const dtSec = Math.min(0.05, Math.max(0.001, (now - prevT) / 1000));
+        prevT = now;
+        const chat = getChatPane(streamIdx);
+        const maxScroll = Math.max(0, chat.scrollHeight - chat.clientHeight);
+        const diff = maxScroll - smoothScrollY[streamIdx];
+        if (Math.abs(diff) < 0.35) {
+          smoothScrollY[streamIdx] = maxScroll;
+          chat.scrollTop = maxScroll;
+          scrollRafIds[streamIdx] = null;
+          return;
+        }
+        const alpha = 1 - Math.exp(-dtSec * 10.5);
+        smoothScrollY[streamIdx] += diff * alpha;
+        chat.scrollTop = smoothScrollY[streamIdx];
+        scrollRafIds[streamIdx] = requestAnimationFrame(step);
+      };
+      scrollRafIds[streamIdx] = requestAnimationFrame(step);
+    }
+
+    function setModelStatus(txt) {
+      $('model-status').textContent = txt;
+    }
+
+    function setLoadLine(txt, pct, show = true) {
+      $('load-line').classList.toggle('show', show);
+      if (txt !== undefined) $('load-text').textContent = txt;
+      if (pct !== undefined) $('load-fill').style.width = `${Math.max(0, Math.min(100, pct))}%`;
+    }
+
+    function setCardState(engine, state) {
+      const el = $(`card-${engine}`);
+      if (!el) return;
+      el.classList.remove('active', 'done');
+      if (state) el.classList.add(state);
+    }
+
+    function fmtPctDelta(cur, ref) {
+      const pct = ((cur / ref) - 1) * 100;
+      const sign = pct >= 0 ? '+' : '';
+      return `${sign}${pct.toFixed(1)}%`;
+    }
+
+    function updateDeltas() {
+      const baseRef = refBaseTpsParam > 0 ? refBaseTpsParam : latestAvgTps.ort;
+      const gpuRef = refPrevTpsParam > 0 ? refPrevTpsParam : latestAvgTps.webgpu;
+
+      if (latestAvgTps.webgpu > 0 && baseRef > 0) {
+        const pill = $('delta-webgpu-base');
+        const pctEl = $('pct-webgpu-base');
+        if (pill && pctEl) {
+          pctEl.textContent = fmtPctDelta(latestAvgTps.webgpu, baseRef);
+          pill.classList.add('ready');
+        }
+      }
+      if (latestAvgTps.webnn > 0 && baseRef > 0) {
+        const pill = $('delta-webnn-base');
+        const pctEl = $('pct-webnn-base');
+        if (pill && pctEl) {
+          pctEl.textContent = fmtPctDelta(latestAvgTps.webnn, baseRef);
+          pill.classList.add('ready');
+        }
+      }
+      if (latestAvgTps.webnn > 0 && gpuRef > 0) {
+        const pill = $('delta-webnn-prev');
+        const pctEl = $('pct-webnn-prev');
+        if (pill && pctEl) {
+          pctEl.textContent = fmtPctDelta(latestAvgTps.webnn, gpuRef);
+          pill.classList.add('ready');
+        }
+      }
+    }
+
+    function setMeter(engine, avgTps, barTps = avgTps) {
+      const num = $(`m-${engine}`);
+      const bar = $(`bar-${engine}`);
+      if (!num || !bar) return;
+      if (avgTps == null || !Number.isFinite(avgTps)) {
+        num.textContent = '--';
+        bar.style.width = '0%';
+        latestAvgTps[engine] = 0;
+        return;
+      }
+      num.textContent = avgTps.toFixed(1);
+      latestAvgTps[engine] = avgTps;
+      const fillTps = (barTps != null && Number.isFinite(barTps)) ? barTps : avgTps;
+      bar.style.width = `${Math.min(100, Math.max(0, (fillTps / METER_MAX_TPS) * 100)).toFixed(1)}%`;
+      updateDeltas();
+    }
+
+    function setPrefillStats(engine, ttftSec, prefillTps) {
+      const box = $(`prefill-${engine}`);
+      const ttftEl = $(`ttft-${engine}`);
+      const pfEl = $(`pf-${engine}`);
+      if (!box || !ttftEl || !pfEl) return;
+      if (!Number.isFinite(ttftSec) || ttftSec <= 0) return;
+      ttftEl.textContent = `${ttftSec.toFixed(2)}s`;
+      pfEl.textContent = Number.isFinite(prefillTps) && prefillTps > 0 ? `${Math.round(prefillTps)} tok/s` : '--';
+      box.classList.add('ready');
+    }
+
+    // Cumulative multi-prompt session tracker (active decode time only — excludes pauses between prompts)
+    const sessionStats = {
+      ort: { tokens: 0, decodeMs: 0, prefillToks: 0, prefillMs: 0, ttftSumSec: 0, ttftCount: 0 },
+      webgpu: { tokens: 0, decodeMs: 0, prefillToks: 0, prefillMs: 0, ttftSumSec: 0, ttftCount: 0 },
+      webnn: { tokens: 0, decodeMs: 0, prefillToks: 0, prefillMs: 0, ttftSumSec: 0, ttftCount: 0 },
+    };
+
+    function resetSessionStats(engine) {
+      sessionStats[engine] = { tokens: 0, decodeMs: 0, prefillToks: 0, prefillMs: 0, ttftSumSec: 0, ttftCount: 0 };
+    }
+
+    function recordPrefillSample(engine, promptTokCount, prefillMs) {
+      const s = sessionStats[engine];
+      if (!s || !Number.isFinite(prefillMs) || prefillMs <= 0) return;
+      s.prefillToks += Math.max(1, promptTokCount);
+      s.prefillMs += prefillMs;
+      s.ttftSumSec += prefillMs / 1000;
+      s.ttftCount += 1;
+      const avgTtft = s.ttftSumSec / s.ttftCount;
+      const avgPrefillTps = (s.prefillToks * 1000) / s.prefillMs;
+      setPrefillStats(engine, avgTtft, avgPrefillTps);
+    }
+
+    function createSessionMeter(engine) {
+      const base = sessionStats[engine];
+      const baseToks = base.tokens;
+      const baseDecodeMs = base.decodeMs;
+      const samples = [];
+      let promptToks = 0;
+      let tFirst = 0;
+      let smoothedBar = baseDecodeMs > 0 ? (baseToks * 1000) / baseDecodeMs : 0;
+
+      const calcInstant = (now) => {
+        if (samples.length < 2) return 0;
+        const cutoff = now - 850;
+        while (samples.length > 2 && samples[0].t < cutoff) samples.shift();
+        const dt = (samples[samples.length - 1].t - samples[0].t) / 1000;
+        if (dt <= 0.04) return 0;
+        let dn = 0;
+        for (let i = 1; i < samples.length; i++) dn += samples[i].n;
+        return dn / dt;
+      };
+
+      const calcRunningAvg = (now) => {
+        const curMs = tFirst > 0 ? Math.max(0, now - tFirst) : 0;
+        const curDecodeToks = Math.max(0, promptToks - 1);
+        const totMs = baseDecodeMs + curMs;
+        const totToks = baseToks + curDecodeToks;
+        if (totMs <= 30 || totToks <= 0) return baseDecodeMs > 0 ? (baseToks * 1000) / baseDecodeMs : 0;
+        return (totToks * 1000) / totMs;
+      };
+
+      const timer = setInterval(() => {
+        const now = performance.now();
+        const avg = calcRunningAvg(now);
+        const inst = calcInstant(now);
+        if (inst > 0) {
+          smoothedBar = smoothedBar === 0 ? inst : smoothedBar * 0.55 + inst * 0.45;
+        }
+        if (avg > 0) {
+          setMeter(engine, avg, smoothedBar > 0 ? smoothedBar : avg);
+        }
+      }, 80);
+
+      return {
+        push(count = 1) {
+          const now = performance.now();
+          if (tFirst === 0) tFirst = now;
+          promptToks += count;
+          samples.push({ t: now, n: count });
+        },
+        finish(promptDecodeToks, promptDecodeMs, { settleBar = false } = {}) {
+          clearInterval(timer);
+          base.tokens = baseToks + Math.max(0, promptDecodeToks);
+          base.decodeMs = baseDecodeMs + Math.max(0, promptDecodeMs);
+          const avg = base.decodeMs > 0 ? (base.tokens * 1000) / base.decodeMs : 0;
+          setMeter(engine, avg, settleBar ? avg : (smoothedBar > 0 ? smoothedBar : avg));
+          return avg;
+        },
+      };
+    }
+
+    // --- Streaming-Safe Markdown Code + Tool-Call Formatter ---
+    function escapeHtml(s) {
+      return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function highlightCode(code, lang) {
+      const l = (lang || '').toLowerCase();
+      if (l === 'json') {
+        return escapeHtml(code).replace(
+          /("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false|null)\b|-?\b\d+(?:\.\d+)?\b/g,
+          (m, str, colon, kw) => {
+            if (str) return colon ? `<span class="tok-key">${str}</span>${colon}` : `<span class="tok-str">${str}</span>`;
+            if (kw) return `<span class="tok-kw">${kw}</span>`;
+            return `<span class="tok-num">${m}</span>`;
+          },
+        );
+      }
+
+      const pyKw = new Set([
+        'def','class','if','elif','else','return','for','in','while','import','from','as',
+        'None','True','False','and','or','not','is','pass','raise','try','except','with','lambda','yield','async','await',
+      ]);
+      const tsKw = new Set([
+        'class','constructor','private','public','readonly','const','let','var','function','async','await',
+        'return','if','else','for','while','new','this','void','undefined','null','true','false','import','from','export','type','interface','of','in',
+      ]);
+      const sqlKw = new Set([
+        'SELECT','FROM','WHERE','JOIN','LEFT','RIGHT','INNER','GROUP','BY','ORDER','HAVING','LIMIT','AS','ON','AND','OR','NOT','IN','WITH','UNION','DESC','ASC','COUNT','SUM','AVG','MAX','MIN',
+      ]);
+      const isSql = l === 'sql';
+      const kwSet = (l === 'ts' || l === 'typescript' || l === 'js' || l === 'javascript') ? tsKw : (isSql ? sqlKw : pyKw);
+
+      const tokenRe = /("""[\s\S]*?(?:"""|$)|'''[\s\S]*?(?:'''|$)|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|#[^\n]*|\/\/[^\n]*|--[^\n]*|\b\d+(?:\.\d+)?\b|\b[A-Za-z_][A-Za-z0-9_]*\b)/g;
+      let out = '';
+      let last = 0;
+      let prevWord = '';
+      let m;
+      while ((m = tokenRe.exec(code)) !== null) {
+        if (m.index > last) out += escapeHtml(code.slice(last, m.index));
+        const tok = m[0];
+        if (tok.startsWith('#') || tok.startsWith('//') || tok.startsWith('--')) {
+          out += `<span class="tok-com">${escapeHtml(tok)}</span>`;
+        } else if (tok.startsWith('"') || tok.startsWith("'")) {
+          out += `<span class="tok-str">${escapeHtml(tok)}</span>`;
+        } else if (/^\d/.test(tok)) {
+          out += `<span class="tok-num">${escapeHtml(tok)}</span>`;
+        } else if (kwSet.has(isSql ? tok.toUpperCase() : tok)) {
+          out += `<span class="tok-kw">${escapeHtml(tok)}</span>`;
+          prevWord = tok.toLowerCase();
+        } else if (prevWord === 'def' || prevWord === 'class' || prevWord === 'function') {
+          out += `<span class="tok-fn">${escapeHtml(tok)}</span>`;
+          prevWord = '';
+        } else {
+          out += escapeHtml(tok);
+          prevWord = '';
+        }
+        last = tokenRe.lastIndex;
+      }
+      if (last < code.length) out += escapeHtml(code.slice(last));
+      return out;
+    }
+
+    function renderToolCall(rawCall, rawResult) {
+      const cleaned = rawCall.trim().replace(/^\[/, '').replace(/\]$/, '').trim();
+      let fnName = cleaned;
+      let argsHtml = '';
+
+      if (cleaned.startsWith('{')) {
+        try {
+          const obj = JSON.parse(cleaned);
+          fnName = obj.name || 'tool';
+          const args = obj.arguments || obj.args || {};
+          const parts = Object.entries(args).map(([k, v]) =>
+            `<span class="tool-arg-k">${escapeHtml(k)}</span>=<span class="tool-arg-v">${escapeHtml(JSON.stringify(v))}</span>`,
+          );
+          argsHtml = `(${parts.join(', ')})`;
+        } catch {
+          fnName = 'tool_call';
+          argsHtml = ` ${escapeHtml(cleaned)}`;
+        }
+      } else {
+        const paren = cleaned.match(/^([A-Za-z0-9_.-]+)\(([\s\S]*)\)$/);
+        if (paren) {
+          fnName = paren[1];
+          argsHtml = '(' + escapeHtml(paren[2]).replace(
+            /([A-Za-z_][A-Za-z0-9_]*)=(?:"([^"]*)"|'([^']*)'|(\d+(?:\.\d+)?|true|false))/g,
+            (_, k, dq, sq, lit) => {
+              const val = dq !== undefined ? `"${dq}"` : sq !== undefined ? `'${sq}'` : lit;
+              return `<span class="tool-arg-k">${k}</span>=<span class="tool-arg-v">${val}</span>`;
+            },
+          ) + ')';
+        }
+      }
+
+      const resRow = rawResult
+        ? `<div class="tool-res-row"><span class="tool-res-arrow">↳</span><span>${escapeHtml(rawResult.trim())}</span></div>`
+        : '';
+
+      return `<div class="tool-block"><div class="tool-call-row"><span class="tool-badge">⚡ tool</span><span class="tool-call-expr"><span class="tool-fn">${escapeHtml(fnName)}</span><span class="tool-args">${argsHtml}</span></span></div>${resRow}</div>`;
+    }
+
+    function renderInlineProse(text) {
+      return escapeHtml(text).replace(/`([^`\n]+)`/g, '<code class="inline-code">$1</code>');
+    }
+
+    function renderCardText(cardEl, rawText, streaming, streamIdx = 0) {
+      let text = rawText
+        .replace(/<think>[\s\S]*?<\/think>\s*/g, '')
+        .replace(/^<\/think>\s*/g, '')
+        .replace(/<\|im_end\|>|<\|endoftext\|>|<\/s>/g, '');
+      if (streaming) {
+        text = text.replace(/(?:^|\n)`{1,2}$/, '');
+        text = text.replace(/<\|?(?:tool_call_start|tool_call_end|tool_response_start|tool_response_end)?$/, '');
+      }
+
+      const segments = [];
+      const blockRe = /(<\|tool_call_start\|>[\s\S]*?(?:<\|tool_call_end\|>|$)(?:\s*<\|tool_response_start\|>[\s\S]*?(?:<\|tool_response_end\|>|$))?|<tool_call>[\s\S]*?(?:<\/tool_call>|$)|```[a-zA-Z0-9_-]*\n?[\s\S]*?(?:```|$))/g;
+
+      let last = 0;
+      let m;
+      while ((m = blockRe.exec(text)) !== null) {
+        if (m.index > last) {
+          const prose = text.slice(last, m.index).trim();
+          if (prose) segments.push({ type: 'prose', text: prose });
+        }
+        const chunk = m[0];
+        if (chunk.startsWith('```')) {
+          const nl = chunk.indexOf('\n');
+          const lang = nl === -1 ? chunk.slice(3).trim() : chunk.slice(3, nl).trim();
+          let body = nl === -1 ? '' : chunk.slice(nl + 1);
+          if (body.endsWith('```')) body = body.slice(0, -3);
+          body = body.replace(/\n$/, '');
+          segments.push({ type: 'code', lang: lang || 'code', code: body });
+        } else {
+          const callMatch = chunk.match(/(?:<\|tool_call_start\|>|<tool_call>)([\s\S]*?)(?:<\|tool_call_end\|>|<\/tool_call>|$)/);
+          const resMatch = chunk.match(/<\|tool_response_start\|>([\s\S]*?)(?:<\|tool_response_end\|>|$)/);
+          segments.push({ type: 'tool', call: callMatch ? callMatch[1] : chunk, result: resMatch ? resMatch[1] : '' });
+        }
+        last = blockRe.lastIndex;
+      }
+      if (last < text.length) {
+        const prose = text.slice(last).trim();
+        if (prose) segments.push({ type: 'prose', text: prose });
+      }
+
+      const cursor = streaming ? '<span class="cursor"></span>' : '';
+      const html = !segments.length
+        ? (streaming ? `<div class="reply-prose">${cursor}</div>` : '')
+        : segments.map((seg, idx) => {
+            const isLast = idx === segments.length - 1;
+            if (seg.type === 'code') {
+              return `<div class="code-block"><div class="code-head"><span>${escapeHtml(seg.lang)}</span></div><pre class="code-pre">${highlightCode(seg.code, seg.lang)}${isLast ? cursor : ''}</pre></div>`;
+            }
+            if (seg.type === 'tool') {
+              return renderToolCall(seg.call, seg.result);
+            }
+            return `<div class="reply-prose">${renderInlineProse(seg.text)}${isLast ? cursor : ''}</div>`;
+          }).join('');
+
+      const chat = getChatPane(streamIdx);
+      const lockedScroll = smoothScrollY[streamIdx];
+      cardEl.innerHTML = html;
+      chat.scrollTop = lockedScroll;
+      ensureSmoothScrollLoop(streamIdx);
+    }
+
+    function appendTurn(promptText, { clearHistory = false, streamIdx = 0 } = {}) {
+      const chat = getChatPane(streamIdx);
+      const empty = $('empty');
+      if (empty) empty.remove();
+      if (clearHistory) {
+        chat.innerHTML = '';
+        smoothScrollY[streamIdx] = 0;
+        chat.scrollTop = 0;
+      }
+
+      const userRow = document.createElement('div');
+      userRow.className = 'msg-row user';
+      const bubble = document.createElement('div');
+      bubble.className = 'user-bubble';
+      bubble.textContent = promptText;
+      userRow.appendChild(bubble);
+
+      const asstRow = document.createElement('div');
+      asstRow.className = 'msg-row assistant';
+      const card = document.createElement('div');
+      card.className = 'reply-card';
+      asstRow.appendChild(card);
+
+      chat.appendChild(userRow);
+      chat.appendChild(asstRow);
+      ensureSmoothScrollLoop(streamIdx);
+      return card;
+    }
+
+    async function loadModels() {
+      if (loading || loaded) return;
+      loading = true;
+      $('btn-action').disabled = true;
+      setModelStatus('loading');
+      setLoadLine('initializing...', 5, true);
+
+      const needBaseline = !pinnedEngine || pinnedEngine === 'ort';
+      const needOrt = needBaseline && modelCfg.baselineMode === 'ort';
+      const needTsunamiBaseline = needBaseline && modelCfg.baselineMode === 'tsunami-baseline';
+      const needWebGpu = !pinnedEngine || pinnedEngine === 'webgpu';
+      const needWebNn = !pinnedEngine || pinnedEngine === 'webnn';
+      const needTsunami = needTsunamiBaseline || needWebGpu || needWebNn;
+
+      try {
+        if (needTsunami) {
+          const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+          if (!adapter) throw new Error('WebGPU unavailable');
+          const device = await adapter.requestDevice({
+            requiredFeatures: ['shader-f16', 'subgroups'],
+            requiredLimits: {
+              maxStorageBufferBindingSize: Math.min(adapter.limits.maxStorageBufferBindingSize, 1024 * 1024 * 1024),
+              maxBufferSize: Math.min(adapter.limits.maxBufferSize, 2 * 1024 * 1024 * 1024),
+            },
+          });
+          const sgMax = adapter.info?.subgroupMaxSize || 32;
+
+          setLoadLine(`loading ${modelCfg.title} gguf + draft`, 15, true);
+          const needDraft = needWebGpu || needWebNn;
+          let [tokJson, gguf, stBuf] = await Promise.all([
+            modelCfg.tokenizerUrl ? fetch(modelCfg.tokenizerUrl).then((r) => r.json()) : Promise.resolve(null),
+            loadGgufFromUrl(modelCfg.ggufUrl, {
+              onProgress: (l, t) => setLoadLine(`gguf ${(l / 1e9).toFixed(2)}/${(t / 1e9).toFixed(2)} gb`, 15 + (l / t) * 30, true),
+            }),
+            needDraft && modelCfg.draftUrl ? fetch(modelCfg.draftUrl).then((r) => r.arrayBuffer()) : Promise.resolve(null),
+          ]);
+          tok = tokJson ? new BpeTokenizer(tokJson) : BpeTokenizer.fromGguf(gguf);
+          decoderDef = recognizeDecoder(gguf);
+          const st = stBuf ? parseSafetensors(stBuf) : null;
+          const draftDef = st ? recognizeDraft(st, decoderDef) : null;
+
+          setLoadLine('uploading webgpu target', 50, true);
+          const allocStreams = (pinnedEngine === 'ort') ? 1 : numStreams;
+          const allocMaxSeq = isDualStream ? (modelKey === 'nanbeige' ? 384 : 512) : 1024;
+          targetGpu = new WebGpuDecoderExecutor(device, gguf, decoderDef, {
+            maxSeq: allocMaxSeq,
+            maxBatch: modelCfg.maxBatch || 16,
+            tapLayers: draftDef ? draftDef.taps : [],
+            numStreams: allocStreams,
+            useProgressiveLmHead: true,
+            subgroupSize: sgMax,
+          });
+          if (gguf.chunks) gguf.chunks.length = 0;
+          gguf = null;
+
+          if (needWebGpu && st && draftDef) {
+            setLoadLine('initializing webgpu drafter', 62, true);
+            gpuDrafter = await new WebGpuDraftExecutor(device, st, draftDef, { maxCtxSeq: allocMaxSeq, numStreams: allocStreams }).init();
+          }
+          if (needWebNn && st && draftDef && navigator.ml) {
+            setLoadLine('compiling webnn drafter', 72, true);
+            const mlCtx = await navigator.ml.createContext({ deviceType: 'npu', powerPreference: 'high-performance' });
+            // INT8 on ANE runs at ~6.4ms/block (3x faster than FP16 on non-overlapped steps and 100% hidden when overlapped)
+            aneDrafter = await new WebNnDraftExecutor(mlCtx, st, draftDef, {
+              maxCtxSeq: allocMaxSeq, quantize: 'int8', numStreams: allocStreams, useIoSurface: true,
+            }).init();
+          }
+
+          // Warm up pipelines so Prompt 1 starts immediately with zero JIT stall
+          setLoadLine('warming up pipelines', 78, true);
+          const warmIds = tok.encode(tok.formatChatForFamily(decoderDef.family, 'Hi', { systemPrompt: SYSTEM_PROMPT, thinking: false }));
+          const warmDrafter = aneDrafter || gpuDrafter;
+          if (warmDrafter && isDualStream) {
+            await runPipelinedDualStream(targetGpu, warmDrafter, tok, warmIds, warmIds, {
+              maxNewTokens: 8, fixedVerifyB: modelCfg.maxBatch || 16, useGpuSelector: true,
+            });
+            targetGpu.reset(0); targetGpu.reset(1);
+            warmDrafter.reset(0); warmDrafter.reset(1);
+          } else if (warmDrafter) {
+            await runBlockSpeculative(targetGpu, warmDrafter, tok, warmIds, {
+              maxNewTokens: 4, adaptiveHorizon: false, fixedVerifyB: modelCfg.maxBatch || 16, useGpuSelector: true,
+            });
+            targetGpu.reset();
+            warmDrafter.reset();
+          } else {
+            await runTargetBaseline(targetGpu, tok, warmIds, { maxNewTokens: 4 });
+            targetGpu.reset();
+          }
+        }
+
+        if (needOrt) {
+          setLoadLine('loading onnxruntime webgpu', 80, true);
+          const tf = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
+          ortTextStreamerCtor = tf.TextStreamer;
+          ortGenerator = await tf.pipeline('text-generation', modelCfg.onnxRepo, {
+            dtype: modelCfg.onnxDtype,
+            device: 'webgpu',
+            progress_callback: (p) => {
+              if (p?.status === 'progress' && typeof p.progress === 'number') {
+                setLoadLine(`onnxruntime ${p.progress.toFixed(0)}%`, 80 + (p.progress / 100) * 18, true);
+              }
+            },
+          });
+          setLoadLine('warming up onnxruntime shaders', 98, true);
+          await ortGenerator([{ role: 'user', content: 'Hi' }], {
+            max_new_tokens: 2,
+            do_sample: false,
+            tokenizer_encode_kwargs: { enable_thinking: false },
+          });
+        }
+
+        loaded = true;
+        loading = false;
+        setLoadLine('', 100, false);
+        setModelStatus('ready');
+        $('input').disabled = false;
+        $('btn-action').textContent = 'Send';
+        $('btn-action').disabled = false;
+        $('card-ort').disabled = !(ortGenerator || (modelCfg.baselineMode === 'tsunami-baseline' && targetGpu));
+        $('card-webgpu').disabled = !gpuDrafter;
+        $('card-webnn').disabled = !aneDrafter;
+        window.__tsunamiAppReady = true;
+      } catch (e) {
+        loading = false;
+        setModelStatus('error');
+        setLoadLine(`error: ${e.message}`, 0, true);
+        $('btn-action').disabled = false;
+        console.error(e);
+        window.__tsunamiAppError = e.message || String(e);
+      }
+    }
+
+    async function runOrtOnce(promptText, cardEl, maxNewTokens = maxNewTokensParam, settleBar = false, streamIdx = 0) {
+      setModelStatus('ONNXRuntime · WebGPU');
+      setCardState('ort', 'active');
+      let acc = '';
+      renderCardText(cardEl, '', true, streamIdx);
+      const meter = createSessionMeter('ort');
+
+      const messages = [
+        { role: 'system', content: SYSTEM_PROMPT },
+        { role: 'user', content: promptText },
+      ];
+      let promptTokCount = 32;
+      try {
+        const encoded = ortGenerator.tokenizer.apply_chat_template(messages, {
+          add_generation_prompt: true,
+          tokenize: true,
+          enable_thinking: false,
+        });
+        if (encoded?.length) promptTokCount = encoded.length;
+      } catch {}
+
+      let nToks = 0;
+      let tFirst = 0;
+      const t0 = performance.now();
+      const streamer = new ortTextStreamerCtor(ortGenerator.tokenizer, {
+        skip_prompt: true,
+        skip_special_tokens: false,
+        token_callback_function: () => {
+          if (tFirst === 0) {
+            tFirst = performance.now();
+            recordPrefillSample('ort', promptTokCount, tFirst - t0);
+          }
+          nToks++;
+          meter.push(1);
+        },
+        callback_function: (chunk) => {
+          acc += chunk.replace(/<\|im_end\|>|<\|endoftext\|>/g, '');
+          renderCardText(cardEl, acc, true, streamIdx);
+        },
+      });
+
+      await ortGenerator(messages, {
+        max_new_tokens: maxNewTokens,
+        do_sample: false,
+        tokenizer_encode_kwargs: { enable_thinking: false },
+        streamer,
+      });
+      const wallMs = performance.now() - t0;
+      const prefillMs = tFirst > 0 ? tFirst - t0 : wallMs;
+      const decodeMs = Math.max(1, performance.now() - (tFirst || performance.now()));
+      const decodeToks = Math.max(0, nToks - 1);
+      const tps = decodeToks > 0 ? (decodeToks * 1000) / decodeMs : 0;
+      meter.finish(decodeToks, decodeMs, { settleBar });
+      renderCardText(cardEl, acc.trim(), false, streamIdx);
+      setCardState('ort', 'done');
+      return {
+        engine: 'ort',
+        tokPerSec: +tps.toFixed(1),
+        tokens: nToks,
+        promptTokens: promptTokCount,
+        prefillMs: +prefillMs.toFixed(1),
+        prefillTokPerSec: +((promptTokCount * 1000) / Math.max(1, prefillMs)).toFixed(1),
+        decodeMs: +decodeMs.toFixed(1),
+        wallMs: +wallMs.toFixed(1),
+        text: acc.trim(),
+      };
+    }
+
+    async function runTsunamiDualPairOnce(engine, drafter, promptA, promptB, maxNewTokens = maxNewTokensParam, settleBar = false) {
+      setModelStatus(engine === 'webnn' ? 'Tsunami · 2-stream WebNN ANE' : 'Tsunami · 2-stream WebGPU');
+      setCardState(engine, 'active');
+      const cardA = appendTurn(promptA, { clearHistory: false, streamIdx: 0 });
+      const cardB = appendTurn(promptB, { clearHistory: false, streamIdx: 1 });
+      const acc = ['', ''];
+      const cards = [cardA, cardB];
+      renderCardText(cardA, '', true, 0);
+      renderCardText(cardB, '', true, 1);
+
+      const idsA = tok.encode(tok.formatChatForFamily(decoderDef.family, promptA, { systemPrompt: SYSTEM_PROMPT, thinking: false }));
+      const idsB = tok.encode(tok.formatChatForFamily(decoderDef.family, promptB, { systemPrompt: SYSTEM_PROMPT, thinking: false }));
+      const meter = createSessionMeter(engine);
+
+      const t0 = performance.now();
+      let firstBlockSeen = false;
+      const res = await runPipelinedDualStream(targetGpu, drafter, tok, idsA, idsB, {
+        maxNewTokens,
+        fixedVerifyB: modelCfg.maxBatch || 16,
+        useGpuSelector: true,
+        onBlock: (blk) => {
+          if (!firstBlockSeen) {
+            firstBlockSeen = true;
+            recordPrefillSample(engine, idsA.length + idsB.length, performance.now() - t0);
+          }
+          meter.push(blk.newTokens.length);
+          const s = blk.stream;
+          acc[s] += tok.decode(blk.newTokens, { skipSpecialTokens: false })
+            .replace(/<\|im_end\|>|<\|endoftext\|>|<\/s>|<think>|<\/think>/g, '');
+          renderCardText(cards[s], acc[s], true, s);
+        },
+      });
+      const wallMs = performance.now() - t0;
+      meter.finish(res.totalDecodeToks, res.decodeMs, { settleBar });
+      renderCardText(cardA, acc[0].trim(), false, 0);
+      renderCardText(cardB, acc[1].trim(), false, 1);
+      setCardState(engine, 'done');
+      return {
+        engine,
+        tokPerSec: +res.aggregateTokPerSec.toFixed(1),
+        tokens: res.totalDecodeToks,
+        promptTokens: idsA.length + idsB.length,
+        prefillMs: +res.prefillMs.toFixed(1),
+        prefillTokPerSec: +(((idsA.length + idsB.length) * 1000) / Math.max(1, res.prefillMs)).toFixed(1),
+        overlapWallMs: +res.avgOverlapWallMs.toFixed(1),
+        gpuVerifyMs: +res.avgGpuVerifyMs.toFixed(1),
+        draftMs: +res.avgAneDraftMs.toFixed(1),
+        avgAcceptLen: res.streams.map((s) => +s.avgAcceptLen.toFixed(2)),
+        decodeMs: +res.decodeMs.toFixed(1),
+        wallMs: +wallMs.toFixed(1),
+        texts: [acc[0].trim(), acc[1].trim()],
+      };
+    }
+
+    async function runTsunamiBaselineOnce(promptText, cardEl, maxNewTokens = maxNewTokensParam, settleBar = false, streamIdx = 0) {
+      setModelStatus('Tsunami · WebGPU baseline');
+      setCardState('ort', 'active');
+      let acc = '';
+      renderCardText(cardEl, '', true, streamIdx);
+      const meter = createSessionMeter('ort');
+
+      const promptStr = tok.formatChatForFamily(decoderDef.family, promptText, { systemPrompt: SYSTEM_PROMPT, thinking: false });
+      const promptIds = tok.encode(promptStr);
+
+      let firstRecorded = false;
+      const t0 = performance.now();
+      const res = await runTargetBaseline(targetGpu, tok, promptIds, {
+        maxNewTokens,
+        onToken: (ev) => {
+          if (!firstRecorded) {
+            firstRecorded = true;
+            recordPrefillSample('ort', promptIds.length, ev.stepMs);
+          }
+          meter.push(1);
+          acc += ev.text.replace(/<\|im_end\|>|<\|endoftext\|>|<\/s>|<think>|<\/think>/g, '');
+          renderCardText(cardEl, acc, true, streamIdx);
+        },
+      });
+      const wallMs = performance.now() - t0;
+      const decodeToks = Math.max(0, res.tokens.length - 1);
+      meter.finish(decodeToks, res.decodeMs, { settleBar });
+      renderCardText(cardEl, acc.trim(), false, streamIdx);
+      setCardState('ort', 'done');
+      return {
+        engine: 'ort',
+        tokPerSec: +res.tokPerSec.toFixed(1),
+        tokens: res.tokens.length,
+        promptTokens: promptIds.length,
+        prefillMs: +res.prefillMs.toFixed(1),
+        prefillTokPerSec: +((promptIds.length * 1000) / Math.max(1, res.prefillMs)).toFixed(1),
+        decodeMs: +res.decodeMs.toFixed(1),
+        wallMs: +wallMs.toFixed(1),
+        text: acc.trim(),
+      };
+    }
+
+    async function runTsunamiOnce(engine, drafter, promptText, cardEl, maxNewTokens = maxNewTokensParam, settleBar = false) {
+      setModelStatus(engine === 'webnn' ? 'Tsunami · WebNN drafter' : 'Tsunami · WebGPU drafter');
+      setCardState(engine, 'active');
+      let acc = '';
+      renderCardText(cardEl, '', true);
+      const meter = createSessionMeter(engine);
+
+      const promptStr = tok.formatChatForFamily(decoderDef.family, promptText, { systemPrompt: SYSTEM_PROMPT, thinking: false });
+      const promptIds = tok.encode(promptStr);
+
+      let firstRecorded = false;
+      const t0 = performance.now();
+      const res = await runBlockSpeculative(targetGpu, drafter, tok, promptIds, {
+        maxNewTokens,
+        adaptiveHorizon: modelCfg.adaptiveHorizon,
+        fixedVerifyB: modelCfg.maxBatch || 16,
+        useGpuSelector: true,
+        onBlock: (blk) => {
+          if (!firstRecorded) {
+            firstRecorded = true;
+            recordPrefillSample(engine, promptIds.length, blk.gpuVerifyMs + (blk.ingestMs || 0));
+          }
+          meter.push(blk.newTokens.length);
+          acc += tok.decode(blk.newTokens, { skipSpecialTokens: false })
+            .replace(/<\|im_end\|>|<\|endoftext\|>|<\/s>|<think>|<\/think>/g, '');
+          renderCardText(cardEl, acc, true);
+        },
+      });
+      const wallMs = performance.now() - t0;
+      const decodeToks = Math.max(0, res.tokens.length - 1);
+      meter.finish(decodeToks, res.decodeMs, { settleBar });
+      renderCardText(cardEl, acc.trim(), false);
+      setCardState(engine, 'done');
+      return {
+        engine,
+        tokPerSec: +res.tokPerSec.toFixed(1),
+        tokens: res.tokens.length,
+        promptTokens: promptIds.length,
+        prefillMs: +res.prefillMs.toFixed(1),
+        prefillTokPerSec: +((promptIds.length * 1000) / Math.max(1, res.prefillMs)).toFixed(1),
+        avgAcceptLen: +res.avgAcceptLen.toFixed(2),
+        decodeMs: +res.decodeMs.toFixed(1),
+        wallMs: +wallMs.toFixed(1),
+        text: acc.trim(),
+      };
+    }
+
+    async function runPrompt(promptText, { onlyEngine = pinnedEngine, clearHistory = false, maxNewTokens = maxNewTokensParam, settleBar = true } = {}) {
+      if (!loaded || busy || !promptText.trim()) return null;
+      busy = true;
+      lastPrompt = promptText.trim();
+      $('input').disabled = true;
+      $('btn-action').disabled = true;
+
+      const results = [];
+      try {
+        const stages = onlyEngine ? [onlyEngine] : ['ort', 'webgpu', 'webnn'];
+        for (let i = 0; i < stages.length; i++) {
+          const eng = stages[i];
+          if (eng === 'ort' && !ortGenerator && modelCfg.baselineMode === 'ort') continue;
+          if (eng === 'webgpu' && !gpuDrafter) continue;
+          if (eng === 'webnn' && !aneDrafter) continue;
+
+          if (clearHistory) resetSessionStats(eng);
+          const card = appendTurn(lastPrompt, { clearHistory: clearHistory || (!onlyEngine && i > 0) });
+          let r;
+          if (eng === 'ort') {
+            r = modelCfg.baselineMode === 'tsunami-baseline'
+              ? await runTsunamiBaselineOnce(lastPrompt, card, maxNewTokens, settleBar)
+              : await runOrtOnce(lastPrompt, card, maxNewTokens, settleBar);
+          } else {
+            r = await runTsunamiOnce(eng, eng === 'webnn' ? aneDrafter : gpuDrafter, lastPrompt, card, maxNewTokens, settleBar);
+          }
+          results.push(r);
+          if (stages.length > 1 && i + 1 < stages.length) {
+            await new Promise((res) => setTimeout(res, 350));
+          }
+        }
+        setModelStatus('ready');
+      } finally {
+        busy = false;
+        $('input').disabled = false;
+        $('btn-action').disabled = false;
+      }
+      return results;
+    }
+
+    // Playwright / automation API for sequential multi-prompt runs
+    window.__tsunamiBench = {
+      load: () => loadModels(),
+      runPrompts: async (prompts, { maxNewTokens = maxNewTokensParam, pauseMs = 350 } = {}) => {
+        const engine = pinnedEngine || 'webnn';
+        resetSessionStats(engine);
+        const perPrompt = [];
+        let totalTokens = 0;
+        let totalDecodeMs = 0;
+        let totalWallMs = 0;
+        let totalPromptToks = 0;
+        let totalPrefillMs = 0;
+
+        for (let i = 0; i < prompts.length; i++) {
+          const p = prompts[i];
+          const isLast = i === prompts.length - 1;
+          $('input').value = p;
+          await new Promise((r) => setTimeout(r, 120));
+          $('input').value = '';
+          const resArr = await runPrompt(p, { onlyEngine: engine, clearHistory: false, maxNewTokens, settleBar: isLast });
+          const r = resArr?.[0];
+          if (r) {
+            perPrompt.push({ prompt: p, ...r });
+            totalTokens += Math.max(0, r.tokens - 1);
+            totalDecodeMs += r.decodeMs;
+            totalWallMs += r.wallMs;
+            totalPromptToks += r.promptTokens || 0;
+            totalPrefillMs += r.prefillMs || 0;
+          }
+          if (!isLast) await new Promise((r) => setTimeout(r, pauseMs));
+        }
+
+        const overallTokPerSec = totalDecodeMs > 0 ? +((totalTokens * 1000) / totalDecodeMs).toFixed(1) : 0;
+        const avgTtftSec = perPrompt.length > 0 ? +((totalPrefillMs / perPrompt.length) / 1000).toFixed(3) : 0;
+        const avgPrefillTokPerSec = totalPrefillMs > 0 ? +((totalPromptToks * 1000) / totalPrefillMs).toFixed(1) : 0;
+        setMeter(engine, overallTokPerSec, overallTokPerSec);
+        if (avgTtftSec > 0) setPrefillStats(engine, avgTtftSec, avgPrefillTokPerSec);
+
+        return {
+          engine,
+          model: modelKey,
+          overallTokPerSec,
+          avgTtftSec,
+          avgPrefillTokPerSec,
+          totalTokens,
+          totalDecodeMs: +totalDecodeMs.toFixed(1),
+          totalWallMs: +totalWallMs.toFixed(1),
+          perPrompt,
+        };
+      },
+      runContinuousDualPrompts: async (prompts, { maxNewTokens = maxNewTokensParam } = {}) => {
+        const engine = pinnedEngine || 'webnn';
+        resetSessionStats(engine);
+
+        if (engine === 'ort') {
+          // ONNXRuntime WebGPU serves requests sequentially across the 2 visual stream panes.
+          const perPrompt = [];
+          let totalTokens = 0, totalDecodeMs = 0, totalWallMs = 0, totalPromptToks = 0, totalPrefillMs = 0;
+          for (let i = 0; i < prompts.length; i++) {
+            const streamIdx = i % 2;
+            const isLast = i === prompts.length - 1;
+            const card = appendTurn(prompts[i], { clearHistory: false, streamIdx });
+            const r = modelCfg.baselineMode === 'tsunami-baseline'
+              ? await runTsunamiBaselineOnce(prompts[i], card, maxNewTokens, isLast, streamIdx)
+              : await runOrtOnce(prompts[i], card, maxNewTokens, isLast, streamIdx);
+            perPrompt.push({ prompt: prompts[i], stream: streamIdx, ...r });
+            totalTokens += Math.max(0, r.tokens - 1);
+            totalDecodeMs += r.decodeMs;
+            totalWallMs += r.wallMs;
+            totalPromptToks += r.promptTokens || 0;
+            totalPrefillMs += r.prefillMs || 0;
+          }
+          const overallTokPerSec = totalDecodeMs > 0 ? +((totalTokens * 1000) / totalDecodeMs).toFixed(1) : 0;
+          const avgTtftSec = perPrompt.length > 0 ? +((totalPrefillMs / perPrompt.length) / 1000).toFixed(3) : 0;
+          const avgPrefillTokPerSec = totalPrefillMs > 0 ? +((totalPromptToks * 1000) / totalPrefillMs).toFixed(1) : 0;
+          setMeter(engine, overallTokPerSec, overallTokPerSec);
+          if (avgTtftSec > 0) setPrefillStats(engine, avgTtftSec, avgPrefillTokPerSec);
+          return {
+            engine,
+            model: modelKey,
+            streams: 2,
+            continuous: true,
+            overallTokPerSec,
+            avgTtftSec,
+            avgPrefillTokPerSec,
+            totalTokens,
+            totalDecodeMs: +totalDecodeMs.toFixed(1),
+            totalWallMs: +totalWallMs.toFixed(1),
+            perPrompt,
+          };
+        }
+
+        const drafter = engine === 'webnn' ? aneDrafter : gpuDrafter;
+        setModelStatus(engine === 'webnn' ? 'Tsunami · 2-stream WebNN ANE' : 'Tsunami · 2-stream WebGPU');
+        setCardState(engine, 'active');
+
+        const promptIdsList = prompts.map((p) =>
+          tok.encode(tok.formatChatForFamily(decoderDef.family, p, { systemPrompt: SYSTEM_PROMPT, thinking: false })),
+        );
+        const activeCards = [null, null];
+        const activeAcc = ['', ''];
+        const meter = createSessionMeter(engine);
+
+        const res = await runContinuousDualStream(targetGpu, drafter, tok, promptIdsList, {
+          maxNewTokens,
+          adaptiveHorizon: modelCfg.adaptiveHorizon,
+          fixedVerifyB: modelCfg.maxBatch || 16,
+          useGpuSelector: true,
+          onPromptStart: ({ stream, promptIndex, promptTokens, prefillMs }) => {
+            recordPrefillSample(engine, promptTokens, prefillMs);
+            activeCards[stream] = appendTurn(prompts[promptIndex], { clearHistory: false, streamIdx: stream });
+            activeAcc[stream] = '';
+            renderCardText(activeCards[stream], '', true, stream);
+          },
+          onBlock: ({ stream, newTokens }) => {
+            meter.push(newTokens.length);
+            if (!activeCards[stream]) return;
+            activeAcc[stream] += tok.decode(newTokens, { skipSpecialTokens: false })
+              .replace(/<\|im_end\|>|<\|endoftext\|>|<\/s>|<think>|<\/think>/g, '');
+            renderCardText(activeCards[stream], activeAcc[stream], true, stream);
+          },
+          onPromptDone: ({ stream }) => {
+            if (activeCards[stream]) {
+              renderCardText(activeCards[stream], activeAcc[stream].trim(), false, stream);
+            }
+          },
+        });
+
+        const overallTokPerSec = +res.aggregateTokPerSec.toFixed(1);
+        const totalPromptToks = res.prompts.reduce((s, p) => s + p.promptTokens, 0);
+        const avgTtftSec = res.prompts.length > 0 ? +((res.totalPrefillMs / res.prompts.length) / 1000).toFixed(3) : 0;
+        const avgPrefillTokPerSec = res.totalPrefillMs > 0 ? +((totalPromptToks * 1000) / res.totalPrefillMs).toFixed(1) : 0;
+        meter.finish(res.totalDecodeToks, res.decodeMs, { settleBar: true });
+        setMeter(engine, overallTokPerSec, overallTokPerSec);
+        if (avgTtftSec > 0) setPrefillStats(engine, avgTtftSec, avgPrefillTokPerSec);
+        setCardState(engine, 'done');
+
+        return {
+          engine,
+          model: modelKey,
+          streams: 2,
+          continuous: true,
+          overallTokPerSec,
+          avgTtftSec,
+          avgPrefillTokPerSec,
+          totalTokens: res.totalDecodeToks,
+          overlapSteps: res.overlapSteps,
+          avgOverlapWallMs: +res.avgOverlapWallMs.toFixed(1),
+          avgGpuVerifyMs: +res.avgGpuVerifyMs.toFixed(1),
+          avgAneDraftMs: +res.avgAneDraftMs.toFixed(1),
+          avgLmHeadMs: +res.avgLmHeadMs.toFixed(1),
+          totalDecodeMs: +res.decodeMs.toFixed(1),
+          totalWallMs: +res.wallMs.toFixed(1),
+          perPrompt: res.prompts,
+        };
+      },
+      runDualPrompts: async (pairs, { maxNewTokens = maxNewTokensParam, pauseMs = 300 } = {}) => {
+        const engine = pinnedEngine || 'webnn';
+        resetSessionStats(engine);
+        const perPair = [];
+        let totalTokens = 0;
+        let totalDecodeMs = 0;
+        let totalWallMs = 0;
+        let totalPromptToks = 0;
+        let totalPrefillMs = 0;
+
+        for (let i = 0; i < pairs.length; i++) {
+          const [pA, pB] = pairs[i];
+          const isLast = i === pairs.length - 1;
+          if (engine === 'ort') {
+            // ONNXRuntime WebGPU cannot run two sessions concurrently on one model;
+            // it must serve Stream 1 then Stream 2 sequentially.
+            const cardA = appendTurn(pA, { clearHistory: false, streamIdx: 0 });
+            const rA = modelCfg.baselineMode === 'tsunami-baseline'
+              ? await runTsunamiBaselineOnce(pA, cardA, maxNewTokens, false)
+              : await runOrtOnce(pA, cardA, maxNewTokens, false, 0);
+            const cardB = appendTurn(pB, { clearHistory: false, streamIdx: 1 });
+            const rB = modelCfg.baselineMode === 'tsunami-baseline'
+              ? await runTsunamiBaselineOnce(pB, cardB, maxNewTokens, isLast)
+              : await runOrtOnce(pB, cardB, maxNewTokens, isLast, 1);
+            const pairToks = Math.max(0, rA.tokens - 1) + Math.max(0, rB.tokens - 1);
+            const pairDecodeMs = rA.decodeMs + rB.decodeMs;
+            const pairPrefillMs = rA.prefillMs + rB.prefillMs;
+            const pairPromptToks = (rA.promptTokens || 0) + (rB.promptTokens || 0);
+            totalTokens += pairToks;
+            totalDecodeMs += pairDecodeMs;
+            totalWallMs += rA.wallMs + rB.wallMs;
+            totalPromptToks += pairPromptToks;
+            totalPrefillMs += pairPrefillMs;
+            perPair.push({
+              prompts: [pA, pB],
+              engine: 'ort',
+              tokPerSec: +((pairToks * 1000) / Math.max(1, pairDecodeMs)).toFixed(1),
+              tokens: pairToks,
+              decodeMs: +pairDecodeMs.toFixed(1),
+              wallMs: +(rA.wallMs + rB.wallMs).toFixed(1),
+            });
+          } else {
+            const drafter = engine === 'webnn' ? aneDrafter : gpuDrafter;
+            const r = await runTsunamiDualPairOnce(engine, drafter, pA, pB, maxNewTokens, isLast);
+            perPair.push({ prompts: [pA, pB], ...r });
+            totalTokens += r.tokens;
+            totalDecodeMs += r.decodeMs;
+            totalWallMs += r.wallMs;
+            totalPromptToks += r.promptTokens || 0;
+            totalPrefillMs += r.prefillMs || 0;
+          }
+          if (!isLast) await new Promise((r) => setTimeout(r, pauseMs));
+        }
+
+        const overallTokPerSec = totalDecodeMs > 0 ? +((totalTokens * 1000) / totalDecodeMs).toFixed(1) : 0;
+        const avgTtftSec = perPair.length > 0 ? +((totalPrefillMs / (perPair.length * 2)) / 1000).toFixed(3) : 0;
+        const avgPrefillTokPerSec = totalPrefillMs > 0 ? +((totalPromptToks * 1000) / totalPrefillMs).toFixed(1) : 0;
+        setMeter(engine, overallTokPerSec, overallTokPerSec);
+        if (avgTtftSec > 0) setPrefillStats(engine, avgTtftSec, avgPrefillTokPerSec);
+
+        return {
+          engine,
+          model: modelKey,
+          streams: 2,
+          overallTokPerSec,
+          avgTtftSec,
+          avgPrefillTokPerSec,
+          totalTokens,
+          totalDecodeMs: +totalDecodeMs.toFixed(1),
+          totalWallMs: +totalWallMs.toFixed(1),
+          perPair,
+        };
+      },
+    };
+
+    $('btn-action').addEventListener('click', () => {
+      if (!loaded) loadModels();
+      else {
+        const v = $('input').value;
+        $('input').value = '';
+        runPrompt(v, { onlyEngine: pinnedEngine, clearHistory: !isPanelMode });
+      }
+    });
+    $('input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && loaded) $('btn-action').click();
+    });
+    $('card-ort').addEventListener('click', () => { if (lastPrompt) runPrompt(lastPrompt, { onlyEngine: 'ort', clearHistory: true }); });
+    $('card-webgpu').addEventListener('click', () => { if (lastPrompt) runPrompt(lastPrompt, { onlyEngine: 'webgpu', clearHistory: true }); });
+    $('card-webnn').addEventListener('click', () => { if (lastPrompt) runPrompt(lastPrompt, { onlyEngine: 'webnn', clearHistory: true }); });
+
+    if (params.get('autoload') === '1') {
+      loadModels();
+    }
+  </script>
+</body>
+</html>

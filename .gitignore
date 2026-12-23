@@ -1,5 +1,7 @@
-/target
+target/
+/vendor
 /web/pkg
+/web/models
 node_modules
 .DS_Store
 *.tsu

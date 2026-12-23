@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Tsunami Universal Model Harness &amp; Kernel Parity Bench</title>
+  <style>
+    body { background: #09090b; color: #fafafa; font-family: ui-monospace, Menlo, monospace; padding: 20px; font-size: 13px; }
+    pre { background: #141418; border: 1px solid #27272a; padding: 14px; border-radius: 8px; white-space: pre-wrap; max-height: 75vh; overflow: auto; }
+  </style>
+</head>
+<body>
+  <h2>Tsunami Universal Model Verification &amp; Kernel Benchmark</h2>
+  <pre id="log">Ready.</pre>
+  <script type="module">
+    import { loadGgufFromUrl, parseSafetensors } from '../../src/core/gguf.ts';
+    import { BpeTokenizer } from '../../src/core/tokenizer.ts';
+    import { recognizeDecoder, recognizeDraft } from '../../src/families/registry.ts';
+    import { WebGpuDecoderExecutor } from '../../src/executors/webgpu/decoder.ts';
+    import { WebGpuDraftExecutor } from '../../src/executors/webgpu/drafter.ts';
+    import { WebNnDraftExecutor } from '../../src/executors/webnn/drafter.ts';
+    import { runTargetBaseline, runBlockSpeculative } from '../../src/core/speculative-runner.ts';
+
+    const logEl = document.getElementById('log');
+    const log = (msg) => { logEl.textContent += '\n' + msg; console.log(msg); };
+
+    async function getDevice() {
+      const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+      if (!adapter) throw new Error('No WebGPU adapter');
+      const features = ['shader-f16', 'subgroups'];
+      const device = await adapter.requestDevice({
+        requiredFeatures: features,
+        requiredLimits: {
+          maxStorageBufferBindingSize: Math.min(adapter.limits.maxStorageBufferBindingSize, 1024 * 1024 * 1024),
+          maxBufferSize: Math.min(adapter.limits.maxBufferSize, 2 * 1024 * 1024 * 1024),
+        },
+      });
+      const gpuErrors = [];
+      device.addEventListener('uncapturederror', (e) => {
+        const m = e.error?.message || String(e.error);
+        gpuErrors.push(m);
+        log('GPU ERROR: ' + m);
+      });
+      const sgMax = adapter.info?.subgroupMaxSize || 32;
+      return { adapter, device, gpuErrors, sgMax };
+    }
+
+    /**
+     * Runs a single GGUF model end-to-end on WebGPU, testing BOTH Progressive Bit-Plane LM Head
+     * and Full Q8_0 LM Head for bit-exact parity + throughput!
+     */
+    window.runDecoderModel = async function ({
+      name,
+      url,
+      tokenizerUrl = null,
+      prompt = 'Write a short Python function to compute the factorial of a positive integer.',
+      maxNewTokens = 48,
+      checkFullParity = true,
+    }) {
+      log(`\n=== [${name}] Loading ${url} ===`);
+      const { device, gpuErrors, sgMax } = await getDevice();
+      const gguf = await loadGgufFromUrl(url);
+      const decoderDef = recognizeDecoder(gguf);
+      const tok = tokenizerUrl
+        ? new BpeTokenizer(await fetch(tokenizerUrl).then((r) => r.json()))
+        : BpeTokenizer.fromGguf(gguf);
+
+      const promptStr = tok.formatChatForFamily(decoderDef.family, prompt, { thinking: false });
+      const promptIds = tok.encode(promptStr);
+      log(`[${name}] family=${decoderDef.family} layers=${decoderDef.blocks.length} loops=${decoderDef.loopSchedule?.numLoops || 1} headDim=${decoderDef.dimensions.headDim} vocab=${decoderDef.dimensions.vocab} tokMode=${tok.mode} promptToks=${promptIds.length}`);
+
+      // 1. Progressive Bit-Plane Exact LM Head (default fast path)
+      const progDec = new WebGpuDecoderExecutor(device, gguf, decoderDef, {
+        maxSeq: 512, maxBatch: 16, numStreams: 1, useProgressiveLmHead: true, subgroupSize: sgMax,
+      });
+      const progRes = await runTargetBaseline(progDec, tok, promptIds, { maxNewTokens });
+      log(`[${name}] Progressive LM head: ${progRes.tokPerSec.toFixed(1)} tok/s (${progRes.msPerTok.toFixed(2)} ms/tok, prefill ${progRes.prefillMs.toFixed(1)} ms)`);
+      log(`[${name}] Output:\n${progRes.text}`);
+
+      let fullRes = null, exactParity = null;
+      if (checkFullParity) {
+        const fullDec = new WebGpuDecoderExecutor(device, gguf, decoderDef, {
+          maxSeq: 512, maxBatch: 16, numStreams: 1, useProgressiveLmHead: false, subgroupSize: sgMax,
+        });
+        fullRes = await runTargetBaseline(fullDec, tok, promptIds, { maxNewTokens });
+        exactParity = progRes.tokens.join(',') === fullRes.tokens.join(',');
+        log(`[${name}] Full Q8_0 LM head:   ${fullRes.tokPerSec.toFixed(1)} tok/s (${fullRes.msPerTok.toFixed(2)} ms/tok, prefill ${fullRes.prefillMs.toFixed(1)} ms) | exactParity=${exactParity}`);
+        if (!exactParity) {
+          log(`[${name}] Full Q8_0 Output:\n${fullRes.text}`);
+        }
+      }
+      log(`[${name}] raw first 16 token ids: ${progRes.tokens.slice(0, 16).join(', ')} | raw decode: ${JSON.stringify(tok.decode(progRes.tokens.slice(0, 16), { skipSpecialTokens: false }))}`);
+
+      return {
+        name,
+        family: decoderDef.family,
+        layers: decoderDef.blocks.length,
+        loops: decoderDef.loopSchedule?.numLoops || 1,
+        headDim: decoderDef.dimensions.headDim,
+        vocab: decoderDef.dimensions.vocab,
+        tokMode: tok.mode,
+        weightGB: +(progDec.totalWeightBytes / 1e9).toFixed(2),
+        progressive: {
+          tokPerSec: +progRes.tokPerSec.toFixed(1),
+          msPerTok: +progRes.msPerTok.toFixed(2),
+          prefillMs: +progRes.prefillMs.toFixed(1),
+          tokens: progRes.tokens.length,
+        },
+        fullQ8: fullRes ? {
+          tokPerSec: +fullRes.tokPerSec.toFixed(1),
+          msPerTok: +fullRes.msPerTok.toFixed(2),
+          prefillMs: +fullRes.prefillMs.toFixed(1),
+        } : null,
+        exactParity,
+        text: progRes.text,
+        gpuErrors,
+      };
+    };
+
+    /**
+     * Runs LFM3-1.7B + DFlash2 (or Qwen3-4B + DFlash) speculative benchmark comparing:
+     *   - Target-Only (Progressive LM Head)
+     *   - WebGPU Drafter + GPU draft_select_chain + Progressive LM Head
+     *   - WebNN ANE Drafter (if available) + GPU draft_select_chain + Progressive LM Head
+     */
+    window.runSpeculativeBench = async function ({
+      name,
+      targetUrl,
+      draftUrl,
+      tokenizerUrl,
+      prompt = 'Write a clean Python implementation of a binary search tree with insert, search, and in-order traversal methods.',
+      maxNewTokens = 96,
+      webnnQuantize = 'int8',
+      adaptiveHorizon = false,
+    }) {
+      log(`\n=== [${name}] Speculative Bench ===`);
+      const { device, gpuErrors, sgMax } = await getDevice();
+      const [tokJson, gguf, stBuf] = await Promise.all([
+        fetch(tokenizerUrl).then((r) => r.json()),
+        loadGgufFromUrl(targetUrl),
+        fetch(draftUrl).then((r) => r.arrayBuffer()),
+      ]);
+      const tok = new BpeTokenizer(tokJson);
+      const st = parseSafetensors(stBuf);
+      const decoderDef = recognizeDecoder(gguf);
+      const draftDef = recognizeDraft(st, decoderDef);
+
+      const targetGpu = new WebGpuDecoderExecutor(device, gguf, decoderDef, {
+        maxSeq: 512, maxBatch: 16, tapLayers: draftDef.taps, numStreams: 1, useProgressiveLmHead: true, subgroupSize: sgMax,
+      });
+      const promptStr = tok.formatChatForFamily(decoderDef.family, prompt, { thinking: false });
+      const promptIds = tok.encode(promptStr);
+
+      const base = await runTargetBaseline(targetGpu, tok, promptIds, { maxNewTokens });
+      log(`[${name}] Target-only: ${base.tokPerSec.toFixed(1)} tok/s (prefill ${base.prefillMs.toFixed(1)}ms)`);
+
+      const gpuDrafter = await new WebGpuDraftExecutor(device, st, draftDef, { maxCtxSeq: 512 }).init();
+      const gpuSpec = await runBlockSpeculative(targetGpu, gpuDrafter, tok, promptIds, {
+        maxNewTokens, adaptiveHorizon, fixedVerifyB: 16, useGpuSelector: true,
+      });
+      const gpuExact = gpuSpec.tokens.join(',') === base.tokens.join(',');
+      log(`[${name}] WebGPU drafter: ${gpuSpec.tokPerSec.toFixed(1)} tok/s (${(gpuSpec.tokPerSec / base.tokPerSec).toFixed(2)}x) avgAcc=${gpuSpec.avgAcceptLen.toFixed(2)} draft=${gpuSpec.breakdownMs.draftAvg.toFixed(1)}ms lm=${gpuSpec.breakdownMs.lmHeadAvg.toFixed(1)}ms verify=${gpuSpec.breakdownMs.gpuVerifyAvg.toFixed(1)}ms exact=${gpuExact}`);
+
+      let nnSpec = null, nnExact = null;
+      if (navigator.ml) {
+        try {
+          const mlCtx = await navigator.ml.createContext({ deviceType: 'npu', powerPreference: 'high-performance' });
+          const nnDrafter = await new WebNnDraftExecutor(mlCtx, st, draftDef, {
+            maxCtxSeq: 512, quantize: webnnQuantize, numStreams: 1, useIoSurface: true,
+          }).init();
+          nnSpec = await runBlockSpeculative(targetGpu, nnDrafter, tok, promptIds, {
+            maxNewTokens, adaptiveHorizon, fixedVerifyB: 16, useGpuSelector: true,
+          });
+          nnExact = nnSpec.tokens.join(',') === base.tokens.join(',');
+          log(`[${name}] WebNN ANE (${webnnQuantize}): ${nnSpec.tokPerSec.toFixed(1)} tok/s (${(nnSpec.tokPerSec / base.tokPerSec).toFixed(2)}x) avgAcc=${nnSpec.avgAcceptLen.toFixed(2)} draft=${nnSpec.breakdownMs.draftAvg.toFixed(1)}ms lm=${nnSpec.breakdownMs.lmHeadAvg.toFixed(1)}ms verify=${nnSpec.breakdownMs.gpuVerifyAvg.toFixed(1)}ms exact=${nnExact}`);
+        } catch (e) {
+          log(`[${name}] WebNN skipped: ${e.message}`);
+        }
+      }
+
+      return {
+        name,
+        targetOnly: { tokPerSec: +base.tokPerSec.toFixed(1), prefillMs: +base.prefillMs.toFixed(1) },
+        webgpuSpec: {
+          tokPerSec: +gpuSpec.tokPerSec.toFixed(1),
+          speedup: +(gpuSpec.tokPerSec / base.tokPerSec).toFixed(2),
+          avgAcceptLen: +gpuSpec.avgAcceptLen.toFixed(2),
+          exactMatch: gpuExact,
+          breakdownMs: gpuSpec.breakdownMs,
+        },
+        webnnSpec: nnSpec ? {
+          quantize: webnnQuantize,
+          tokPerSec: +nnSpec.tokPerSec.toFixed(1),
+          speedup: +(nnSpec.tokPerSec / base.tokPerSec).toFixed(2),
+          avgAcceptLen: +nnSpec.avgAcceptLen.toFixed(2),
+          exactMatch: nnExact,
+          breakdownMs: nnSpec.breakdownMs,
+        } : null,
+        gpuErrors,
+      };
+    };
+
+    window.__harnessReady = true;
+  </script>
+</body>
+</html>

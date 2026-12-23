@@ -1,0 +1,166 @@
+diff --git a/.changeset/feat-623-sentencepiece-tokenizer.md b/.changeset/feat-623-sentencepiece-tokenizer.md
+new file mode 100644
+index 0000000000..91f7f1bb82
+--- /dev/null
++++ b/.changeset/feat-623-sentencepiece-tokenizer.md
+@@ -0,0 +1,5 @@
++---
++"@magnitudedev/cli": patch
++---
++
++Read SentencePiece BPE tokenizers that carry piece scores and no merge list (`llama`/`default`), such as Nanbeige 4.3's (#623).
+diff --git a/inference/engine/chat/src/artifacts.rs b/inference/engine/chat/src/artifacts.rs
+index a1a184891b..a360c0edb4 100644
+--- a/inference/engine/chat/src/artifacts.rs
++++ b/inference/engine/chat/src/artifacts.rs
+@@ -259,11 +259,12 @@ impl Profile {
+                 default_space_prefix: false,
+             },
+             // SentencePiece (`LLAMA_VOCAB_TYPE_SPM`) as written by llama.cpp
+-            // (including `ggml-org/Ergo-GGUF` and community Ergo GGUFs):
+-            // spaces become U+2581, byte fallback, merges come from
++            // (including `ggml-org/Ergo-GGUF`, community Ergo GGUFs, and
++            // Nanbeige): spaces become U+2581, byte fallback, merges come from
+             // `tokenizer.ggml.merges` when present or are reconstructed from
+             // `tokenizer.ggml.scores`, BOS defaults to true, and whole headers
+-            // must declare `tokenizer.ggml.add_space_prefix = false`.
++            // must declare `tokenizer.ggml.add_space_prefix` (`false`, or
++            // `true` with `tokenizer.ggml.metaspace.prepend_scheme = "first"`).
+             ("llama", None | Some("default")) => Self {
+                 normalization: Normalization::Metaspace,
+                 splits: &[],
+@@ -304,6 +305,7 @@ const INTERPRETED_KEYS: &[&str] = &[
+     // sequence.
+     "tokenizer.ggml.add_sep_token",
+     "tokenizer.ggml.add_space_prefix",
++    "tokenizer.ggml.metaspace.prepend_scheme",
+     // Decoding emits every piece's bytes as they are: it never cleans up the
+     // spaces before punctuation.
+     "tokenizer.ggml.clean_spaces",
+@@ -423,7 +425,6 @@ fn tokenizer_header(payload: &TokenizerPayload) -> Result<(Profile, usize), Toke
+     );
+     for key in [
+         "tokenizer.ggml.add_eos_token",
+-        "tokenizer.ggml.add_space_prefix",
+         "tokenizer.ggml.clean_spaces",
+     ] {
+         if flag(payload, key)? == Some(true) {
+@@ -438,6 +439,26 @@ fn tokenizer_header(payload: &TokenizerPayload) -> Result<(Profile, usize), Toke
+             });
+         }
+     }
++    let mut profile = profile;
++    let space_prefix = flag(payload, "tokenizer.ggml.add_space_prefix")?;
++    let scheme = text("tokenizer.ggml.metaspace.prepend_scheme")?;
++    if let Ok(p) = &mut profile {
++        if p.default_space_prefix {
++            match (space_prefix, scheme) {
++                (Some(true), Some("first")) => {
++                    p.normalization = Normalization::MetaspacePrefixed;
++                }
++                (Some(false) | None, None) => {}
++                _ => unsupported.push(UnsupportedReason::UnrecognizedMetadata {
++                    key: "tokenizer.ggml.add_space_prefix".into(),
++                }),
++            }
++        } else if space_prefix == Some(true) || scheme.is_some() {
++            unsupported.push(UnsupportedReason::UnrecognizedMetadata {
++                key: "tokenizer.ggml.add_space_prefix".into(),
++            });
++        }
++    }
+     let profile = match profile {
+         Ok(profile) if unsupported.is_empty() => profile,
+         Ok(_) => return Err(TokenizerError::Unsupported(unsupported)),
+@@ -456,11 +477,9 @@ fn tokenizer_header(payload: &TokenizerPayload) -> Result<(Profile, usize), Toke
+     }
+     // Check SPM's default-true `add_space_prefix` only once `tokens` is
+     // present (a whole header), so a leading metadata prefix that stops before
+-    // `tokens` never refuses a file whose `add_space_prefix = false` follows
+-    // the vocabulary arrays.
+-    if profile.default_space_prefix
+-        && flag(payload, "tokenizer.ggml.add_space_prefix")? != Some(false)
+-    {
++    // `tokens` never refuses a file whose `add_space_prefix` follows the
++    // vocabulary arrays.
++    if profile.default_space_prefix && space_prefix.is_none() {
+         return Err(TokenizerError::Unsupported(vec![
+             UnsupportedReason::UnrecognizedMetadata {
+                 key: "tokenizer.ggml.add_space_prefix".into(),
+@@ -867,6 +886,36 @@ mod normalization_tests {
+         assert_eq!(bundle.special_token("sep_token"), Some("<sep>"));
+     }
+ 
++    #[test]
++    fn sentencepiece_prefixed_profile_accepts_add_space_prefix_with_prepend_first() {
++        let text = |value: &str| GgufValue::Scalar(Scalar::String(value.into()));
++        let flag = |value: bool| GgufValue::Scalar(Scalar::Bool(value));
++        let pieces = ["<unk>", "<s>", "</s>", "\u{2581}hello", "\u{2581}", "h", "e", "l", "o", "he", "ll", "lo", "hel", "hell", "hello"]
++            .map(String::from)
++            .to_vec();
++        let scores: Vec<f64> = (0..pieces.len()).map(|i| -(i as f64)).collect();
++        let kinds = vec![PieceKind::Normal; pieces.len()];
++        let merges = reconstruct_spm_merges(&pieces, &scores, &kinds).unwrap();
++        assert!(!merges.is_empty());
++
++        let token_refs: Vec<&str> = pieces.iter().map(String::as_str).collect();
++        let payload = TokenizerPayload {
++            metadata: vec![
++                Metadata { name: "tokenizer.ggml.model".into(), value: text("llama") },
++                Metadata { name: "tokenizer.ggml.pre".into(), value: text("default") },
++                Metadata { name: "tokenizer.ggml.tokens".into(), value: GgufValue::Array(Array::from(token_refs.into_iter().collect::<Strings>())) },
++                Metadata { name: "tokenizer.ggml.token_type".into(), value: GgufValue::Array(Array::from(vec![1u64; pieces.len()])) },
++                Metadata { name: "tokenizer.ggml.scores".into(), value: GgufValue::Array(Array::from(scores)) },
++                Metadata { name: "tokenizer.ggml.bos_token_id".into(), value: GgufValue::Scalar(Scalar::Unsigned(1)) },
++                Metadata { name: "tokenizer.ggml.eos_token_id".into(), value: GgufValue::Scalar(Scalar::Unsigned(2)) },
++                Metadata { name: "tokenizer.ggml.add_space_prefix".into(), value: flag(true) },
++                Metadata { name: "tokenizer.ggml.metaspace.prepend_scheme".into(), value: text("first") },
++            ],
++        };
++        let config = gguf_byte_bpe(&payload, "test".into()).unwrap();
++        assert_eq!(config.normalization, Normalization::MetaspacePrefixed);
++    }
++
+     #[test]
+     fn ergo_profile_uses_metaspace_byte_fallback_and_declared_bos_default_false() {
+         let text = |value: &str| GgufValue::Scalar(Scalar::String(value.into()));
+diff --git a/inference/engine/chat/src/tokenizer.rs b/inference/engine/chat/src/tokenizer.rs
+index 13bf4031fc..41e0694eb7 100644
+--- a/inference/engine/chat/src/tokenizer.rs
++++ b/inference/engine/chat/src/tokenizer.rs
+@@ -12,6 +12,7 @@ use tokenizers::{
+     normalizers::{replace::Replace, unicode::NFC, NormalizerWrapper},
+     pre_tokenizers::{
+         byte_level::ByteLevel,
++        metaspace::{Metaspace, PrependScheme},
+         sequence::Sequence,
+         split::{Split as SplitStage, SplitPattern},
+         PreTokenizerWrapper,
+@@ -152,6 +153,8 @@ pub enum Normalization {
+     Nfc,
+     /// Every space becomes U+2581, the SentencePiece word marker.
+     Metaspace,
++    /// `Metaspace`, and a space before text that begins the input.
++    MetaspacePrefixed,
+ }
+ 
+ /// How a split pattern's matches become pieces.
+@@ -253,7 +256,7 @@ impl ByteBpeTokenizer {
+         .map(|b| format!("{b:02x}"))
+         .collect();
+         let normalizer: Option<NormalizerWrapper> = match config.normalization {
+-            Normalization::None => None,
++            Normalization::None | Normalization::MetaspacePrefixed => None,
+             Normalization::Nfc => Some(NFC.into()),
+             Normalization::Metaspace => Some(
+                 Replace::new(" ", "\u{2581}")
+@@ -262,6 +265,9 @@ impl ByteBpeTokenizer {
+             ),
+         };
+         let mut stages = config.split_stages()?;
++        if config.normalization == Normalization::MetaspacePrefixed {
++            stages.push(Metaspace::new('\u{2581}', PrependScheme::First, false).into());
++        }
+         if config.encoding == PieceEncoding::ByteLevel {
+             stages.push(ByteLevel::new(false, false, false).into());
+         }

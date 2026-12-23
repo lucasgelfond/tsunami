@@ -7,8 +7,3 @@ license.workspace = true
 [dependencies]
 tsunami-core = { path = "../tsunami-core" }
 serde.workspace = true
-
-[features]
-default = []
-# Enable direct macOS ANE execution via `paoloanzn/ane-native` (set ANE_NATIVE_DIR or vendor/ane-native).
-macos-ane-native = []
