@@ -1,56 +1,141 @@
 <p align="center">
-  <img alt="TSUNAMI" src="assets/hero-banner.svg" width="340">
+  <img alt="tsunami" src="assets/hero-banner.svg" width="320">
 </p>
 
-<p align="center">
-  A lightweight <strong>TypeScript + Rust · WebGPU + WebNN / ANE + OPFS</strong> inference engine for running dense, hybrid, sparse MoE, and looped transformers with speculative decoding in the browser and natively on Apple Silicon.
-</p>
+Tsunami is a [Magnitude](https://github.com/magnitudedev/magnitude)-based inference engine for **WebGPU**, **WebNN**, and **Core ML / Apple Neural Engine** applications. It takes advantage of Magnitude's MoE expert streaming architecture, GGUF parsing, tokenization, and wide model family support; this package provides alternate execution backends and the infrastructure to compile Magnitude's front-end crates to WebAssembly and Apple Silicon targets.
 
-## Architecture
+---
 
-- **`crates/tsunami-core`** — Architecture-neutral model specs (`Dense`, `MoE`, `Shared+Routed MoE`, `Looped` / recurrent-depth schedules), quantization block geometry, and `ComputeBackend` trait.
-- **`crates/tsunami-gguf`** — Streaming GGUF v2/v3 header parser + layer-by-layer repacker into Tsunami's **4 KiB-aligned, expert-bundled `.tsu` layout** (1 contiguous OPFS read per expert miss, 1x disk footprint).
-- **`crates/tsunami-cache`** — 3-tier expert residency manager (**WebGPU VRAM slots → Worker RAM ring → OPFS**) with pinning, frequency-aware eviction (S3-FIFO/LFU-LRU), and lookahead prefetching.
-- **`crates/tsunami-scheduler`** — Continuous batching scheduler (for concurrent browser-tab agents + MTP/speculative draft verification), paged KV cache, and content-hashed OPFS prefix cache.
-- **`crates/tsunami-webgpu`** — Hand-written WGSL compute kernels (including slot-mapped quantized MoE SwiGLU matmul) and `wasm-bindgen` bindings.
-- **`web/`** — Browser harness: dedicated OPFS `FileSystemSyncAccessHandle` worker, double-buffered WebGPU `MAP_WRITE` staging ring, hardware profiler, and interactive streaming benchmark.
+## Demo
 
-## Magnitude Integration & Vendored Patches
+Side-by-side real-time 2-stream comparison running **LFM 3 1.7B** (`Q4_0`) + **DFlash2** in Chrome Canary on Apple Silicon (recorded sequentially with zero GPU contention — see [`demo/`](./demo/)):
 
-Tsunami integrates with [Magnitude](https://github.com/magnitudedev/magnitude) through minimal, surgical seams rather than forking the engine (`crates/tsunami-magnitude`). While our upstream PRs are pending review, we vendor the exact patch series in [`patches/magnitude/`](./patches/magnitude/README.md) — we would love to upstream all of these cleanly:
+- **LFM 3 1.7B (2 concurrent streams):** [`demo/lfm3-2stream-3way-comparison.mp4`](./demo/lfm3-2stream-3way-comparison.mp4)
+- **Nanbeige 4.3 3B (2 concurrent streams, looped 22×2):** [`demo/nanbeige-2stream-3way-comparison.mp4`](./demo/nanbeige-2stream-3way-comparison.mp4)
 
-- **PR #646** (`0001-nanbeige-sentencepiece-tokenizer-pr646.patch`): SentencePiece BPE tokenizer for Nanbeige 4.3
-- **PR #647** (`0002-nanbeige-family-architecture-pr647.patch`): Nanbeige looped-Llama architecture recognition
-- **PR #814** (`0003-external-drafter-ane-pr814.patch`): `ExternalDrafter` seam for Core ML / ANE / WebNN drafters
-- **`0004-wasm32-family-contracts.patch`**: `seismic-io` non-unix/windows stubs so all 12+ Magnitude model families + DFlash compile to `wasm32-unknown-unknown`
-- **`0005-wasm32-chat-tokenizer.patch`**: Feature-gate native-only C++ templates/grammar in `magnitude-chat` and switch `tokenizers` to pure-Rust `fancy-regex` on `wasm32`
+| Model (2 concurrent streams) | Baseline (no drafter) | Tsunami `WebGPU` + `WebGPU` DFlash2 | Tsunami `WebGPU` + `WebNN` ANE DFlash2 |
+| :--- | ---: | ---: | ---: |
+| **LFM 3 1.7B** | 84.8 tok/s *(ONNXRuntime WebGPU)* | 104.4 tok/s (**+23.1%**) | **118.0 tok/s** (**+39.2%** vs base · **+13.0%** vs WebGPU drafter) |
+| **Nanbeige 4.3 3B** | 18.8 tok/s *(WebGPU baseline)* | 32.2 tok/s (**+71.3%**) | **35.1 tok/s** (**+86.7%** vs base · **+9.0%** vs WebGPU drafter) |
+
+In continuous 2-stream batching, WebNN dispatches the DFlash2 drafter to the Apple Neural Engine (`6.7–7.1 ms` on LFM 3, `15.8 ms` on Nanbeige) in parallel with WebGPU target verification (`29.3 ms` / `107.7 ms`), hiding 100% of draft latency behind GPU verify.
+
+---
+
+## Vendored Magnitude Patches
+
+This package relies on a few upstream changes to Magnitude that are pending review. For now, they live in [`patches/magnitude/`](./patches/magnitude/README.md) and we pin to a `main` Magnitude commit (`3ba3f7b`, periodically updated). Eventually, we hope to upstream these and keep Tsunami as pure standalone leaf backends with zero vendored Magnitude code:
+
+- `0001` ([PR #646](https://github.com/magnitudedev/magnitude/pull/646)) — SentencePiece score-BPE tokenizer for Nanbeige 4.3 (`magnitude-chat`)
+- `0002` ([PR #647](https://github.com/magnitudedev/magnitude/pull/647)) — Nanbeige looped-Llama architecture (`magnitude-family-llama`)
+- `0003` ([PR #814](https://github.com/magnitudedev/magnitude/pull/814)) — `ExternalDrafter` seam for Core ML / ANE / WebNN drafters (`magnitude-generation`)
+- `0004` — `seismic-io` `wasm32` fallback stubs so all 12+ Magnitude model families + DFlash compile to `wasm32-unknown-unknown`
+- `0005` — feature-gate native-only C++ templates/grammar in `magnitude-chat` and switch `tokenizers` to pure-Rust `fancy-regex` on `wasm32`
 
 ```bash
-# Populate vendor/magnitude with all 5 patches applied
+# 1. Populate vendor/magnitude (pinned commit + patches 0001-0005)
 ./patches/magnitude/apply.sh
 
-# Build Magnitude's real family registry + tokenizer + Jinja templates to browser WASM
+# 2. Build Magnitude's real family registry + tokenizer + Jinja chat templates to WASM
 npm run build:wasm
+```
 
-# Test the native Magnitude + Tsunami ANE bridge crate
+---
+
+## To use in WebGPU
+
+Tsunami streams GGUF files of any size (including >2 GiB models via HTTP Range chunks), recognizes the model family & builds the tokenizer via Magnitude WASM (`crates/tsunami-magnitude-wasm`), and runs quantized WGSL kernels on WebGPU:
+
+```ts
+import { createTsunamiRuntime } from '@tsunami/web/runtime';
+
+const runtime = await createTsunamiRuntime({
+  target: '/models/LFM3-1.7B-QAD-Q4_0.gguf',
+  draft: '/models/LFM3-1.7B-DFlash2.safetensors', // optional DFlash / DFlash2 drafter
+  draftBackend: 'webgpu',                          // 'auto' | 'webnn' | 'webgpu' | 'none'
+  numStreams: 2,                                   // 2 enables continuous GPU || draft overlap
+});
+
+const result = await runtime.generate('Write a Python binary search tree.', {
+  maxNewTokens: 256,
+  onToken: ({ text }) => console.log(text),
+});
+console.log(`${result.tokPerSec.toFixed(1)} tok/s`, result.text);
+```
+
+---
+
+## To use with WebNN (Apple Neural Engine / NPU in Chrome)
+
+WebNN support is still rolling out and currently requires **Chrome Canary** for Core ML / ANE acceleration. You can track operator and backend support on the W3C's [WebNN Implementation Status](https://webmachinelearning.github.io/webnn-status/) page.
+
+To run the WebNN ANE drafter in Chrome Canary, enable these flags in `chrome://flags` and restart:
+
+- `chrome://flags/#web-machine-learning-neural-network` → **Enabled**
+- `chrome://flags/#webnn-coreml` → **Enabled** *(macOS)*
+- `chrome://flags/#webnn-coreml-explicit-gpu-or-npu` → **Enabled** *(macOS — allows explicit `deviceType: 'npu'` routing to ANE)*
+
+Then pass `draftBackend: 'webnn'` (or `'auto'`, which uses WebNN ANE when available and falls back to WebGPU):
+
+```ts
+const runtime = await createTsunamiRuntime({
+  target: '/models/LFM3-1.7B-QAD-Q4_0.gguf',
+  draft: '/models/LFM3-1.7B-DFlash2.safetensors',
+  draftBackend: 'webnn',
+  webnnQuantize: 'int8', // INT8 weights on ANE (~7 ms/block on Apple Silicon)
+  numStreams: 2,
+});
+```
+
+---
+
+## To use on the Apple Neural Engine (Core ML / Native Rust)
+
+On macOS and iOS (`aarch64-apple-darwin` / `aarch64-apple-ios`), Tsunami provides a native Objective-C / Core ML ANE bridge (`crates/tsunami-coreml`) and a Magnitude integration crate (`crates/tsunami-magnitude`) that plugs into Magnitude's `ExternalDrafter` seam so Metal/CPU target verification overlaps with ANE speculative drafting:
+
+```rust
+use tsunami_coreml::{CoreMlAneDrafter, CoreMlDrafterConfig};
+use tsunami_magnitude::{TsunamiMagnitudeDrafter, make_external_draft_method};
+
+// Load a compiled DFlash / DFlash2 .mlpackage on Apple Neural Engine
+let coreml = CoreMlAneDrafter::load(CoreMlDrafterConfig {
+    model_path: "models/LFM3-1.7B-DFlash2.mlpackage".into(),
+    draft_width: 16,
+    ..Default::default()
+})?;
+
+// Plug into Magnitude's speculative verifier via PR #814's ExternalDrafter trait
+let drafter = TsunamiMagnitudeDrafter::new(coreml, /* num_taps */ 5);
+let method = make_external_draft_method(drafter);
+```
+
+To convert a GGUF/safetensors DFlash drafter to a Core ML `.mlpackage` and benchmark live ANE execution:
+
+```bash
+# Test native Core ML ANE compilation & f32 numerical parity
+cargo test --manifest-path crates/tsunami-coreml/Cargo.toml
+
+# Test the Magnitude ExternalDrafter + Core ML ANE bridge
 cargo test --manifest-path crates/tsunami-magnitude/Cargo.toml
 ```
 
-## Quick start
+---
+
+## Development & Benchmarks
 
 ```bash
-# TypeScript typecheck & unit tests (WebGPU + WebNN browser runtime in src/)
+# Typecheck + Node/WASM unit tests (tests real Magnitude family registry + tokenizers in WASM)
 npm run typecheck
 npm test
 
-# Run all native Rust unit & Core ML ANE parity tests
+# Run all standalone Rust workspace tests (core, gguf, cache, scheduler, webgpu, coreml, ane-native, seismic-compat)
 cargo test --workspace
 
-# Serve web/ + demo/ with COOP/COEP headers
-node web/serve.mjs
+# Start local dev server (with COOP/COEP + HTTP Range streaming for >2 GiB GGUFs)
+npm run dev
+# Open http://localhost:8787/demo/
 
-# Record a sequential 3-way comparison video with Playwright + ffmpeg
-npm run bench:video                                                # LFM 3 1.7B (1-stream)
-node web/bench-video.mjs --model=lfm3 --streams=2 --prompts=4      # LFM 3 1.7B (2-stream)
-node web/bench-video.mjs --model=nanbeige --streams=2              # Nanbeige 4.3 3B (2-stream)
+# Record sequential 3-way comparison videos with Playwright + ffmpeg
+node web/bench-video.mjs --model=lfm3 --streams=2 --prompts=4
+node web/bench-video.mjs --model=nanbeige --streams=2
 ```
