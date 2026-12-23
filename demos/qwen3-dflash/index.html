@@ -311,7 +311,7 @@
 
   <script type="module">
     import { loadGgufFromUrl, parseSafetensors } from '../../src/core/gguf.ts';
-    import { BpeTokenizer } from '../../src/core/tokenizer.ts';
+    import { MagnitudeTokenizer } from '../../src/core/magnitude-wasm.ts';
     import { recognizeDecoder, recognizeDraft } from '../../src/families/registry.ts';
     import { WebGpuDecoderExecutor } from '../../src/executors/webgpu/decoder.ts';
     import { WebNnDraftExecutor } from '../../src/executors/webnn/drafter.ts';
@@ -370,10 +370,10 @@
           }),
           fetch('/web/models/Qwen3-4B-DFlash-b16.safetensors').then((r) => r.arrayBuffer()),
         ]);
-        tok = new BpeTokenizer(tokJson);
+        tok = await MagnitudeTokenizer.fromGguf(gguf);
         const st = parseSafetensors(stBuf);
-        const decoderDef = recognizeDecoder(gguf);
-        const draftDef = recognizeDraft(st, decoderDef);
+        const decoderDef = await recognizeDecoder(gguf);
+        const draftDef = await recognizeDraft(st, decoderDef);
 
         setStatus('Repacking Q4_0 Split-SOA weights onto WebGPU...', 60);
         await new Promise((r) => setTimeout(r, 20));

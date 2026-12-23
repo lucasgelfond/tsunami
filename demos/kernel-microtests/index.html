@@ -20,7 +20,7 @@
       parseGguf,
       repackQ8ToProgressivePlanes,
     } from '../../src/core/gguf.ts';
-    import { BpeTokenizer } from '../../src/core/tokenizer.ts';
+    import { MagnitudeTokenizer } from '../../src/core/magnitude-wasm.ts';
     import { recognizeDecoder } from '../../src/families/registry.ts';
     import { ActivationKind } from '../../src/families/contracts.ts';
     import {
@@ -1034,7 +1034,7 @@
     window.runLiveMoeE2eTest = async function () {
       const { device, gpuErrors, sgMax } = await getGpu();
       const { gguf, refWeights, cfg } = buildSyntheticHybridMoeGguf();
-      const decDef = recognizeDecoder(gguf);
+      const decDef = await recognizeDecoder(gguf);
       const promptIds = [1, 17, 42, 93, 128, 7];
       const nDecode = 10;
 
@@ -1092,10 +1092,10 @@
       if (!navigator.ml) return { skipped: true, reason: 'navigator.ml unavailable' };
       log('\n=== [WebNnDecoderExecutor E2E] Loading Qwen2.5-0.5B-Instruct on ANE ===');
       const gguf = await loadGgufFromUrl(url);
-      const decDef = recognizeDecoder(gguf);
-      const tok = BpeTokenizer.fromGguf(gguf);
-      const promptStr = tok.formatChatForFamily(decDef.family, prompt, { thinking: false });
-      const promptIds = tok.encode(promptStr);
+      const decDef = await recognizeDecoder(gguf);
+      const tok = await MagnitudeTokenizer.fromGguf(gguf);
+      const promptStr = tok.formatChat([{ role: 'user', content: prompt }], { thinking: false });
+      const promptIds = tok.encodeSequence(promptStr);
 
       // Reference WebGPU output
       const { device, gpuErrors, sgMax } = await getGpu();

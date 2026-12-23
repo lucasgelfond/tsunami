@@ -1,7 +1,7 @@
 // @tsunami/web — Self-contained TypeScript WebGPU + WebNN (ANE) inference runtime.
 
 export * from './core/gguf.ts';
-export * from './core/tokenizer.ts';
+export * from './core/magnitude-wasm.ts';
 export * from './core/draft-method.ts';
 export * from './core/speculative-runner.ts';
 

@@ -13,11 +13,10 @@ import {
   type LoadGgufOptions,
 } from './core/gguf.ts';
 import {
-  BpeTokenizer,
+  MagnitudeTokenizer,
   type ChatMessage,
-  type HfTokenizerJson,
   type TokenizerLike,
-} from './core/tokenizer.ts';
+} from './core/magnitude-wasm.ts';
 import type { DraftArtifact } from './core/draft-method.ts';
 import {
   runBlockSpeculative,
@@ -73,8 +72,8 @@ export interface TsunamiRuntimeConfig {
   /** Optional pre-built `DraftDefinition`. */
   draftDefinition?: DraftDefinition | null;
   draftOverrides?: RecognizeDraftOverrides;
-  /** Optional external `TokenizerLike`, HF `tokenizer.json` URL, or parsed JSON. Defaults to GGUF-embedded tokenizer. */
-  tokenizer?: TokenizerLike | HfTokenizerJson | string | null;
+  /** Optional external `TokenizerLike`, HF `tokenizer.json` URL, or parsed JSON. Defaults to GGUF-embedded Magnitude tokenizer. */
+  tokenizer?: TokenizerLike | Record<string, unknown> | string | null;
   /** Drafter backend. `'auto'` prefers WebNN ANE/NPU when available, falling back to WebGPU. */
   draftBackend?: 'auto' | 'webnn' | 'webgpu' | 'none';
   /** WebNN drafter weight quantization mode (default `'int8'`). */
@@ -232,13 +231,16 @@ export class TsunamiRuntime {
     if (Array.isArray(prompt) && (prompt.length === 0 || typeof prompt[0] === 'number')) {
       return prompt as number[];
     }
-    if (applyChatTemplate && this.tokenizer instanceof BpeTokenizer) {
-      const formatted = this.tokenizer.formatChatForFamily(
-        this.decoderContract.family,
-        prompt as string | ChatMessage[],
-        { systemPrompt, thinking },
-      );
-      return this.tokenizer.encode(formatted);
+    if (applyChatTemplate && typeof this.tokenizer.formatChat === 'function') {
+      const messages: ChatMessage[] = typeof prompt === 'string'
+        ? (systemPrompt
+          ? [{ role: 'system', content: systemPrompt }, { role: 'user', content: prompt }]
+          : [{ role: 'user', content: prompt }])
+        : (prompt as ChatMessage[]);
+      const formatted = this.tokenizer.formatChat(messages, { addGenerationPrompt: true, thinking });
+      return typeof this.tokenizer.encodeSequence === 'function'
+        ? this.tokenizer.encodeSequence(formatted)
+        : this.tokenizer.encode(formatted);
     }
     const rawText = typeof prompt === 'string'
       ? prompt
@@ -310,18 +312,18 @@ export async function createTsunamiRuntime(config: TsunamiRuntimeConfig): Promis
     ? await loadGgufFromUrl(config.target, { onProgress: config.onDownloadProgress })
     : config.target;
 
-  const decoderContract = config.decoderContract ?? recognizeDecoder(gguf);
+  const decoderContract = config.decoderContract ?? await recognizeDecoder(gguf);
 
   let tokenizer: TokenizerLike;
   if (isTokenizerLike(config.tokenizer)) {
     tokenizer = config.tokenizer;
   } else if (typeof config.tokenizer === 'string') {
-    const tokJson = (await fetch(config.tokenizer).then((r) => r.json())) as HfTokenizerJson;
-    tokenizer = new BpeTokenizer(tokJson);
+    const tokJson = await fetch(config.tokenizer).then((r) => r.text());
+    tokenizer = await MagnitudeTokenizer.fromHfJson(tokJson, { architecture: decoderContract.family });
   } else if (config.tokenizer) {
-    tokenizer = new BpeTokenizer(config.tokenizer);
+    tokenizer = await MagnitudeTokenizer.fromHfJson(config.tokenizer, { architecture: decoderContract.family });
   } else {
-    tokenizer = BpeTokenizer.fromGguf(gguf);
+    tokenizer = await MagnitudeTokenizer.fromGguf(gguf);
   }
 
   let draftArtifact: DraftArtifact | null = null;
@@ -338,7 +340,7 @@ export async function createTsunamiRuntime(config: TsunamiRuntimeConfig): Promis
       draftArtifact = config.draft;
     }
     if (!draftDefinition) {
-      draftDefinition = recognizeDraft(draftArtifact, decoderContract, config.draftOverrides);
+      draftDefinition = await recognizeDraft(draftArtifact, decoderContract, config.draftOverrides);
     }
   }
 

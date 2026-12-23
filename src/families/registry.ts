@@ -1,8 +1,12 @@
-// Magnitude-aligned Family Registry for Tsunami.
+// Magnitude-backed Family Registry for Tsunami.
 //
-// Mirrors `inference/engine/families/{registry,lfm2,qwen,llama,gemma,dflash}`:
-// inspects GGUF / safetensors metadata and tensor inventories and emits pure
-// `Decoder` and `DraftDefinition` data contracts — ZERO backend/execution code.
+// Target GGUF models and GGUF DFlash drafts are recognized by Magnitude's REAL
+// Rust crates (`magnitude-family-registry` + `magnitude-family-dflash`) compiled
+// to WebAssembly (`crates/tsunami-magnitude-wasm`). Zero hand-rolled model
+// family heuristics are duplicated in TypeScript!
+//
+// Only HuggingFace `.safetensors` DFlash2 checkpoints (which HF distributes
+// outside GGUF) use the lightweight safetensors tensor-inventory adapter below.
 
 import {
   ActivationKind,
@@ -19,6 +23,7 @@ import {
   validateDecoder,
   validateDraftDefinition,
   type ActivationKindType,
+  type AttentionGateKindType,
   type BlockAttentionType,
   type DecoderBlock,
   type DecoderContract,
@@ -27,351 +32,356 @@ import {
   type DraftConvLayerSpec,
   type DraftDefinition,
   type DraftMethodSpec,
+  type NormSpec,
   type OutputFormSpec,
-  type RopeScalingSpec,
   type RotaryLayoutType,
 } from './contracts.ts';
 import type { GgufArtifact, SafetensorsArtifact } from '../core/gguf.ts';
+import {
+  inspectDecoderWithMagnitude,
+  inspectDecoderWithMagnitudeSync,
+  inspectDflashWithMagnitude,
+  type MagnitudeInspectedDecoder,
+  type MagnitudeInspectedDraft,
+} from '../core/magnitude-wasm.ts';
 
 export type TensorArtifact = GgufArtifact | SafetensorsArtifact;
 
-interface TensorLike {
-  shape?: number[];
-  dims?: number[];
-}
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyObj = Record<string, any>;
 
-function hasTensor(container: TensorArtifact | null | undefined, name: string): boolean {
-  if (!container || !container.tensors) return false;
-  return container.tensors.has(name);
-}
-
-function getTensorInfo(container: TensorArtifact | null | undefined, name: string): TensorLike | null {
-  if (!container || !container.tensors) return null;
-  return (container.tensors.get(name) as TensorLike | undefined) || null;
-}
-
-function tensorShape(container: TensorArtifact, name: string): number[] {
-  const info = getTensorInfo(container, name);
-  if (!info) throw new Error(`Missing tensor: ${name}`);
-  const shape = info.shape || info.dims;
-  if (!shape) throw new Error(`Tensor has no shape/dims: ${name}`);
-  return shape;
-}
-
-const NEOX_ARCHES = new Set([
-  'qwen2', 'qwen2moe', 'qwen3', 'qwen3moe', 'qwen35', 'qwen35moe',
-  'lfm2', 'lfm2moe', 'lfm3', 'lfm3moe', 'gemma', 'gemma2', 'gemma3', 'gemma4',
-  'phi2', 'phi3', 'starcoder2', 'stablelm', 'gptneox', 'olmo2', 'olmoe', 'glm4',
-]);
-
-function inferRotaryLayout(arch: string, meta: Record<string, unknown>): RotaryLayoutType {
-  if (meta[`${arch}.rope.neox`] !== undefined) {
-    return meta[`${arch}.rope.neox`] ? RotaryLayout.Neox : RotaryLayout.Interleaved;
-  }
-  return NEOX_ARCHES.has((arch || '').toLowerCase()) ? RotaryLayout.Neox : RotaryLayout.Interleaved;
-}
-
-function inferActivation(arch: string, meta: Record<string, unknown>): ActivationKindType {
-  const act = String(meta[`${arch}.feed_forward.activation`] || '').toLowerCase();
-  if (act.includes('relu2') || act.includes('relu_squared')) return ActivationKind.Relu2;
-  if (act.includes('gelu_tanh') || act.includes('geglu')) return ActivationKind.GeluTanh;
-  if (act.includes('gelu')) return ActivationKind.Gelu;
-  if (act.includes('silu') || act.includes('swiglu')) return ActivationKind.Silu;
-  const a = (arch || '').toLowerCase();
-  if (a === 'gemma' || a === 'gemma2' || a === 'gemma3' || a === 'gemma4') return ActivationKind.GeluTanh;
+function mapActivation(act: unknown): ActivationKindType {
+  const s = String(act || 'Silu');
+  if (s === 'GeluTanh' || s === 'GeluApproximate') return ActivationKind.GeluTanh;
+  if (s === 'Gelu' || s === 'GeluExact') return ActivationKind.Gelu;
+  if (s === 'Relu2' || s === 'ReluSquared') return ActivationKind.Relu2;
   return ActivationKind.Silu;
 }
 
-function readRopeScaling(arch: string, meta: Record<string, unknown>): RopeScalingSpec | null {
-  const type = meta[`${arch}.rope.scaling.type`] as string | undefined;
-  if (!type || type === 'none') return null;
+function mapRmsNorm(raw: AnyObj | null | undefined): NormSpec {
+  const inner = raw?.Rms ?? raw;
+  if (!inner?.weight?.name) {
+    throw new Error(`Unsupported Magnitude norm spec: ${JSON.stringify(raw)}`);
+  }
   return {
-    type,
-    factor: Number(meta[`${arch}.rope.scaling.factor`] || 1.0),
-    origContext: Number(meta[`${arch}.rope.scaling.original_context_length`] || 0),
-    lowFreqFactor: Number(meta[`${arch}.rope.scaling.low_freq_factor`] || 1.0),
-    highFreqFactor: Number(meta[`${arch}.rope.scaling.high_freq_factor`] || 4.0),
-    attnFactor: Number(meta[`${arch}.rope.scaling.attn_factor`] || 1.0),
+    weight: String(inner.weight.name),
+    epsilon: Number(inner.epsilon ?? 1e-5),
   };
 }
 
-/**
- * Recognizes ANY GGUF decoder artifact and emits a pure `DecoderContract`.
- * Supports dense, hybrid (ShortConv + Attention), SWA + Global, MoE (RoutedFfn + shared expert),
- * QKV biases, QK-RMSNorm, attention gates, attention/logit softcaps, attention sinks,
- * GeGLU/SwiGLU/ReLU^2, sandwich post-norms, and partial/full NEOX/Interleaved RoPE.
- */
-export function recognizeDecoder(gguf: GgufArtifact): DecoderContract {
-  const { meta, config, tensors } = gguf;
-  const arch = (config.arch || 'llama').toLowerCase();
-  const nLayers = config.nLayers;
-  const hidden = config.hidden;
-  const nHeads = config.nHeads;
-  const rmsEps = config.rmsEps;
-  const vocab = config.vocabSize;
+function mapOptionalRmsNorm(raw: AnyObj | string | null | undefined): NormSpec | null {
+  if (!raw || raw === 'None') return null;
+  if (typeof raw === 'object' && raw.Rms) return mapRmsNorm(raw.Rms);
+  return null;
+}
 
-  const hasOutputWeight = tensors.has('output.weight');
-  const rotaryLayout = inferRotaryLayout(arch, meta);
-  const defaultActivation = inferActivation(arch, meta);
-  const ropeScaling = readRopeScaling(arch, meta);
-  const isGemma = arch === 'gemma' || arch === 'gemma2' || arch === 'gemma3' || arch === 'gemma4';
-  const entryScale = Number(meta[`${arch}.embedding_scale`]
-    ?? (isGemma ? Math.sqrt(hidden) : 1.0));
-  const finalSoftcap = Number(meta[`${arch}.final_logit_softcapping`] || 0.0);
-  const attnSoftcap = Number(meta[`${arch}.attn_logit_softcapping`] || 0.0);
-  const queryPreAttnScalar = Number(meta[`${arch}.attention.query_pre_attn_scalar`] || 0);
-  const globalRopeDimCount = Number(meta[`${arch}.rope.dimension_count`] || 0);
-  const partialRotaryFactor = Number(meta[`${arch}.rope.partial_rotary_factor`] || 0);
-  const slidingWindow = config.slidingWindow || 0;
-  const swaPattern = config.slidingWindowPattern;
-  const swaPeriod = Number(meta[`${arch}.attention.sliding_window_pattern_period`] || 0);
+function mapOutputForm(raw: AnyObj | string | null | undefined): OutputFormSpec {
+  if (!raw || raw === 'Residual') return { kind: OutputFormKind.AddResidual };
+  if (typeof raw === 'object' && raw.PostNorm) {
+    return {
+      kind: OutputFormKind.PostNormAddResidual,
+      norm: mapRmsNorm(raw.PostNorm),
+    };
+  }
+  if (typeof raw === 'object' && raw.ScaledPostNorm) {
+    return {
+      kind: OutputFormKind.ScaledPostNorm,
+      norm: mapRmsNorm(raw.ScaledPostNorm.norm),
+    };
+  }
+  return { kind: OutputFormKind.AddResidual };
+}
 
-  // Gemma 3 standard pattern if sliding_window > 0 and no explicit array pattern:
-  // every 6th layer (5, 11, 17, 23, ...) is global; all others are SWA.
-  const isLayerSwa = (l: number): boolean => {
-    if (Array.isArray(swaPattern)) {
-      const v = swaPattern[l];
-      return v === true || v === 1;
-    }
-    if (typeof swaPattern === 'number' && swaPattern > 1) {
-      return ((l + 1) % swaPattern) !== 0;
-    }
-    if (swaPeriod > 1) {
-      return ((l + 1) % swaPeriod) !== 0;
-    }
-    if (slidingWindow > 0 && isGemma && arch === 'gemma2') {
-      return (l % 2) === 0;
-    }
-    if (slidingWindow > 0 && isGemma && (arch === 'gemma3' || arch === 'gemma4')) {
-      return ((l + 1) % 6) !== 0;
-    }
-    return false;
-  };
+function hasPermuteRows(weightDesc: AnyObj | null | undefined): boolean {
+  const transforms: unknown[] = Array.isArray(weightDesc?.transforms) ? weightDesc.transforms : [];
+  return transforms.some((t) => typeof t === 'object' && t !== null && 'PermuteRows' in t);
+}
 
-  let maxKvHeads = 1;
-  let maxHeadDim = config.headDim || Math.floor(hidden / nHeads);
+function adaptSublayer(sub: AnyObj): DecoderSublayer | null {
+  const norm = mapRmsNorm(sub.input);
+  const output = mapOutputForm(sub.output);
+  const opWrap = sub.op as AnyObj;
+  if (!opWrap || typeof opWrap !== 'object') return null;
 
-  const blocks: DecoderBlock[] = [];
-  for (let l = 0; l < nLayers; l++) {
-    const pfx = `blk.${l}`;
-    const isShortConv = tensors.has(`${pfx}.shortconv.in_proj.weight`)
-      || (Array.isArray(config.nKvHeadsPerLayer) && config.nKvHeadsPerLayer[l] === 0);
-
-    const sublayers: DecoderSublayer[] = [];
-
-    // 1. Sequence mixing sublayer: ShortConv or Attention
-    const hasPostAttnNorm = tensors.has(`${pfx}.post_attention_norm.weight`);
-    const seqOutput: OutputFormSpec = hasPostAttnNorm
-      ? { kind: OutputFormKind.PostNormAddResidual, norm: { weight: `${pfx}.post_attention_norm.weight`, epsilon: rmsEps } }
-      : { kind: OutputFormKind.AddResidual };
-
-    if (isShortConv) {
-      const convTensor = tensors.get(`${pfx}.shortconv.conv.weight`);
-      const kernelWidth = convTensor ? convTensor.dims[0] : (config.shortconvLCache || 7);
-      sublayers.push({
-        norm: { weight: `${pfx}.attn_norm.weight`, epsilon: rmsEps },
-        operator: {
-          kind: OperatorKind.ShortConv,
-          kernelWidth,
-          weights: {
-            inProj: `${pfx}.shortconv.in_proj.weight`,
-            conv: `${pfx}.shortconv.conv.weight`,
-            outProj: `${pfx}.shortconv.out_proj.weight`,
-          },
+  if (opWrap.ShortConv) {
+    const sc = opWrap.ShortConv;
+    return {
+      norm,
+      operator: {
+        kind: OperatorKind.ShortConv,
+        kernelWidth: Number(sc.width),
+        weights: {
+          inProj: String(sc.input_gate.name),
+          conv: String(sc.convolution.name),
+          outProj: String(sc.output.name),
         },
-        output: seqOutput,
-      });
-    } else if (tensors.has(`${pfx}.attn_q.weight`)) {
-      // Derive per-layer headDim and kvHeads directly from tensor shapes (supports heterogeneous layers like Gemma 3/4!)
-      const qT = tensors.get(`${pfx}.attn_q.weight`)!;
-      const kT = tensors.get(`${pfx}.attn_k.weight`);
-      const qNormT = tensors.get(`${pfx}.attn_q_norm.weight`);
-      const kNormT = tensors.get(`${pfx}.attn_k_norm.weight`);
-      const hasGate = tensors.has(`${pfx}.attn_gate.weight`);
-
-      const layerHeadDim = qNormT
-        ? qNormT.dims[0]
-        : (kNormT ? kNormT.dims[0] : Math.round(qT.dims[1] / nHeads));
-      const layerHeads = Math.round(qT.dims[1] / layerHeadDim);
-      const layerKvHeads = kT
-        ? Math.round(kT.dims[1] / layerHeadDim)
-        : (Array.isArray(config.nKvHeadsPerLayer) ? config.nKvHeadsPerLayer[l] : config.nKvHeads);
-
-      maxKvHeads = Math.max(maxKvHeads, layerKvHeads);
-      maxHeadDim = Math.max(maxHeadDim, layerHeadDim);
-
-      const isSwa = isLayerSwa(l);
-      const hasQNorm = !!qNormT;
-      const hasKNorm = !!kNormT;
-      const hasSinks = tensors.has(`${pfx}.attn_sinks.weight`) || tensors.has(`${pfx}.attn_sinks`);
-      const sinksName = tensors.has(`${pfx}.attn_sinks.weight`)
-        ? `${pfx}.attn_sinks.weight`
-        : (tensors.has(`${pfx}.attn_sinks`) ? `${pfx}.attn_sinks` : null);
-
-      // Compute rotPairs per layer from metadata (or partial RoPE factor)
-      let rotPairs = layerHeadDim >> 1;
-      if (partialRotaryFactor > 0 && partialRotaryFactor < 1.0 && !isSwa) {
-        rotPairs = Math.max(1, Math.round((layerHeadDim * partialRotaryFactor) / 2));
-      } else if (globalRopeDimCount > 0 && globalRopeDimCount < layerHeadDim && !isSwa) {
-        rotPairs = globalRopeDimCount >> 1;
-      } else if (arch === 'lfm3' && !isSwa) {
-        // LFM3 GGUFs omit rope.dimension_count on full attention (50% partial RoPE)
-        rotPairs = layerHeadDim >> 2;
-      }
-
-      const theta = isSwa
-        ? (config.ropeThetaSwa || 10000.0)
-        : config.ropeTheta;
-      const attnScale = queryPreAttnScalar > 0
-        ? (1.0 / Math.sqrt(queryPreAttnScalar))
-        : (1.0 / Math.sqrt(layerHeadDim));
-
-      const bias = {
-        q: tensors.has(`${pfx}.attn_q.bias`) ? `${pfx}.attn_q.bias` : null,
-        k: tensors.has(`${pfx}.attn_k.bias`) ? `${pfx}.attn_k.bias` : null,
-        v: tensors.has(`${pfx}.attn_v.bias`) ? `${pfx}.attn_v.bias` : null,
-        output: tensors.has(`${pfx}.attn_output.bias`) ? `${pfx}.attn_output.bias` : null,
-      };
-      const hasAnyBias = !!(bias.q || bias.k || bias.v || bias.output);
-
-      sublayers.push({
-        norm: { weight: `${pfx}.attn_norm.weight`, epsilon: rmsEps },
-        operator: {
-          kind: OperatorKind.Attention,
-          heads: layerHeads,
-          kvHeads: layerKvHeads,
-          headDim: layerHeadDim,
-          scale: attnScale,
-          softcap: attnSoftcap,
-          window: isSwa ? (slidingWindow || 256) : 0,
-          rotary: {
-            layout: rotaryLayout,
-            theta,
-            rotPairs,
-            scaling: isSwa ? null : ropeScaling,
-          },
-          qNorm: hasQNorm ? { weight: `${pfx}.attn_q_norm.weight`, epsilon: rmsEps } : null,
-          kNorm: hasKNorm ? { weight: `${pfx}.attn_k_norm.weight`, epsilon: rmsEps } : null,
-          gate: hasGate ? AttentionGateKind.PerHeadSigmoid : AttentionGateKind.None,
-          sinks: hasSinks ? sinksName : null,
-          bias: hasAnyBias ? bias : null,
-          weights: {
-            q: `${pfx}.attn_q.weight`,
-            k: `${pfx}.attn_k.weight`,
-            v: `${pfx}.attn_v.weight`,
-            gate: hasGate ? `${pfx}.attn_gate.weight` : null,
-            output: `${pfx}.attn_output.weight`,
-          },
-        },
-        output: seqOutput,
-      });
-    }
-
-    // 2. Channel mixing sublayer: RoutedFfn (MoE) or DenseFfn (SwiGLU / GeGLU / ReLU^2 / ungated)
-    const hasPostFfnNorm = tensors.has(`${pfx}.post_ffw_norm.weight`);
-    const ffnOutput: OutputFormSpec = hasPostFfnNorm
-      ? { kind: OutputFormKind.PostNormAddResidual, norm: { weight: `${pfx}.post_ffw_norm.weight`, epsilon: rmsEps } }
-      : { kind: OutputFormKind.AddResidual };
-
-    const isRouted = tensors.has(`${pfx}.ffn_gate_inp.weight`) && tensors.has(`${pfx}.ffn_gate_exps.weight`);
-    if (isRouted) {
-      const routerT = tensors.get(`${pfx}.ffn_gate_inp.weight`)!;
-      const gateExpsT = tensors.get(`${pfx}.ffn_gate_exps.weight`)!;
-      const numExperts = Number(meta[`${arch}.expert_count`] || routerT.dims[1]);
-      const topK = Number(meta[`${arch}.expert_used_count`] || 2);
-      const expInter = Number(meta[`${arch}.expert_feed_forward_length`] || gateExpsT.dims[1]);
-      const hasShared = tensors.has(`${pfx}.ffn_gate_shexp.weight`);
-      const shInter = hasShared ? tensors.get(`${pfx}.ffn_gate_shexp.weight`)!.dims[1] : 0;
-
-      sublayers.push({
-        norm: { weight: `${pfx}.ffn_norm.weight`, epsilon: rmsEps },
-        operator: {
-          kind: OperatorKind.RoutedFfn,
-          activation: defaultActivation,
-          numExperts,
-          topK,
-          inter: expInter,
-          normalizeWeights: meta[`${arch}.expert_weights_norm`] !== false,
-          scoreFunction: (meta[`${arch}.expert_gating_func`] === 2) ? 'Sigmoid' : 'Softmax',
-          weights: {
-            router: `${pfx}.ffn_gate_inp.weight`,
-            routerBias: tensors.has(`${pfx}.ffn_gate_inp.bias`) ? `${pfx}.ffn_gate_inp.bias` : null,
-            gateExps: `${pfx}.ffn_gate_exps.weight`,
-            upExps: `${pfx}.ffn_up_exps.weight`,
-            downExps: `${pfx}.ffn_down_exps.weight`,
-          },
-          sharedExpert: hasShared ? {
-            inter: shInter,
-            gate: `${pfx}.ffn_gate_shexp.weight`,
-            up: `${pfx}.ffn_up_shexp.weight`,
-            down: `${pfx}.ffn_down_shexp.weight`,
-            sharedGate: tensors.has(`${pfx}.ffn_gate_inp_shexp.weight`) ? `${pfx}.ffn_gate_inp_shexp.weight` : null,
-          } : null,
-        },
-        output: ffnOutput,
-      });
-    } else if (tensors.has(`${pfx}.ffn_up.weight`)) {
-      const hasGate = tensors.has(`${pfx}.ffn_gate.weight`);
-      const upT = tensors.get(`${pfx}.ffn_up.weight`)!;
-      const layerInter = upT.dims[1];
-      const ffnBias = {
-        gate: tensors.has(`${pfx}.ffn_gate.bias`) ? `${pfx}.ffn_gate.bias` : null,
-        up: tensors.has(`${pfx}.ffn_up.bias`) ? `${pfx}.ffn_up.bias` : null,
-        down: tensors.has(`${pfx}.ffn_down.bias`) ? `${pfx}.ffn_down.bias` : null,
-      };
-      const hasFfnBias = !!(ffnBias.gate || ffnBias.up || ffnBias.down);
-
-      sublayers.push({
-        norm: { weight: `${pfx}.ffn_norm.weight`, epsilon: rmsEps },
-        operator: {
-          kind: OperatorKind.DenseFfn,
-          activation: defaultActivation,
-          gated: hasGate,
-          inter: layerInter,
-          bias: hasFfnBias ? ffnBias : null,
-          weights: {
-            gate: hasGate ? `${pfx}.ffn_gate.weight` : null,
-            up: `${pfx}.ffn_up.weight`,
-            down: `${pfx}.ffn_down.weight`,
-          },
-        },
-        output: ffnOutput,
-      });
-    }
-
-    blocks.push({ index: l, sublayers });
+        bias: null,
+      },
+      output,
+    };
   }
 
-  const numLoops = Math.max(1, Number(meta[`${arch}.num_loops`] || 1));
-  const skipLoopFinalNorm = !!meta[`${arch}.skip_loop_final_norm`];
+  if (opWrap.Attention) {
+    const attn = opWrap.Attention;
+    const heads = Number(attn.heads);
+    const kvHeads = Number(attn.kv_heads);
+    const headDim = Number(attn.width);
+    const scale = Number(attn.scale ?? (1.0 / Math.sqrt(headDim)));
+
+    const qDesc = attn.query?.Full ?? attn.query?.Gated ?? attn.query;
+    const qWeight = String(qDesc.name);
+    const outDesc = attn.output?.Full ?? attn.output;
+    const outWeight = String(outDesc.name);
+
+    const hist0 = Array.isArray(attn.history) ? attn.history[0] : null;
+    const ownProj = hist0?.rows?.Own?.Projected ?? hist0?.rows?.Projected ?? null;
+    if (!ownProj?.key?.name) {
+      throw new Error('Attention history source missing projected key weight');
+    }
+    const kWeight = String(ownProj.key.name);
+    const vWeight = String(ownProj.value?.Projected?.name ?? ownProj.value?.name ?? kWeight);
+    const window = Number(hist0?.window?.Sliding ?? 0);
+
+    let gateKind: AttentionGateKindType = AttentionGateKind.None;
+    let gateWeight: string | null = null;
+    if (attn.gate && attn.gate !== 'None') {
+      if (attn.gate.Separate) {
+        gateKind = AttentionGateKind.PerHeadSigmoid;
+        gateWeight = String(attn.gate.Separate.weight.name);
+      } else if (attn.gate.Interleaved || attn.gate.QueryInterleaved) {
+        gateKind = AttentionGateKind.InterleavedSigmoid;
+      }
+    }
+
+    const qNorm = mapOptionalRmsNorm(attn.query_norm);
+    const kNorm = mapOptionalRmsNorm(ownProj.key_norm);
+    const sinks = attn.sinks && attn.sinks !== 'None'
+      ? String(attn.sinks.Learned?.weight?.name ?? attn.sinks.weight?.name ?? '') || null
+      : null;
+
+    // Extract exact precomputed RoPE inverse-frequency table emitted by Magnitude!
+    const rotTable = attn.rotary?.Table;
+    const pairs: Array<{ frequency: number; amplitude?: number }> = Array.isArray(rotTable?.pairs)
+      ? rotTable.pairs
+      : [];
+    const invFreqs = pairs.length > 0 ? pairs.map((p) => Number(p.frequency)) : null;
+    const rotPairs = pairs.length > 0 ? pairs.length : (headDim >> 1);
+    const theta = pairs.length >= 2 && pairs[1].frequency > 0
+      ? Math.pow(pairs[0].frequency / pairs[1].frequency, rotPairs)
+      : 10000.0;
+    // Magnitude's `llama` family attaches `PermuteRows` when GGUF stores Interleaved pairs;
+    // NEOX families (lfm2/qwen/gemma) leave weights unpermuted in HalfSplit order.
+    const layout: RotaryLayoutType = hasPermuteRows(qDesc)
+      ? RotaryLayout.Interleaved
+      : (rotTable?.layout?.pairs === 'Adjacent' ? RotaryLayout.Interleaved : RotaryLayout.Neox);
+
+    return {
+      norm,
+      operator: {
+        kind: OperatorKind.Attention,
+        heads,
+        kvHeads,
+        headDim,
+        scale,
+        window,
+        softcap: Number(attn.softcap ?? 0),
+        gate: gateKind,
+        rotary: {
+          theta,
+          rotPairs,
+          layout,
+          scaling: null,
+          invFreqs,
+        },
+        qNorm,
+        kNorm,
+        sinks,
+        weights: {
+          q: qWeight,
+          k: kWeight,
+          v: vWeight,
+          output: outWeight,
+          gate: gateWeight,
+        },
+        bias: null,
+      },
+      output,
+    };
+  }
+
+  if (opWrap.DenseFfn) {
+    const ffn = opWrap.DenseFfn;
+    const isGated = Boolean(ffn.up?.Gated);
+    const upSpec = isGated ? ffn.up.Gated : (ffn.up?.Plain ?? ffn.up);
+    return {
+      norm,
+      operator: {
+        kind: OperatorKind.DenseFfn,
+        inter: Number(ffn.intermediate),
+        activation: mapActivation(upSpec.activation),
+        gated: isGated,
+        weights: {
+          gate: isGated ? String(upSpec.gate.name) : null,
+          up: String(upSpec.up.name),
+          down: String(ffn.down.name),
+        },
+        bias: null,
+      },
+      output,
+    };
+  }
+
+  if (opWrap.RoutedFfn) {
+    const moe = opWrap.RoutedFfn;
+    const expUp = moe.expert_up?.Gated ?? moe.expert_up;
+    const router = moe.router ?? {};
+    const scoreFn = String(router.score_function ?? 'Softmax') === 'Sigmoid' ? 'Sigmoid' : 'Softmax';
+    const normalizeWeights = router.normalization !== 'None';
+    let sharedExpert: {
+      inter: number;
+      gate: string;
+      up: string;
+      down: string;
+      sharedGate?: string | null;
+    } | null = null;
+    if (moe.shared) {
+      const shFfn = moe.shared.ffn ?? moe.shared;
+      const shUp = shFfn.up?.Gated ?? shFfn.up;
+      sharedExpert = {
+        inter: Number(shFfn.intermediate),
+        gate: String(shUp.gate.name),
+        up: String(shUp.up.name),
+        down: String(shFfn.down.name),
+        sharedGate: moe.shared.gate?.weight?.name ? String(moe.shared.gate.weight.name) : null,
+      };
+    }
+    return {
+      norm,
+      operator: {
+        kind: OperatorKind.RoutedFfn,
+        inter: Number(moe.intermediate),
+        numExperts: Number(moe.experts),
+        topK: Number(moe.selected),
+        activation: mapActivation(expUp.activation),
+        normalizeWeights,
+        scoreFunction: scoreFn,
+        weights: {
+          router: String(router.weight?.name ?? router.gate?.name),
+          routerBias: router.selection_bias?.name ? String(router.selection_bias.name) : null,
+          gateExps: String(expUp.gate.name),
+          upExps: String(expUp.up.name),
+          downExps: String(moe.expert_down.name),
+        },
+        sharedExpert,
+      },
+      output,
+    };
+  }
+
+  return null;
+}
+
+/**
+ * Adapts a raw `MagnitudeInspectedDecoder` (returned by `magnitude-family-registry`
+ * in WASM) into Tsunami's `DecoderContract` executed by WebGPU / WebNN backends.
+ */
+export function adaptMagnitudeDecoder(inspected: MagnitudeInspectedDecoder): DecoderContract {
+  const def = inspected.definition as AnyObj;
+  const dec = def.decoder as AnyObj;
+  const meta = inspected.metadata || {};
+  const arch = (inspected.architecture || inspected.family || 'llama').toLowerCase();
+
+  const hidden = Number(dec.hidden);
+  const vocab = Number(dec.vocabulary);
+  const rawBlocks: AnyObj[] = Array.isArray(dec.blocks) ? dec.blocks : [];
+
+  // Magnitude's `llama` family unrolls looped blocks (`num_loops > 1`) into repeated
+  // block copies referencing the same physical tensor names. Fold back into Tsunami's
+  // `loopSchedule` so the WebGPU executor uploads each physical weight matrix once.
+  const declaredLoops = Number(meta[`${arch}.num_loops`] ?? 1);
+  const numLoops = declaredLoops > 1 && rawBlocks.length % declaredLoops === 0 ? declaredLoops : 1;
+  const physicalCount = Math.floor(rawBlocks.length / numLoops);
+  const skipLoopFinalNorm = Boolean(meta[`${arch}.skip_loop_final_norm`] ?? false);
+
+  let nHeads = 0;
+  let maxKvHeads = 0;
+  let headDim = 0;
+  const blocks: DecoderBlock[] = [];
+
+  for (let i = 0; i < physicalCount; i++) {
+    const rawSubs: AnyObj[] = Array.isArray(rawBlocks[i].sublayers) ? rawBlocks[i].sublayers : [];
+    const sublayers: DecoderSublayer[] = [];
+    for (const s of rawSubs) {
+      const adapted = adaptSublayer(s);
+      if (!adapted) continue;
+      if (adapted.operator.kind === OperatorKind.Attention) {
+        nHeads = Math.max(nHeads, adapted.operator.heads);
+        maxKvHeads = Math.max(maxKvHeads, adapted.operator.kvHeads);
+        headDim = Math.max(headDim, adapted.operator.headDim);
+      }
+      sublayers.push(adapted);
+    }
+    blocks.push({ index: i, sublayers });
+  }
+
+  let entryScale = 1.0;
+  if (dec.entry?.scale === 'SqrtHidden') entryScale = Math.sqrt(hidden);
+  else if (typeof dec.entry?.scale === 'object' && dec.entry.scale?.Factor !== undefined) {
+    entryScale = Number(dec.entry.scale.Factor);
+  } else if (typeof dec.entry?.scale === 'number') {
+    entryScale = dec.entry.scale;
+  }
+
+  const embName = String(dec.entry.embedding.name);
+  const outName = String(dec.exit.output.name);
 
   return validateDecoder({
     family: arch,
+    magnitudeDefinition: inspected.definition,
     residual: ResidualForm.Single,
-    loopSchedule: { numLoops, skipLoopFinalNorm },
     dimensions: {
       hidden,
       vocab,
-      maxKvHeads,
-      headDim: maxHeadDim,
       nHeads,
+      maxKvHeads: maxKvHeads || nHeads,
+      headDim: headDim || Math.floor(hidden / Math.max(1, nHeads)),
     },
     entry: {
-      embedding: 'token_embd.weight',
+      embedding: embName,
       scale: entryScale,
     },
     blocks,
+    loopSchedule: {
+      numLoops,
+      skipLoopFinalNorm,
+    },
     exit: {
-      norm: { weight: 'output_norm.weight', epsilon: rmsEps },
-      projection: hasOutputWeight ? 'output.weight' : 'token_embd.weight',
-      tiedEmbedding: !hasOutputWeight,
-      softcap: finalSoftcap,
+      norm: mapRmsNorm(dec.exit.norm),
+      projection: outName,
+      tiedEmbedding: outName === embName,
+      softcap: Number(dec.exit.softcap ?? 0),
     },
   });
 }
 
+/**
+ * Recognizes ANY GGUF decoder using Magnitude's real `magnitude-family-registry`
+ * compiled to WebAssembly (`crates/tsunami-magnitude-wasm`).
+ */
+export async function recognizeDecoder(gguf: GgufArtifact | Uint8Array): Promise<DecoderContract> {
+  const inspected = await inspectDecoderWithMagnitude(gguf);
+  return adaptMagnitudeDecoder(inspected);
+}
+
+/**
+ * Synchronous variant of `recognizeDecoder` (requires `await initMagnitudeWasm()` first).
+ */
+export function recognizeDecoderSync(gguf: GgufArtifact | Uint8Array): DecoderContract {
+  const inspected = inspectDecoderWithMagnitudeSync(gguf);
+  return adaptMagnitudeDecoder(inspected);
+}
+
 export interface RecognizeDraftOverrides {
-  selectorTopK?: number;
   taps?: number[];
   maskTokenId?: number;
   rmsEps?: number;
@@ -379,139 +389,220 @@ export interface RecognizeDraftOverrides {
   rotaryLayout?: RotaryLayoutType;
   blockSize?: number;
   causalBlock?: boolean | boolean[];
+  selectorTopK?: number;
 }
 
-/**
- * Recognizes a DFlash / DFlash2 / DSpark draft artifact (`.safetensors` OR `.gguf`) against
- * its target `DecoderContract` and emits a pure `DraftDefinition` contract.
- */
-export function recognizeDraft(
-  artifact: TensorArtifact,
+function adaptMagnitudeDraft(
+  inspected: MagnitudeInspectedDraft,
   targetDecoder: DecoderContract | null,
-  overrides: RecognizeDraftOverrides = {},
 ): DraftDefinition {
-  const isGguf = 'version' in artifact && 'meta' in artifact;
-  const meta: Record<string, unknown> = isGguf ? artifact.meta : (artifact.metadata || {});
+  const d = inspected.definition as AnyObj;
+  const hidden = Number(d.hidden);
+  const rawBlocks: AnyObj[] = Array.isArray(d.blocks) ? d.blocks : [];
+  const blocks: DecoderBlock[] = [];
+  let nHeads = 0;
+  let nKvHeads = 0;
+  let headDim = 0;
+  let inter = 0;
 
-  // Detect tensor naming convention: GGUF `blk.0.*` vs HF safetensors `layers.0.*`
-  const usesGgufNames = isGguf || hasTensor(artifact, 'blk.0.attn_norm.weight');
-  const layerPfx = (l: number): string => (usesGgufNames ? `blk.${l}` : `layers.${l}`);
+  for (let i = 0; i < rawBlocks.length; i++) {
+    const sublayers: DecoderSublayer[] = [];
+    for (const s of (rawBlocks[i].sublayers || []) as AnyObj[]) {
+      const adapted = adaptSublayer(s);
+      if (!adapted) continue;
+      if (adapted.operator.kind === OperatorKind.Attention) {
+        nHeads = Math.max(nHeads, adapted.operator.heads);
+        nKvHeads = Math.max(nKvHeads, adapted.operator.kvHeads);
+        headDim = Math.max(headDim, adapted.operator.headDim);
+      } else if (adapted.operator.kind === OperatorKind.DenseFfn) {
+        inter = Math.max(inter, adapted.operator.inter);
+      }
+      sublayers.push(adapted);
+    }
+    blocks.push({ index: i, sublayers });
+  }
 
-  const fcName = hasTensor(artifact, 'fc.weight') ? 'fc.weight' : 'dflash.fc.weight';
+  const taps: number[] = (d.taps || []).map((t: AnyObj) => Number(t.block ?? t.layer ?? t));
+  const blockAttention: BlockAttentionType[] = (d.block_attention || []).map((ba: unknown) =>
+    String(ba) === 'Causal' ? BlockAttention.Causal : BlockAttention.Bidirectional,
+  );
+
+  let convolutions: DraftConvolutionsSpec | null = null;
+  if (d.convolutions) {
+    convolutions = {
+      kernel: Number(d.convolutions.kernel),
+      group: Number(d.convolutions.group),
+      layers: (d.convolutions.layers || []).map((l: AnyObj) => ({
+        attention: {
+          base: String(l.attention.base.name),
+          projection: String(l.attention.projection.name),
+        },
+        feedForward: {
+          base: String(l.feed_forward.base.name),
+          projection: String(l.feed_forward.projection.name),
+        },
+      })),
+    };
+  }
+
+  let method: DraftMethodSpec = { variant: DraftVariant.DFlash };
+  if (d.method?.DFlash2?.selector) {
+    const sel = d.method.DFlash2.selector;
+    method = {
+      variant: DraftVariant.DFlash2,
+      selector: {
+        rank: Number(sel.rank),
+        topK: Number(sel.top_k ?? 16),
+        hidden: String(sel.hidden.name),
+        predecessor: String(sel.predecessor.name),
+        successor: String(sel.successor.name),
+      },
+    };
+  }
+
+  const fusionLin = d.fusion?.Linear ?? d.fusion;
+  const maskId = Number(d.mask?.Token ?? d.mask?.id ?? 0);
+
+  return validateDraftDefinition({
+    method,
+    format: 'gguf',
+    dimensions: { hidden, inter, nHeads, nKvHeads, headDim },
+    taps,
+    fusion: {
+      kind: DraftFusionKind.Linear,
+      projection: String(fusionLin.projection.name),
+      norm: mapRmsNorm(fusionLin.norm),
+    },
+    embedding: 'Target',
+    output: null,
+    residual: ResidualForm.Single,
+    blocks,
+    blockAttention: blockAttention.length === blocks.length
+      ? blockAttention
+      : blocks.map(() => BlockAttention.Bidirectional),
+    convolutions,
+    outputNorm: mapRmsNorm(d.output_norm),
+    blockSize: Number(d.block_size),
+    mask: { kind: DraftMaskKind.Token, id: maskId },
+    layout: BlockLayout.MaskSlots,
+  }, targetDecoder);
+}
+
+// --- Lightweight Safetensors DFlash2 header reader (HF checkpoints shipped as .safetensors) ---
+
+interface TensorLike {
+  shape?: number[];
+  dims?: number[];
+}
+
+function hasTensor(container: TensorArtifact, name: string): boolean {
+  return Boolean(container?.tensors?.has(name));
+}
+
+function tensorShape(container: TensorArtifact, name: string): number[] {
+  const info = container.tensors.get(name) as TensorLike | undefined;
+  const shape = info?.shape || info?.dims;
+  if (!shape) throw new Error(`Missing draft tensor: ${name}`);
+  return shape;
+}
+
+function recognizeSafetensorsDraft(
+  artifact: SafetensorsArtifact,
+  targetDecoder: DecoderContract | null,
+  overrides: RecognizeDraftOverrides,
+): DraftDefinition {
+  const meta = (artifact.metadata || {}) as Record<string, unknown>;
+  const fcName = 'fc.weight';
   const fcShape = tensorShape(artifact, fcName);
-  // GGUF dims are [inDim, outDim]; safetensors shape is [outDim, inDim]
-  const hidden = usesGgufNames ? fcShape[1] : fcShape[0];
-  const fcIn = usesGgufNames ? fcShape[0] : fcShape[1];
-  const nTaps = Math.round(fcIn / hidden);
-
-  const inNormSuffix = usesGgufNames ? 'attn_norm.weight' : 'input_layernorm.weight';
-  const postNormSuffix = usesGgufNames ? 'ffn_norm.weight' : 'post_attention_layernorm.weight';
+  const hidden = fcShape[0];
+  const nTaps = Math.round(fcShape[1] / hidden);
 
   let nLayers = 0;
-  while (hasTensor(artifact, `${layerPfx(nLayers)}.${inNormSuffix}`)) nLayers++;
-  if (nLayers === 0) throw new Error(`Unrecognized draft artifact: no ${layerPfx(0)}.${inNormSuffix}`);
+  while (
+    hasTensor(artifact, `layers.${nLayers}.self_attn.q_proj.weight`)
+    || hasTensor(artifact, `layers.${nLayers}.self_attn.wq.weight`)
+  ) {
+    nLayers++;
+  }
+  if (nLayers === 0) throw new Error('Unrecognized safetensors draft artifact: no layers.0.self_attn weights');
 
-  const qSuffix = usesGgufNames ? 'attn_q.weight' : 'self_attn.q_proj.weight';
-  const kSuffix = usesGgufNames ? 'attn_k.weight' : 'self_attn.k_proj.weight';
-  const vSuffix = usesGgufNames ? 'attn_v.weight' : 'self_attn.v_proj.weight';
-  const outProjSuffix = usesGgufNames
-    ? 'attn_output.weight'
-    : (hasTensor(artifact, 'layers.0.self_attn.out_proj.weight') ? 'self_attn.out_proj.weight' : 'self_attn.o_proj.weight');
+  const layerPfx = (l: number): string => `layers.${l}`;
+  const inNormSuffix = hasTensor(artifact, 'layers.0.input_layernorm.weight')
+    ? 'input_layernorm.weight' : 'operator_norm.weight';
+  const postNormSuffix = hasTensor(artifact, 'layers.0.post_attention_layernorm.weight')
+    ? 'post_attention_layernorm.weight' : 'ffn_norm.weight';
+  const usesWqkvo = hasTensor(artifact, 'layers.0.self_attn.wq.weight');
+  const qSuffix = usesWqkvo ? 'self_attn.wq.weight' : 'self_attn.q_proj.weight';
+  const kSuffix = usesWqkvo ? 'self_attn.wk.weight' : 'self_attn.k_proj.weight';
+  const vSuffix = usesWqkvo ? 'self_attn.wv.weight' : 'self_attn.v_proj.weight';
+  const outProjSuffix = usesWqkvo
+    ? 'self_attn.wo.weight'
+    : (hasTensor(artifact, 'layers.0.self_attn.out_proj.weight')
+      ? 'self_attn.out_proj.weight'
+      : 'self_attn.o_proj.weight');
+  const qNormSuffix = hasTensor(artifact, 'layers.0.self_attn.q_layernorm.weight')
+    ? 'self_attn.q_layernorm.weight'
+    : (hasTensor(artifact, 'layers.0.self_attn.q_norm.weight') ? 'self_attn.q_norm.weight' : null);
+  const kNormSuffix = hasTensor(artifact, 'layers.0.self_attn.k_layernorm.weight')
+    ? 'self_attn.k_layernorm.weight'
+    : (hasTensor(artifact, 'layers.0.self_attn.k_norm.weight') ? 'self_attn.k_norm.weight' : null);
 
-  const qNormSuffix = usesGgufNames
-    ? (hasTensor(artifact, 'blk.0.attn_q_norm.weight') ? 'attn_q_norm.weight' : null)
-    : (hasTensor(artifact, 'layers.0.self_attn.q_layernorm.weight')
-      ? 'self_attn.q_layernorm.weight'
-      : (hasTensor(artifact, 'layers.0.self_attn.q_norm.weight') ? 'self_attn.q_norm.weight' : null));
-  const kNormSuffix = usesGgufNames
-    ? (hasTensor(artifact, 'blk.0.attn_k_norm.weight') ? 'attn_k_norm.weight' : null)
-    : (hasTensor(artifact, 'layers.0.self_attn.k_layernorm.weight')
-      ? 'self_attn.k_layernorm.weight'
-      : (hasTensor(artifact, 'layers.0.self_attn.k_norm.weight') ? 'self_attn.k_norm.weight' : null));
-
-  const qShape = tensorShape(artifact, `${layerPfx(0)}.${qSuffix}`);
-  const kShape = tensorShape(artifact, `${layerPfx(0)}.${kSuffix}`);
-  const qOut = usesGgufNames ? qShape[1] : qShape[0];
-  const kOut = usesGgufNames ? kShape[1] : kShape[0];
-
+  const qOut = tensorShape(artifact, `${layerPfx(0)}.${qSuffix}`)[0];
+  const kOut = tensorShape(artifact, `${layerPfx(0)}.${kSuffix}`)[0];
   const headDim = kNormSuffix
     ? tensorShape(artifact, `${layerPfx(0)}.${kNormSuffix}`)[0]
-    : Number(meta['dflash.attention.key_length'] || targetDecoder?.dimensions?.headDim || 128);
+    : Number(targetDecoder?.dimensions?.headDim || 128);
   const nHeads = Math.round(qOut / headDim);
   const nKvHeads = Math.round(kOut / headDim);
 
-  const usesW123 = !usesGgufNames && hasTensor(artifact, 'layers.0.mlp.w1.weight');
-  const mlpGateSuffix = usesGgufNames ? 'ffn_gate.weight' : (usesW123 ? 'mlp.w1.weight' : 'mlp.gate_proj.weight');
-  const mlpUpSuffix = usesGgufNames ? 'ffn_up.weight' : (usesW123 ? 'mlp.w3.weight' : 'mlp.up_proj.weight');
-  const mlpDownSuffix = usesGgufNames ? 'ffn_down.weight' : (usesW123 ? 'mlp.w2.weight' : 'mlp.down_proj.weight');
-  const gateShape = tensorShape(artifact, `${layerPfx(0)}.${mlpGateSuffix}`);
-  const inter = usesGgufNames ? gateShape[1] : gateShape[0];
+  const usesW123 = hasTensor(artifact, 'layers.0.mlp.w1.weight');
+  const mlpGateSuffix = usesW123 ? 'mlp.w1.weight' : 'mlp.gate_proj.weight';
+  const mlpUpSuffix = usesW123 ? 'mlp.w3.weight' : 'mlp.up_proj.weight';
+  const mlpDownSuffix = usesW123 ? 'mlp.w2.weight' : 'mlp.down_proj.weight';
+  const inter = tensorShape(artifact, `${layerPfx(0)}.${mlpGateSuffix}`)[0];
 
-  const hasConvolutions = hasTensor(artifact, `${layerPfx(0)}.attention_conv.base_kernel`)
-    || hasTensor(artifact, `${layerPfx(0)}.attn_conv.base_kernel`);
-  const hasSelector = hasTensor(artifact, 'candidate_selector.hidden_projection.weight')
-    || hasTensor(artifact, 'selector_hidden.weight');
+  const hasConvolutions = hasTensor(artifact, 'layers.0.attention_conv.base_kernel');
+  const hasSelector = hasTensor(artifact, 'candidate_selector.hidden_projection.weight');
 
   let convolutions: DraftConvolutionsSpec | null = null;
   if (hasConvolutions) {
-    const aBaseSuf = hasTensor(artifact, `${layerPfx(0)}.attention_conv.base_kernel`)
-      ? 'attention_conv.base_kernel' : 'attn_conv.base_kernel';
-    const aProjSuf = hasTensor(artifact, `${layerPfx(0)}.attention_conv.kernel_projection.weight`)
-      ? 'attention_conv.kernel_projection.weight' : 'attn_conv.kernel_proj.weight';
-    const mBaseSuf = hasTensor(artifact, `${layerPfx(0)}.mlp_conv.base_kernel`)
-      ? 'mlp_conv.base_kernel' : 'ffn_conv.base_kernel';
-    const mProjSuf = hasTensor(artifact, `${layerPfx(0)}.mlp_conv.kernel_projection.weight`)
-      ? 'mlp_conv.kernel_projection.weight' : 'ffn_conv.kernel_proj.weight';
-
-    const baseShape = tensorShape(artifact, `${layerPfx(0)}.${aBaseSuf}`);
-    const projShape = tensorShape(artifact, `${layerPfx(0)}.${aProjSuf}`);
-    const kernel = Number(meta['dflash.conv_kernel_size'] || (baseShape.length === 3 ? baseShape[1] : 2));
-    const projOut = usesGgufNames ? projShape[1] : projShape[0];
-    const groups = Math.round(projOut / (2 * kernel));
-    const group = Number(meta['dflash.conv_group_size'] || Math.round(hidden / groups));
+    const baseShape = tensorShape(artifact, 'layers.0.attention_conv.base_kernel');
+    const projShape = tensorShape(artifact, 'layers.0.attention_conv.kernel_projection.weight');
+    const kernel = baseShape.length === 3 ? baseShape[1] : 2;
+    const groups = Math.round(projShape[0] / (2 * kernel));
+    const group = Math.round(hidden / groups);
     const convLayers: DraftConvLayerSpec[] = [];
     for (let l = 0; l < nLayers; l++) {
       convLayers.push({
         attention: {
-          base: `${layerPfx(l)}.${aBaseSuf}`,
-          projection: `${layerPfx(l)}.${aProjSuf}`,
+          base: `${layerPfx(l)}.attention_conv.base_kernel`,
+          projection: `${layerPfx(l)}.attention_conv.kernel_projection.weight`,
         },
         feedForward: {
-          base: `${layerPfx(l)}.${mBaseSuf}`,
-          projection: `${layerPfx(l)}.${mProjSuf}`,
+          base: `${layerPfx(l)}.mlp_conv.base_kernel`,
+          projection: `${layerPfx(l)}.mlp_conv.kernel_projection.weight`,
         },
       });
     }
     convolutions = { kernel, group, layers: convLayers };
   }
 
-  let method: DraftMethodSpec;
-  if (hasSelector) {
-    const selHidName = hasTensor(artifact, 'candidate_selector.hidden_projection.weight')
-      ? 'candidate_selector.hidden_projection.weight' : 'selector_hidden.weight';
-    const selPredName = hasTensor(artifact, 'candidate_selector.predecessor_codebook')
-      ? 'candidate_selector.predecessor_codebook' : 'selector_predecessor.weight';
-    const selSuccName = hasTensor(artifact, 'candidate_selector.successor_codebook')
-      ? 'candidate_selector.successor_codebook' : 'selector_successor.weight';
-    const selHiddenShape = tensorShape(artifact, selHidName);
-    const rank = usesGgufNames ? selHiddenShape[1] : selHiddenShape[0];
-    method = {
+  const method: DraftMethodSpec = hasSelector
+    ? {
       variant: DraftVariant.DFlash2,
       selector: {
-        rank,
-        topK: Number(overrides.selectorTopK ?? meta['dflash.selector_top_k'] ?? 16),
-        hidden: selHidName,
-        predecessor: selPredName,
-        successor: selSuccName,
+        rank: tensorShape(artifact, 'candidate_selector.hidden_projection.weight')[0],
+        topK: Number(overrides.selectorTopK ?? 16),
+        hidden: 'candidate_selector.hidden_projection.weight',
+        predecessor: 'candidate_selector.predecessor_codebook',
+        successor: 'candidate_selector.successor_codebook',
       },
-    };
-  } else {
-    method = { variant: DraftVariant.DFlash };
-  }
+    }
+    : { variant: DraftVariant.DFlash };
 
-  // Target taps: read explicit metadata first, then overrides, then canonical defaults
   const targetArch = targetDecoder?.family || '';
   const targetBlocks = targetDecoder?.blocks?.length || 0;
+  const totalVirtualBlocks = targetBlocks * (targetDecoder?.loopSchedule?.numLoops || 1);
   let rawTaps: unknown = overrides.taps || meta['dflash.target_layer_ids'];
   if (typeof rawTaps === 'string') {
     try { rawTaps = JSON.parse(rawTaps); } catch { rawTaps = null; }
@@ -521,38 +612,28 @@ export function recognizeDraft(
     taps = rawTaps.map(Number);
   } else if (targetArch === 'lfm3' && targetBlocks === 24 && nTaps === 5) {
     taps = [2, 6, 10, 18, 22];
-  } else if (targetArch === 'nanbeige' && targetBlocks * (targetDecoder?.loopSchedule?.numLoops || 1) === 44 && nTaps === 5) {
+  } else if (targetArch === 'nanbeige' && totalVirtualBlocks === 44 && nTaps === 5) {
     taps = [1, 10, 22, 32, 40];
   } else if (targetArch === 'qwen3' && targetBlocks === 36 && nTaps === 5) {
     taps = [1, 9, 17, 25, 33];
   } else {
-    const totalVirtualBlocks = targetBlocks * (targetDecoder?.loopSchedule?.numLoops || 1);
     taps = Array.from({ length: nTaps }, (_, i) => Math.floor(((i + 1) * totalVirtualBlocks) / (nTaps + 1)));
   }
 
-  let maskTokenId = overrides.maskTokenId ?? meta['tokenizer.ggml.mask_token_id'] ?? meta['dflash.mask_token_id'];
-  if (maskTokenId === undefined) {
-    if (targetArch === 'lfm3') maskTokenId = 124893;
-    else if (targetArch === 'nanbeige') maskTokenId = 166143;
-    else if (targetArch === 'qwen3') maskTokenId = 151669;
-    else maskTokenId = 0;
-  }
-
+  const maskTokenId = Number(
+    overrides.maskTokenId
+    ?? (targetArch === 'lfm3' ? 124893 : targetArch === 'nanbeige' ? 166143 : targetArch === 'qwen3' ? 151669 : 0),
+  );
   const targetFirstAttn = targetDecoder?.blocks?.[0]?.sublayers?.find((s) => s.operator.kind === OperatorKind.Attention);
   const targetRopeTheta = targetFirstAttn && targetFirstAttn.operator.kind === OperatorKind.Attention
     ? targetFirstAttn.operator.rotary.theta
     : undefined;
-  const rmsEps = Number(overrides.rmsEps ?? meta['dflash.attention.layer_norm_rms_epsilon'] ?? (targetDecoder?.exit?.norm?.epsilon || 1e-5));
-  const ropeTheta = Number(overrides.ropeTheta ?? meta['dflash.rope.freq_base'] ?? (targetArch === 'nanbeige' ? (targetRopeTheta ?? 120000000.0) : 1000000.0));
+  const rmsEps = Number(overrides.rmsEps ?? (targetDecoder?.exit?.norm?.epsilon || 1e-5));
+  const ropeTheta = Number(overrides.ropeTheta ?? (targetArch === 'nanbeige' ? (targetRopeTheta ?? 120000000.0) : 1000000.0));
   const rotaryLayout: RotaryLayoutType = overrides.rotaryLayout
-    ?? (meta['dflash.rope.neox'] !== undefined
-      ? (meta['dflash.rope.neox'] ? RotaryLayout.Neox : RotaryLayout.Interleaved)
-      : (targetArch === 'lfm3' && hasConvolutions ? RotaryLayout.Interleaved : RotaryLayout.Neox));
-  const blockSize = Number(overrides.blockSize ?? meta['dflash.block_size'] ?? (targetArch === 'nanbeige' ? 8 : 16));
-  const rawCausal = overrides.causalBlock ?? meta['dflash.attention.causal'] ?? false;
-
-  const hiddenNormName = hasTensor(artifact, 'hidden_norm.weight') ? 'hidden_norm.weight' : 'dflash.hidden_norm.weight';
-  const outNormName = hasTensor(artifact, 'norm.weight') ? 'norm.weight' : 'output_norm.weight';
+    ?? (targetArch === 'lfm3' && hasConvolutions ? RotaryLayout.Interleaved : RotaryLayout.Neox);
+  const blockSize = Number(overrides.blockSize ?? (targetArch === 'nanbeige' ? 8 : 16));
+  const rawCausal = overrides.causalBlock ?? false;
 
   const blocks: DecoderBlock[] = [];
   const blockAttention: BlockAttentionType[] = [];
@@ -607,13 +688,13 @@ export function recognizeDraft(
 
   return validateDraftDefinition({
     method,
-    format: usesGgufNames ? 'gguf' : 'safetensors',
+    format: 'safetensors',
     dimensions: { hidden, inter, nHeads, nKvHeads, headDim },
     taps,
     fusion: {
       kind: DraftFusionKind.Linear,
       projection: fcName,
-      norm: { weight: hiddenNormName, epsilon: rmsEps },
+      norm: { weight: 'hidden_norm.weight', epsilon: rmsEps },
     },
     embedding: 'Target',
     output: null,
@@ -621,9 +702,32 @@ export function recognizeDraft(
     blocks,
     blockAttention,
     convolutions,
-    outputNorm: { weight: outNormName, epsilon: rmsEps },
+    outputNorm: { weight: 'norm.weight', epsilon: rmsEps },
     blockSize,
-    mask: { kind: DraftMaskKind.Token, id: Number(maskTokenId) },
+    mask: { kind: DraftMaskKind.Token, id: maskTokenId },
     layout: BlockLayout.MaskSlots,
   }, targetDecoder);
+}
+
+/**
+ * Recognizes a DFlash / DFlash2 / DSpark draft artifact:
+ *   - GGUF drafts -> Magnitude's real `magnitude-family-dflash` via WASM
+ *   - Safetensors drafts -> lightweight HF safetensors header adapter
+ */
+export async function recognizeDraft(
+  artifact: TensorArtifact,
+  targetDecoder: DecoderContract | null = null,
+  overrides: RecognizeDraftOverrides = {},
+): Promise<DraftDefinition> {
+  const isGguf = 'dataOffset' in artifact && 'u8' in artifact;
+  if (isGguf && targetDecoder?.magnitudeDefinition) {
+    const familyName = String((targetDecoder.magnitudeDefinition as AnyObj).family || targetDecoder.family);
+    const inspected = await inspectDflashWithMagnitude(
+      artifact as GgufArtifact,
+      familyName,
+      targetDecoder.magnitudeDefinition,
+    );
+    return adaptMagnitudeDraft(inspected, targetDecoder);
+  }
+  return recognizeSafetensorsDraft(artifact as SafetensorsArtifact, targetDecoder, overrides);
 }

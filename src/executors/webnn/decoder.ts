@@ -8,7 +8,7 @@
 //     biases, Silu/GeluTanh/Relu2, embedding scale, exit softcap, and on-ANE argMax.
 
 import { readF32Tensor, repackAnyToQ8SplitSOA, repackQ4ToWebNnInt4, type GgufArtifact } from '../../core/gguf.ts';
-import type { TokenizerLike } from '../../core/tokenizer.ts';
+import type { TokenizerLike } from '../../core/magnitude-wasm.ts';
 import {
   AttentionGateKind,
   OperatorKind,

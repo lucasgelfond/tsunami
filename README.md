@@ -22,12 +22,17 @@ Tsunami integrates with [Magnitude](https://github.com/magnitudedev/magnitude) t
 - **PR #646** (`0001-nanbeige-sentencepiece-tokenizer-pr646.patch`): SentencePiece BPE tokenizer for Nanbeige 4.3
 - **PR #647** (`0002-nanbeige-family-architecture-pr647.patch`): Nanbeige looped-Llama architecture recognition
 - **PR #814** (`0003-external-drafter-ane-pr814.patch`): `ExternalDrafter` seam for Core ML / ANE / WebNN drafters
+- **`0004-wasm32-family-contracts.patch`**: `seismic-io` non-unix/windows stubs so all 12+ Magnitude model families + DFlash compile to `wasm32-unknown-unknown`
+- **`0005-wasm32-chat-tokenizer.patch`**: Feature-gate native-only C++ templates/grammar in `magnitude-chat` and switch `tokenizers` to pure-Rust `fancy-regex` on `wasm32`
 
 ```bash
-# Populate vendor/magnitude with all 3 patches applied
+# Populate vendor/magnitude with all 5 patches applied
 ./patches/magnitude/apply.sh
 
-# Test the Magnitude + Tsunami bridge crate
+# Build Magnitude's real family registry + tokenizer + Jinja templates to browser WASM
+npm run build:wasm
+
+# Test the native Magnitude + Tsunami ANE bridge crate
 cargo test --manifest-path crates/tsunami-magnitude/Cargo.toml
 ```
 

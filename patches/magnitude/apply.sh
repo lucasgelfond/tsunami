@@ -4,10 +4,12 @@ set -euo pipefail
 # Applies Tsunami's vendored upstream-pending Magnitude PR patches onto a local
 # Magnitude checkout at vendor/magnitude (or a custom directory passed as $1).
 #
-# Vendored PRs (all open upstream on magnitudedev/magnitude — would love to upstream!):
+# Vendored PRs (all open/planned upstream on magnitudedev/magnitude — would love to upstream!):
 #   0001 — PR #646: SentencePiece BPE tokenizer for Nanbeige
 #   0002 — PR #647: Nanbeige looped-Llama architecture family recognition
 #   0003 — PR #814: ExternalDrafter seam for out-of-executor ANE / Core ML drafters
+#   0004 — wasm32 fallback stubs in seismic-io for family registry + dflash contracts
+#   0005 — wasm32 feature gate + fancy-regex in magnitude-chat for ByteBpeTokenizer
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"

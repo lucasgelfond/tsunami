@@ -8,7 +8,7 @@
 
 import type { DraftDefinition } from '../families/contracts.ts';
 import type { CandidateSelector } from './draft-method.ts';
-import type { TokenizerLike } from './tokenizer.ts';
+import type { TokenizerLike } from './magnitude-wasm.ts';
 
 export interface DecoderPrefillResult {
   firstToken: number;

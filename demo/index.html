@@ -778,7 +778,7 @@
 
   <script type="module">
     import { loadGgufFromUrl, parseSafetensors } from '../src/core/gguf.ts';
-    import { BpeTokenizer } from '../src/core/tokenizer.ts';
+    import { MagnitudeTokenizer } from '../src/core/magnitude-wasm.ts';
     import { runBlockSpeculative, runContinuousDualStream, runPipelinedDualStream, runTargetBaseline } from '../src/core/speculative-runner.ts';
     import { recognizeDecoder, recognizeDraft } from '../src/families/registry.ts';
     import { WebGpuDecoderExecutor } from '../src/executors/webgpu/decoder.ts';
@@ -1297,17 +1297,16 @@
 
           setLoadLine(`loading ${modelCfg.title} gguf + draft`, 15, true);
           const needDraft = needWebGpu || needWebNn;
-          let [tokJson, gguf, stBuf] = await Promise.all([
-            modelCfg.tokenizerUrl ? fetch(modelCfg.tokenizerUrl).then((r) => r.json()) : Promise.resolve(null),
+          let [gguf, stBuf] = await Promise.all([
             loadGgufFromUrl(modelCfg.ggufUrl, {
               onProgress: (l, t) => setLoadLine(`gguf ${(l / 1e9).toFixed(2)}/${(t / 1e9).toFixed(2)} gb`, 15 + (l / t) * 30, true),
             }),
             needDraft && modelCfg.draftUrl ? fetch(modelCfg.draftUrl).then((r) => r.arrayBuffer()) : Promise.resolve(null),
           ]);
-          tok = tokJson ? new BpeTokenizer(tokJson) : BpeTokenizer.fromGguf(gguf);
-          decoderDef = recognizeDecoder(gguf);
+          tok = await MagnitudeTokenizer.fromGguf(gguf);
+          decoderDef = await recognizeDecoder(gguf);
           const st = stBuf ? parseSafetensors(stBuf) : null;
-          const draftDef = st ? recognizeDraft(st, decoderDef) : null;
+          const draftDef = st ? await recognizeDraft(st, decoderDef) : null;
 
           setLoadLine('uploading webgpu target', 50, true);
           const allocStreams = (pinnedEngine === 'ort') ? 1 : numStreams;
@@ -1336,9 +1335,18 @@
             }).init();
           }
 
+          const encodeChatPrompt = (userText) => {
+            const formatted = tok.formatChat([
+              { role: 'system', content: SYSTEM_PROMPT },
+              { role: 'user', content: userText },
+            ], { addGenerationPrompt: true, thinking: false });
+            return tok.encodeSequence(formatted);
+          };
+          window.__encodeChatPrompt = encodeChatPrompt;
+
           // Warm up pipelines so Prompt 1 starts immediately with zero JIT stall
           setLoadLine('warming up pipelines', 78, true);
-          const warmIds = tok.encode(tok.formatChatForFamily(decoderDef.family, 'Hi', { systemPrompt: SYSTEM_PROMPT, thinking: false }));
+          const warmIds = encodeChatPrompt('Hi');
           const warmDrafter = aneDrafter || gpuDrafter;
           if (warmDrafter && isDualStream) {
             await runPipelinedDualStream(targetGpu, warmDrafter, tok, warmIds, warmIds, {
@@ -1478,8 +1486,8 @@
       renderCardText(cardA, '', true, 0);
       renderCardText(cardB, '', true, 1);
 
-      const idsA = tok.encode(tok.formatChatForFamily(decoderDef.family, promptA, { systemPrompt: SYSTEM_PROMPT, thinking: false }));
-      const idsB = tok.encode(tok.formatChatForFamily(decoderDef.family, promptB, { systemPrompt: SYSTEM_PROMPT, thinking: false }));
+      const idsA = window.__encodeChatPrompt(promptA);
+      const idsB = window.__encodeChatPrompt(promptB);
       const meter = createSessionMeter(engine);
 
       const t0 = performance.now();
@@ -1529,8 +1537,7 @@
       renderCardText(cardEl, '', true, streamIdx);
       const meter = createSessionMeter('ort');
 
-      const promptStr = tok.formatChatForFamily(decoderDef.family, promptText, { systemPrompt: SYSTEM_PROMPT, thinking: false });
-      const promptIds = tok.encode(promptStr);
+      const promptIds = window.__encodeChatPrompt(promptText);
 
       let firstRecorded = false;
       const t0 = performance.now();
@@ -1571,8 +1578,7 @@
       renderCardText(cardEl, '', true);
       const meter = createSessionMeter(engine);
 
-      const promptStr = tok.formatChatForFamily(decoderDef.family, promptText, { systemPrompt: SYSTEM_PROMPT, thinking: false });
-      const promptIds = tok.encode(promptStr);
+      const promptIds = window.__encodeChatPrompt(promptText);
 
       let firstRecorded = false;
       const t0 = performance.now();
@@ -1747,9 +1753,7 @@
         setModelStatus(engine === 'webnn' ? 'Tsunami · 2-stream WebNN ANE' : 'Tsunami · 2-stream WebGPU');
         setCardState(engine, 'active');
 
-        const promptIdsList = prompts.map((p) =>
-          tok.encode(tok.formatChatForFamily(decoderDef.family, p, { systemPrompt: SYSTEM_PROMPT, thinking: false })),
-        );
+        const promptIdsList = prompts.map((p) => window.__encodeChatPrompt(p));
         const activeCards = [null, null];
         const activeAcc = ['', ''];
         const meter = createSessionMeter(engine);

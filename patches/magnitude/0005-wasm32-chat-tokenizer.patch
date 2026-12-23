@@ -1,0 +1,160 @@
+diff --git a/inference/engine/chat/Cargo.toml b/inference/engine/chat/Cargo.toml
+index 0d6fe83..c511dbc 100644
+--- a/inference/engine/chat/Cargo.toml
++++ b/inference/engine/chat/Cargo.toml
+@@ -4,19 +4,35 @@ version.workspace = true
+ edition.workspace = true
+ license.workspace = true
+ 
++[features]
++default = ["full"]
++full = [
++  "dep:magnitude-generation",
++  "dep:magnitude-grammar",
++  "dep:magnitude-templates",
++  "dep:seismic-threads",
++  "dep:getrandom",
++  "dep:jsonschema",
++]
++
+ [dependencies]
+ magnitude-artifacts = { path = "../artifacts" }
+-magnitude-generation = { path = "../generation" }
+-magnitude-grammar = { path = "../grammar" }
+-magnitude-templates = { path = "../templates" }
+-seismic-threads.workspace = true
+-getrandom.workspace = true
+-jsonschema = { version = "=0.58.2", default-features = false }
++magnitude-generation = { path = "../generation", optional = true }
++magnitude-grammar = { path = "../grammar", optional = true }
++magnitude-templates = { path = "../templates", optional = true }
++seismic-threads = { workspace = true, optional = true }
++getrandom = { workspace = true, optional = true }
++jsonschema = { version = "=0.58.2", default-features = false, optional = true }
+ serde.workspace = true
+ serde_json = "=1.0.151"
+ sha2 = "=0.11.0"
++
++[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+ tokenizers = { version = "=0.22.2", default-features = false, features = ["onig"] }
+ 
++[target.'cfg(target_arch = "wasm32")'.dependencies]
++tokenizers = { version = "=0.22.2", default-features = false, features = ["fancy-regex", "unstable_wasm"] }
++
+ [dev-dependencies]
+ # Equality of header values, for the tests that compare them.
+ magnitude-artifacts = { path = "../artifacts", features = ["equality"] }
+diff --git a/inference/engine/chat/src/artifacts.rs b/inference/engine/chat/src/artifacts.rs
+index a360c0e..8726cba 100644
+--- a/inference/engine/chat/src/artifacts.rs
++++ b/inference/engine/chat/src/artifacts.rs
+@@ -1,14 +1,22 @@
+ //! Device-free adaptation of package-owned tokenizer and template payloads.
+ //! This layer never reparses the package's raw GGUF directory.
++#[cfg(feature = "full")]
++use super::{TemplateBundle, TemplateVariant};
+ use super::{
+-    BpeConfig, Normalization, PieceEncoding, PieceKind, Split, SplitBehavior, TemplateBundle,
+-    TemplateVariant, TokenId, TokenizerError,
++    BpeConfig, Normalization, PieceEncoding, PieceKind, Split, SplitBehavior, TokenId,
++    TokenizerError,
+ };
++#[cfg(feature = "full")]
++use magnitude_artifacts::TemplatePayload;
++#[cfg(feature = "full")]
++use magnitude_artifacts::gguf::Kind;
+ use magnitude_artifacts::{
+-    gguf::{Array, Element, Elements, Kind, Scalar, Strings, Value as GgufValue},
+-    TemplatePayload, TokenizerPayload, UnsupportedReason,
++    gguf::{Array, Element, Elements, Scalar, Strings, Value as GgufValue},
++    TokenizerPayload, UnsupportedReason,
+ };
+-use std::collections::{BTreeMap, BTreeSet, HashMap};
++#[cfg(feature = "full")]
++use std::collections::BTreeMap;
++use std::collections::{BTreeSet, HashMap};
+ 
+ /// The text array `key`, decoded from the container's payload.
+ fn text<'a>(payload: &'a TokenizerPayload, key: &str) -> Result<&'a Strings, String> {
+@@ -48,6 +56,7 @@ const SPECIAL_TOKEN_KEYS: &[(&str, &str)] = &[
+ 
+ /// Adapt literal package template sources and tokenizer special-token metadata
+ /// into the generic rendering bundle.
++#[cfg(feature = "full")]
+ pub fn gguf_templates(
+     templates: &TemplatePayload,
+     tokenizer: &TokenizerPayload,
+diff --git a/inference/engine/chat/src/lib.rs b/inference/engine/chat/src/lib.rs
+index b5d0c71..4d8a880 100644
+--- a/inference/engine/chat/src/lib.rs
++++ b/inference/engine/chat/src/lib.rs
+@@ -3,30 +3,49 @@
+ //! output parsing and the semantic output stream. Numerical execution and
+ //! transport ownership are composed above this crate.
+ pub mod artifacts;
++#[cfg(feature = "full")]
+ pub mod conformance;
++#[cfg(feature = "full")]
+ mod error;
++#[cfg(feature = "full")]
+ pub mod generation;
++#[cfg(feature = "full")]
+ pub mod output;
++#[cfg(feature = "full")]
+ mod preparation;
++#[cfg(feature = "full")]
+ pub mod reasoning;
++#[cfg(feature = "full")]
+ pub mod request;
++#[cfg(feature = "full")]
+ pub mod schema;
++#[cfg(feature = "full")]
+ mod stream;
++#[cfg(feature = "full")]
+ mod templates;
+ mod tokenizer;
+ 
++pub use magnitude_artifacts::TokenId;
++#[cfg(feature = "full")]
+ pub use error::ChatError;
++#[cfg(feature = "full")]
+ pub use magnitude_generation::{
+-    DetailedUsage, EndOfGeneration, FinishReason, Options, OutputToken, Sampling, TokenId,
++    DetailedUsage, EndOfGeneration, FinishReason, Options, OutputToken, Sampling,
+ };
++#[cfg(feature = "full")]
+ pub use magnitude_templates::{
+     Event, PreparedDescription, PreparedRequest, Relaxation, RelaxationReason, RelaxationSubject,
+     TerminalCause,
+ };
++#[cfg(feature = "full")]
+ pub use preparation::{ConstraintPlan, ConstraintSource, PreparedChat, PreparedChatInput};
++#[cfg(feature = "full")]
+ pub use reasoning::{ReasoningIntent, ResolvedReasoning};
++#[cfg(feature = "full")]
+ pub use request::{ChatInput, GenerationControls, GenerationRequest};
++#[cfg(feature = "full")]
+ pub use stream::{ChatStream, StopText, TokenChatStream};
++#[cfg(feature = "full")]
+ pub use templates::{
+     ChatRequest, MediaMarker, TemplateBundle, TemplateInspection, TemplateSelection,
+     TemplateVariant, ToolChoice, TEMPLATE_FINGERPRINT_VERSION,
+diff --git a/inference/engine/chat/src/tokenizer.rs b/inference/engine/chat/src/tokenizer.rs
+index 41e0694..ac13b5c 100644
+--- a/inference/engine/chat/src/tokenizer.rs
++++ b/inference/engine/chat/src/tokenizer.rs
+@@ -1,5 +1,4 @@
+-use magnitude_artifacts::UnsupportedReason;
+-use magnitude_generation::TokenId;
++use magnitude_artifacts::{TokenId, UnsupportedReason};
+ use serde::{Deserialize, Serialize};
+ use sha2::{Digest, Sha256};
+ use std::collections::{BTreeSet, HashMap, HashSet};
+@@ -645,6 +644,7 @@ impl ByteBpeTokenizer {
+     }
+ }
+ 
++#[cfg(feature = "full")]
+ impl magnitude_grammar::TokenTable for ByteBpeTokenizer {
+     fn len(&self) -> usize {
+         self.vocabulary()

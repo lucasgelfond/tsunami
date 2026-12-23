@@ -101,6 +101,8 @@ export interface RotarySpec {
   rotPairs: number;
   layout: RotaryLayoutType;
   scaling?: RopeScalingSpec | null;
+  /** Optional precomputed inverse-frequency table emitted directly by Magnitude's family recognizer. */
+  invFreqs?: number[] | null;
 }
 
 export interface AttentionBiasSpec {
@@ -215,6 +217,8 @@ export interface DecoderDimensions {
 
 export interface DecoderContract {
   family: string;
+  /** Raw Magnitude `ModelDefinition` JSON (populated when recognized via Magnitude WASM). */
+  magnitudeDefinition?: Record<string, unknown>;
   residual: ResidualFormType;
   dimensions: DecoderDimensions;
   entry: {

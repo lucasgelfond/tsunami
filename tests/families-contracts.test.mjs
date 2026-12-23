@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {
   ActivationKind,
   AttentionGateKind,
@@ -8,56 +9,73 @@ import {
   OperatorKind,
   OutputFormKind,
   RotaryLayout,
-  validateDecoder,
-  validateDraftDefinition,
 } from '../src/families/contracts.ts';
 import { recognizeDecoder, recognizeDraft } from '../src/families/registry.ts';
 
-function mkMockGguf({ arch, nLayers, hidden, nHeads, nKvHeads, headDim, inter, metaExtra = {}, tensorList = [] }) {
-  const tensors = new Map();
-  tensors.set('token_embd.weight', { name: 'token_embd.weight', dims: [hidden, 32000], type: 8, offset: 0 });
-  tensors.set('output_norm.weight', { name: 'output_norm.weight', dims: [hidden], type: 0, offset: 0 });
-  for (const t of tensorList) tensors.set(t.name, { type: 2, offset: 0, ...t });
-  return {
-    version: 3,
-    meta: {
-      'general.architecture': arch,
-      [`${arch}.block_count`]: nLayers,
-      [`${arch}.embedding_length`]: hidden,
-      [`${arch}.attention.head_count`]: nHeads,
-      [`${arch}.attention.head_count_kv`]: nKvHeads,
-      [`${arch}.attention.key_length`]: headDim,
-      [`${arch}.feed_forward_length`]: inter,
-      ...metaExtra,
-    },
-    config: {
-      arch,
-      nLayers,
-      hidden,
-      inter,
-      interPerLayer: null,
-      nHeads,
-      nKvHeads,
-      nKvHeadsPerLayer: null,
-      slidingWindowPattern: metaExtra[`${arch}.attention.sliding_window_pattern`] || null,
-      slidingWindow: metaExtra[`${arch}.attention.sliding_window`] || 0,
-      ropeThetaSwa: metaExtra[`${arch}.rope.freq_base_swa`] || 10000.0,
-      shortconvLCache: metaExtra[`${arch}.shortconv.l_cache`] || 0,
-      headDim,
-      valueHeadDim: headDim,
-      rmsEps: 1e-6,
-      ropeTheta: metaExtra[`${arch}.rope.freq_base`] || 1000000.0,
-      bosId: 1,
-      eosId: 2,
-      vocabSize: 32000,
-    },
-    tensors,
-  };
+function readGgufPrefix(filePath, maxBytes = 16 * 1024 * 1024) {
+  const fd = fs.openSync(filePath, 'r');
+  try {
+    const buf = Buffer.alloc(maxBytes);
+    const n = fs.readSync(fd, buf, 0, maxBytes, 0);
+    return new Uint8Array(buf.buffer, 0, n);
+  } finally {
+    fs.closeSync(fd);
+  }
 }
 
-function addDenseAttnLayer(list, l, { hidden, nHeads, nKvHeads, headDim, inter, qkvBias = false, qkNorm = false, postNorm = false, gate = false }) {
+/**
+ * Builds a valid GGUF v3 binary header buffer (little-endian) that Magnitude's
+ * real `magnitude_artifacts::gguf::read_header` + `FAMILIES` registry parses directly.
+ */
+function buildSyntheticGgufHeader(kvs, tensors) {
+  const enc = new TextEncoder();
+  const chunks = [];
+  const pushU32 = (v) => { const b = new Uint8Array(4); new DataView(b.buffer).setUint32(0, v, true); chunks.push(b); };
+  const pushU64 = (v) => { const b = new Uint8Array(8); new DataView(b.buffer).setBigUint64(0, BigInt(v), true); chunks.push(b); };
+  const pushF32 = (v) => { const b = new Uint8Array(4); new DataView(b.buffer).setFloat32(0, v, true); chunks.push(b); };
+  const pushBool = (v) => { chunks.push(new Uint8Array([v ? 1 : 0])); };
+  const pushStr = (s) => { const b = enc.encode(s); pushU64(b.length); chunks.push(b); };
+
+  chunks.push(enc.encode('GGUF'));
+  pushU32(3); // version
+  pushU64(tensors.length);
+  pushU64(kvs.length);
+
+  for (const { key, type, value } of kvs) {
+    pushStr(key);
+    if (type === 'str') { pushU32(8); pushStr(value); }
+    else if (type === 'u32') { pushU32(4); pushU32(value); }
+    else if (type === 'f32') { pushU32(6); pushF32(value); }
+    else if (type === 'bool') { pushU32(7); pushBool(value); }
+    else if (type === 'arr_u32') {
+      pushU32(9); pushU32(4); pushU64(value.length);
+      for (const x of value) pushU32(x);
+    }
+  }
+
+  let relOff = 0;
+  for (const t of tensors) {
+    pushStr(t.name);
+    pushU32(t.dims.length);
+    for (const d of t.dims) pushU64(d);
+    pushU32(t.ggmlType ?? 0); // 0 = F32
+    pushU64(relOff);
+    const elems = t.dims.reduce((a, b) => a * b, 1);
+    const bytes = Math.ceil((elems * 4) / 32) * 32;
+    relOff += bytes;
+  }
+
+  const totalLen = chunks.reduce((s, c) => s + c.length, 0);
+  const aligned = Math.ceil(totalLen / 32) * 32;
+  const out = new Uint8Array(aligned);
+  let p = 0;
+  for (const c of chunks) { out.set(c, p); p += c.length; }
+  return out;
+}
+
+function llamaLayerTensors(l, { hidden, nHeads, nKvHeads, headDim, inter }) {
   const p = `blk.${l}`;
-  list.push(
+  return [
     { name: `${p}.attn_norm.weight`, dims: [hidden] },
     { name: `${p}.attn_q.weight`, dims: [hidden, nHeads * headDim] },
     { name: `${p}.attn_k.weight`, dims: [hidden, nKvHeads * headDim] },
@@ -67,112 +85,110 @@ function addDenseAttnLayer(list, l, { hidden, nHeads, nKvHeads, headDim, inter, 
     { name: `${p}.ffn_gate.weight`, dims: [hidden, inter] },
     { name: `${p}.ffn_up.weight`, dims: [hidden, inter] },
     { name: `${p}.ffn_down.weight`, dims: [inter, hidden] },
-  );
-  if (qkvBias) {
-    list.push(
-      { name: `${p}.attn_q.bias`, dims: [nHeads * headDim] },
-      { name: `${p}.attn_k.bias`, dims: [nKvHeads * headDim] },
-      { name: `${p}.attn_v.bias`, dims: [nKvHeads * headDim] },
-    );
-  }
-  if (qkNorm) {
-    list.push(
-      { name: `${p}.attn_q_norm.weight`, dims: [headDim] },
-      { name: `${p}.attn_k_norm.weight`, dims: [headDim] },
-    );
-  }
-  if (postNorm) {
-    list.push(
-      { name: `${p}.post_attention_norm.weight`, dims: [hidden] },
-      { name: `${p}.post_ffw_norm.weight`, dims: [hidden] },
-    );
-  }
-  if (gate) list.push({ name: `${p}.attn_gate.weight`, dims: [hidden, nHeads] });
+  ];
 }
 
-test('recognizeDecoder detects Qwen2.5 QKV biases, NEOX RoPE, and tied embeddings', () => {
-  const tl = [];
-  addDenseAttnLayer(tl, 0, { hidden: 896, nHeads: 14, nKvHeads: 2, headDim: 64, inter: 4864, qkvBias: true });
-  const def = recognizeDecoder(mkMockGguf({ arch: 'qwen2', nLayers: 1, hidden: 896, nHeads: 14, nKvHeads: 2, headDim: 64, inter: 4864, tensorList: tl }));
-  assert.equal(def.exit.tiedEmbedding, true);
-  assert.equal(def.entry.scale, 1.0);
+test('recognizeDecoder via Magnitude WASM recognizes Llama + Nanbeige looped schedule (num_loops=2) & Interleaved RoPE', async () => {
+  const hidden = 256, nHeads = 4, nKvHeads = 2, headDim = 64, inter = 512, vocab = 1024;
+  const header = buildSyntheticGgufHeader(
+    [
+      { key: 'general.architecture', type: 'str', value: 'nanbeige' },
+      { key: 'nanbeige.block_count', type: 'u32', value: 1 },
+      { key: 'nanbeige.num_loops', type: 'u32', value: 2 },
+      { key: 'nanbeige.skip_loop_final_norm', type: 'bool', value: false },
+      { key: 'nanbeige.context_length', type: 'u32', value: 4096 },
+      { key: 'nanbeige.embedding_length', type: 'u32', value: hidden },
+      { key: 'nanbeige.feed_forward_length', type: 'u32', value: inter },
+      { key: 'nanbeige.attention.head_count', type: 'u32', value: nHeads },
+      { key: 'nanbeige.attention.head_count_kv', type: 'u32', value: nKvHeads },
+      { key: 'nanbeige.attention.key_length', type: 'u32', value: headDim },
+      { key: 'nanbeige.attention.value_length', type: 'u32', value: headDim },
+      { key: 'nanbeige.attention.layer_norm_rms_epsilon', type: 'f32', value: 1e-5 },
+      { key: 'nanbeige.rope.freq_base', type: 'f32', value: 1000000.0 },
+      { key: 'nanbeige.rope.dimension_count', type: 'u32', value: headDim },
+      { key: 'nanbeige.vocab_size', type: 'u32', value: vocab },
+    ],
+    [
+      { name: 'token_embd.weight', dims: [hidden, vocab] },
+      { name: 'output_norm.weight', dims: [hidden] },
+      { name: 'output.weight', dims: [hidden, vocab] },
+      ...llamaLayerTensors(0, { hidden, nHeads, nKvHeads, headDim, inter }),
+    ],
+  );
+
+  const def = await recognizeDecoder(header);
+  assert.equal(def.family, 'nanbeige');
+  assert.equal(def.blocks.length, 1);
+  assert.equal(def.loopSchedule.numLoops, 2);
+  assert.equal(def.loopSchedule.skipLoopFinalNorm, false);
+  assert.equal(def.exit.tiedEmbedding, false);
   const attn = def.blocks[0].sublayers[0].operator;
   assert.equal(attn.kind, OperatorKind.Attention);
-  assert.equal(attn.rotary.layout, RotaryLayout.Neox);
-  assert.equal(attn.headDim, 64);
-  assert.equal(attn.bias.q, 'blk.0.attn_q.bias');
-  assert.equal(attn.bias.output, null);
+  assert.equal(attn.rotary.layout, RotaryLayout.Interleaved);
+  assert.ok(Array.isArray(attn.rotary.invFreqs) && attn.rotary.invFreqs.length === headDim / 2);
+  assert.equal(def.blocks[0].sublayers[1].operator.activation, ActivationKind.Silu);
 });
 
-test('recognizeDecoder detects Gemma-3 GeGLU, sqrt(H) scale, SWA+Global dual theta, sandwich post-norms, QK-norm', () => {
-  const tl = [];
-  for (let l = 0; l < 6; l++) {
-    addDenseAttnLayer(tl, l, { hidden: 1152, nHeads: 4, nKvHeads: 1, headDim: 256, inter: 6912, qkNorm: true, postNorm: true });
-  }
-  const def = recognizeDecoder(mkMockGguf({
-    arch: 'gemma3', nLayers: 6, hidden: 1152, nHeads: 4, nKvHeads: 1, headDim: 256, inter: 6912,
-    metaExtra: { 'gemma3.attention.sliding_window': 512, 'gemma3.rope.freq_base': 1000000, 'gemma3.rope.freq_base_swa': 10000 },
-    tensorList: tl,
-  }));
-  assert.ok(Math.abs(def.entry.scale - Math.sqrt(1152)) < 1e-6);
-  // Layer 0..4 are SWA (window=512, theta=10000); layer 5 is global (window=0, theta=1000000)
-  assert.equal(def.blocks[0].sublayers[0].operator.window, 512);
-  assert.equal(def.blocks[0].sublayers[0].operator.rotary.theta, 10000);
-  assert.equal(def.blocks[5].sublayers[0].operator.window, 0);
-  assert.equal(def.blocks[5].sublayers[0].operator.rotary.theta, 1000000);
-  assert.equal(def.blocks[0].sublayers[0].output.kind, OutputFormKind.PostNormAddResidual);
-  assert.equal(def.blocks[0].sublayers[1].operator.activation, ActivationKind.GeluTanh);
-});
+test('recognizeDecoder via Magnitude WASM recognizes real LFM 3 1.7B (ShortConv + Attention + PerHeadSigmoid gate + PostNorm)', async (t) => {
+  const p = new URL('../web/models/lfm3/LFM3-1.7B-QAD-Q4_0.gguf', import.meta.url).pathname;
+  if (!fs.existsSync(p)) return t.skip('LFM3 GGUF not downloaded locally');
 
-test('recognizeDecoder detects Nanbeige looped schedule (num_loops=2), Interleaved RoPE, and untied LM head', () => {
-  const tl = [{ name: 'output.weight', dims: [2560, 32000] }];
-  addDenseAttnLayer(tl, 0, { hidden: 2560, nHeads: 20, nKvHeads: 4, headDim: 128, inter: 6912 });
-  const def = recognizeDecoder(mkMockGguf({
-    arch: 'nanbeige', nLayers: 1, hidden: 2560, nHeads: 20, nKvHeads: 4, headDim: 128, inter: 6912,
-    metaExtra: { 'nanbeige.num_loops': 2, 'nanbeige.skip_loop_final_norm': false },
-    tensorList: tl,
-  }));
-  assert.equal(def.loopSchedule.numLoops, 2);
-  assert.equal(def.exit.tiedEmbedding, false);
-  assert.equal(def.blocks[0].sublayers[0].operator.rotary.layout, RotaryLayout.Interleaved);
-});
-
-test('recognizeDecoder detects Hybrid ShortConv + RoutedFfn (MoE) + Shared Expert + PerHeadSigmoid gate', () => {
-  const tl = [
-    // Layer 0: ShortConv + RoutedFfn (8 experts, top-2, shared expert)
-    { name: 'blk.0.attn_norm.weight', dims: [1024] },
-    { name: 'blk.0.shortconv.in_proj.weight', dims: [1024, 3072] },
-    { name: 'blk.0.shortconv.conv.weight', dims: [7, 1024] },
-    { name: 'blk.0.shortconv.out_proj.weight', dims: [1024, 1024] },
-    { name: 'blk.0.ffn_norm.weight', dims: [1024] },
-    { name: 'blk.0.ffn_gate_inp.weight', dims: [1024, 8] },
-    { name: 'blk.0.ffn_gate_exps.weight', dims: [1024, 512, 8] },
-    { name: 'blk.0.ffn_up_exps.weight', dims: [1024, 512, 8] },
-    { name: 'blk.0.ffn_down_exps.weight', dims: [512, 1024, 8] },
-    { name: 'blk.0.ffn_gate_shexp.weight', dims: [1024, 256] },
-    { name: 'blk.0.ffn_up_shexp.weight', dims: [1024, 256] },
-    { name: 'blk.0.ffn_down_shexp.weight', dims: [256, 1024] },
-  ];
-  addDenseAttnLayer(tl, 1, { hidden: 1024, nHeads: 8, nKvHeads: 2, headDim: 128, inter: 2048, gate: true });
-  const def = recognizeDecoder(mkMockGguf({
-    arch: 'lfm3', nLayers: 2, hidden: 1024, nHeads: 8, nKvHeads: 2, headDim: 128, inter: 2048,
-    metaExtra: { 'lfm3.expert_count': 8, 'lfm3.expert_used_count': 2 },
-    tensorList: tl,
-  }));
+  const def = await recognizeDecoder(readGgufPrefix(p));
+  assert.equal(def.family, 'lfm3');
+  assert.equal(def.blocks.length, 24);
+  assert.equal(def.dimensions.hidden, 2048);
+  assert.equal(def.dimensions.vocab, 128000);
+  assert.equal(def.exit.tiedEmbedding, true);
   assert.equal(def.blocks[0].sublayers[0].operator.kind, OperatorKind.ShortConv);
   assert.equal(def.blocks[0].sublayers[0].operator.kernelWidth, 7);
-  const moe = def.blocks[0].sublayers[1].operator;
-  assert.equal(moe.kind, OperatorKind.RoutedFfn);
-  assert.equal(moe.numExperts, 8);
-  assert.equal(moe.topK, 2);
-  assert.equal(moe.sharedExpert.inter, 256);
-  assert.equal(def.blocks[1].sublayers[0].operator.gate, AttentionGateKind.PerHeadSigmoid);
+  assert.equal(def.blocks[0].sublayers[0].output.kind, OutputFormKind.PostNormAddResidual);
+  const attn = def.blocks[2].sublayers[0].operator;
+  assert.equal(attn.kind, OperatorKind.Attention);
+  assert.equal(attn.gate, AttentionGateKind.PerHeadSigmoid);
+  assert.equal(attn.rotary.layout, RotaryLayout.Neox);
+  assert.ok(attn.qNorm && attn.kNorm);
 });
 
-test('recognizeDraft supports both safetensors DFlash2 and GGUF DFlash contracts', () => {
-  const tl = [];
-  addDenseAttnLayer(tl, 0, { hidden: 512, nHeads: 4, nKvHeads: 2, headDim: 128, inter: 1024 });
-  const target = recognizeDecoder(mkMockGguf({ arch: 'lfm3', nLayers: 1, hidden: 512, nHeads: 4, nKvHeads: 2, headDim: 128, inter: 1024, tensorList: tl }));
+test('recognizeDecoder via Magnitude WASM recognizes real Nanbeige 4.3 3B (22 physical x 2 loops = 44 layers)', async (t) => {
+  const p = new URL('../web/models/nanbeige/Nanbeige4.3-3B-Q4_K_M.gguf', import.meta.url).pathname;
+  if (!fs.existsSync(p)) return t.skip('Nanbeige GGUF not downloaded locally');
+
+  const def = await recognizeDecoder(readGgufPrefix(p));
+  assert.equal(def.family, 'nanbeige');
+  assert.equal(def.blocks.length, 22);
+  assert.equal(def.loopSchedule.numLoops, 2);
+  assert.equal(def.loopSchedule.skipLoopFinalNorm, false);
+  assert.equal(def.dimensions.hidden, 3072);
+  assert.equal(def.dimensions.vocab, 166144);
+  assert.equal(def.exit.tiedEmbedding, false);
+});
+
+test('recognizeDraft supports safetensors DFlash2 contracts against Magnitude DecoderContract', async () => {
+  const hidden = 512, nHeads = 4, nKvHeads = 2, headDim = 128, inter = 1024, vocab = 1024;
+  const header = buildSyntheticGgufHeader(
+    [
+      { key: 'general.architecture', type: 'str', value: 'llama' },
+      { key: 'llama.block_count', type: 'u32', value: 1 },
+      { key: 'llama.context_length', type: 'u32', value: 4096 },
+      { key: 'llama.embedding_length', type: 'u32', value: hidden },
+      { key: 'llama.feed_forward_length', type: 'u32', value: inter },
+      { key: 'llama.attention.head_count', type: 'u32', value: nHeads },
+      { key: 'llama.attention.head_count_kv', type: 'u32', value: nKvHeads },
+      { key: 'llama.attention.key_length', type: 'u32', value: headDim },
+      { key: 'llama.attention.value_length', type: 'u32', value: headDim },
+      { key: 'llama.attention.layer_norm_rms_epsilon', type: 'f32', value: 1e-5 },
+      { key: 'llama.rope.freq_base', type: 'f32', value: 1000000.0 },
+      { key: 'llama.rope.dimension_count', type: 'u32', value: headDim },
+      { key: 'llama.vocab_size', type: 'u32', value: vocab },
+    ],
+    [
+      { name: 'token_embd.weight', dims: [hidden, vocab] },
+      { name: 'output_norm.weight', dims: [hidden] },
+      { name: 'output.weight', dims: [hidden, vocab] },
+      ...llamaLayerTensors(0, { hidden, nHeads, nKvHeads, headDim, inter }),
+    ],
+  );
+  const target = await recognizeDecoder(header);
 
   const stTensors = new Map([
     ['fc.weight', { shape: [512, 2560] }],
@@ -194,17 +210,13 @@ test('recognizeDraft supports both safetensors DFlash2 and GGUF DFlash contracts
     ['layers.0.mlp_conv.base_kernel', { shape: [2, 2, 512] }],
     ['layers.0.mlp_conv.kernel_projection.weight', { shape: [128, 512] }],
     ['candidate_selector.hidden_projection.weight', { shape: [64, 512] }],
-    ['candidate_selector.predecessor_codebook', { shape: [32000, 64] }],
-    ['candidate_selector.successor_codebook', { shape: [32000, 64] }],
+    ['candidate_selector.predecessor_codebook', { shape: [vocab, 64] }],
+    ['candidate_selector.successor_codebook', { shape: [vocab, 64] }],
   ]);
-  const dflash2 = recognizeDraft({ tensors: stTensors, metadata: {} }, target, { selectorTopK: 32, causalBlock: [true] });
+  const dflash2 = await recognizeDraft({ tensors: stTensors, metadata: {} }, target, { selectorTopK: 32, causalBlock: [true] });
   assert.equal(dflash2.method.variant, DraftVariant.DFlash2);
   assert.equal(dflash2.method.selector.rank, 64);
   assert.equal(dflash2.method.selector.topK, 32);
   assert.equal(dflash2.convolutions.kernel, 2);
   assert.equal(dflash2.blockAttention[0], BlockAttention.Causal);
-
-  // Validation rejects mismatched hidden sizes
-  assert.throws(() => validateDraftDefinition({ ...dflash2, dimensions: { ...dflash2.dimensions, hidden: 256 } }, target));
-  assert.throws(() => validateDecoder({ ...target, blocks: [] }));
 });

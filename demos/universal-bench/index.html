@@ -13,7 +13,7 @@
   <pre id="log">Ready.</pre>
   <script type="module">
     import { loadGgufFromUrl, parseSafetensors } from '../../src/core/gguf.ts';
-    import { BpeTokenizer } from '../../src/core/tokenizer.ts';
+    import { MagnitudeTokenizer } from '../../src/core/magnitude-wasm.ts';
     import { recognizeDecoder, recognizeDraft } from '../../src/families/registry.ts';
     import { WebGpuDecoderExecutor } from '../../src/executors/webgpu/decoder.ts';
     import { WebGpuDraftExecutor } from '../../src/executors/webgpu/drafter.ts';
@@ -59,14 +59,14 @@
       log(`\n=== [${name}] Loading ${url} ===`);
       const { device, gpuErrors, sgMax } = await getDevice();
       const gguf = await loadGgufFromUrl(url);
-      const decoderDef = recognizeDecoder(gguf);
+      const decoderDef = await recognizeDecoder(gguf);
       const tok = tokenizerUrl
-        ? new BpeTokenizer(await fetch(tokenizerUrl).then((r) => r.json()))
-        : BpeTokenizer.fromGguf(gguf);
+        ? await MagnitudeTokenizer.fromHfJson(await fetch(tokenizerUrl).then((r) => r.text()), { architecture: decoderDef.family })
+        : await MagnitudeTokenizer.fromGguf(gguf);
 
-      const promptStr = tok.formatChatForFamily(decoderDef.family, prompt, { thinking: false });
-      const promptIds = tok.encode(promptStr);
-      log(`[${name}] family=${decoderDef.family} layers=${decoderDef.blocks.length} loops=${decoderDef.loopSchedule?.numLoops || 1} headDim=${decoderDef.dimensions.headDim} vocab=${decoderDef.dimensions.vocab} tokMode=${tok.mode} promptToks=${promptIds.length}`);
+      const promptStr = tok.formatChat([{ role: 'user', content: prompt }], { thinking: false });
+      const promptIds = tok.encodeSequence(promptStr);
+      log(`[${name}] family=${decoderDef.family} layers=${decoderDef.blocks.length} loops=${decoderDef.loopSchedule?.numLoops || 1} headDim=${decoderDef.dimensions.headDim} vocab=${decoderDef.dimensions.vocab} promptToks=${promptIds.length}`);
 
       // 1. Progressive Bit-Plane Exact LM Head (default fast path)
       const progDec = new WebGpuDecoderExecutor(device, gguf, decoderDef, {
@@ -139,16 +139,16 @@
         loadGgufFromUrl(targetUrl),
         fetch(draftUrl).then((r) => r.arrayBuffer()),
       ]);
-      const tok = new BpeTokenizer(tokJson);
+      const tok = await MagnitudeTokenizer.fromGguf(gguf);
       const st = parseSafetensors(stBuf);
-      const decoderDef = recognizeDecoder(gguf);
-      const draftDef = recognizeDraft(st, decoderDef);
+      const decoderDef = await recognizeDecoder(gguf);
+      const draftDef = await recognizeDraft(st, decoderDef);
 
       const targetGpu = new WebGpuDecoderExecutor(device, gguf, decoderDef, {
         maxSeq: 512, maxBatch: 16, tapLayers: draftDef.taps, numStreams: 1, useProgressiveLmHead: true, subgroupSize: sgMax,
       });
-      const promptStr = tok.formatChatForFamily(decoderDef.family, prompt, { thinking: false });
-      const promptIds = tok.encode(promptStr);
+      const promptStr = tok.formatChat([{ role: 'user', content: prompt }], { thinking: false });
+      const promptIds = tok.encodeSequence(promptStr);
 
       const base = await runTargetBaseline(targetGpu, tok, promptIds, { maxNewTokens });
       log(`[${name}] Target-only: ${base.tokPerSec.toFixed(1)} tok/s (prefill ${base.prefillMs.toFixed(1)}ms)`);

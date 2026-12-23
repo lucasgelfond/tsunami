@@ -1258,10 +1258,25 @@ export class WebGpuDecoderExecutor implements TargetDecoderExecutor {
     this.ropeFreqBufs = new Map();
     this.blocks = [];
 
-    const getInvFreqBuf = (headDim: number, rotPairs: number, theta: number, scaling: RopeScalingSpec | null | undefined): GPUBuffer => {
-      const key = `${headDim}|${rotPairs}|${theta}|${JSON.stringify(scaling || null)}`;
+    const getInvFreqBuf = (
+      headDim: number,
+      rotPairs: number,
+      theta: number,
+      scaling: RopeScalingSpec | null | undefined,
+      precomputedInvFreqs?: number[] | null,
+    ): GPUBuffer => {
+      const key = precomputedInvFreqs && precomputedInvFreqs.length > 0
+        ? `pre|${headDim}|${rotPairs}|${precomputedInvFreqs[0]}|${precomputedInvFreqs[precomputedInvFreqs.length - 1]}`
+        : `${headDim}|${rotPairs}|${theta}|${JSON.stringify(scaling || null)}`;
       if (!this.ropeFreqBufs.has(key)) {
-        const freqs = buildRopeInvFreqs(headDim, rotPairs, theta, scaling ?? null);
+        let freqs: Float32Array;
+        if (precomputedInvFreqs && precomputedInvFreqs.length > 0) {
+          freqs = new Float32Array(Math.max(1, headDim >> 1));
+          const n = Math.min(freqs.length, precomputedInvFreqs.length);
+          for (let i = 0; i < n; i++) freqs[i] = precomputedInvFreqs[i];
+        } else {
+          freqs = buildRopeInvFreqs(headDim, rotPairs, theta, scaling ?? null);
+        }
         this.ropeFreqBufs.set(key, this._mkBuf(freqs.byteLength, S, freqs));
       }
       return this.ropeFreqBufs.get(key)!;
@@ -1308,7 +1323,7 @@ export class WebGpuDecoderExecutor implements TargetDecoderExecutor {
           const qNormBuf = op.qNorm ? this._mkBuf(op.headDim * 4, S, readF32Tensor(gguf, op.qNorm.weight)) : this.dummyF32Buf;
           const kNormBuf = op.kNorm ? this._mkBuf(op.headDim * 4, S, readF32Tensor(gguf, op.kNorm.weight)) : this.dummyF32Buf;
           const sinksBuf = op.sinks ? this._mkBuf(op.heads * 4, S, readF32Tensor(gguf, op.sinks)) : this.dummyF32Buf;
-          const invFreqBuf = getInvFreqBuf(op.headDim, op.rotary.rotPairs, op.rotary.theta, op.rotary.scaling);
+          const invFreqBuf = getInvFreqBuf(op.headDim, op.rotary.rotPairs, op.rotary.theta, op.rotary.scaling, op.rotary.invFreqs);
 
           compiledSublayers.push({
             kind: OperatorKind.Attention,

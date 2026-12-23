@@ -1,0 +1,79 @@
+From 59a3ef8e64cd64c6299f88961ab561b12ddfc136 Mon Sep 17 00:00:00 2001
+From: lucas gelfond <lucasgelfond@gmail.com>
+Date: Tue, 22 Dec 2026 10:50:57 -0800
+Subject: [PATCH] seismic-io: add non-unix/windows fallback stubs for wasm32
+ builds
+
+---
+ inference/seismic/io/src/disk/platform.rs | 15 +++++++++++++++
+ inference/seismic/io/src/volume.rs        | 14 ++++++++++++++
+ 2 files changed, 29 insertions(+)
+
+diff --git a/inference/seismic/io/src/disk/platform.rs b/inference/seismic/io/src/disk/platform.rs
+index fc52b58..ddf8fa0 100644
+--- a/inference/seismic/io/src/disk/platform.rs
++++ b/inference/seismic/io/src/disk/platform.rs
+@@ -95,6 +95,11 @@ pub(crate) fn thread_cpu_seconds() -> Result<f64, Error> {
+     Ok((filetime_ticks(kernel) + filetime_ticks(user)) as f64 * 1e-7)
+ }
+ 
++#[cfg(not(any(unix, windows)))]
++pub(crate) fn thread_cpu_seconds() -> Result<f64, Error> {
++    Err(io::Error::from(io::ErrorKind::Unsupported).into())
++}
++
+ /// The processor seconds every thread of the process has run.
+ #[cfg(unix)]
+ pub(crate) fn process_cpu_seconds() -> Result<f64, Error> {
+@@ -124,6 +129,11 @@ pub(crate) fn process_cpu_seconds() -> Result<f64, Error> {
+     Ok((filetime_ticks(kernel) + filetime_ticks(user)) as f64 * 1e-7)
+ }
+ 
++#[cfg(not(any(unix, windows)))]
++pub(crate) fn process_cpu_seconds() -> Result<f64, Error> {
++    Err(io::Error::from(io::ErrorKind::Unsupported).into())
++}
++
+ #[cfg(windows)]
+ fn filetime_ticks(time: windows_sys::Win32::Foundation::FILETIME) -> u64 {
+     u64::from(time.dwLowDateTime) | (u64::from(time.dwHighDateTime) << 32)
+@@ -150,6 +160,11 @@ pub(crate) fn volume_key(file: &File) -> Result<Volume, Error> {
+     Ok(Volume(u64::from(information.dwVolumeSerialNumber)))
+ }
+ 
++#[cfg(not(any(unix, windows)))]
++pub(crate) fn volume_key(_file: &File) -> Result<Volume, Error> {
++    Err(io::Error::from(io::ErrorKind::Unsupported).into())
++}
++
+ /// A file handle configured for concurrent positional reads.
+ ///
+ /// On Unix, wraps a standard [`File`] read via lock-free `pread` / `preadv`.
+diff --git a/inference/seismic/io/src/volume.rs b/inference/seismic/io/src/volume.rs
+index e3bf4fa..ec1ddf2 100644
+--- a/inference/seismic/io/src/volume.rs
++++ b/inference/seismic/io/src/volume.rs
+@@ -160,6 +160,20 @@ mod platform {
+     }
+ }
+ 
++#[cfg(not(any(unix, windows)))]
++mod platform {
++    use super::VolumeSpace;
++    use std::path::Path;
++
++    pub(super) fn space(_path: &Path) -> std::io::Result<VolumeSpace> {
++        Err(std::io::ErrorKind::Unsupported.into())
++    }
++
++    pub(super) fn fat(_path: &Path) -> std::io::Result<bool> {
++        Ok(false)
++    }
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+-- 
+2.56.1
+
