@@ -37,8 +37,8 @@ await new Promise((r) => setTimeout(r, 700));
 const mode = process.argv[2] || 'all';
 const isKernelsMode = mode === 'kernels';
 const targetPagePath = isKernelsMode
-  ? '/demos/kernel-microtests/index.html'
-  : '/demos/universal-bench/index.html';
+  ? '/tests/kernel-microtests/index.html'
+  : '/tests/universal-bench/index.html';
 
 const chrome = spawn(CHROME, [
   `--remote-debugging-port=${CDP_PORT}`,

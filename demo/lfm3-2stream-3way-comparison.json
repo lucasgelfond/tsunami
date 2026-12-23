@@ -8,7 +8,7 @@
     "Extract every person, company, role, and date as compact JSON only: \"On March 3, 2025, Priya Raman left Northwind Labs as VP Engineering to join Open Source Initiative.\"",
     "Write a Python function parse_iso_duration(s: str) that parses strings like \"P3DT4H12M30S\" into a datetime.timedelta with validation."
   ],
-  "videoPath": "/Users/lucasgelfond/Projects/tsunami/demo/lfm3-2stream-3way-comparison.mp4",
+  "videoPath": "demo/lfm3-2stream-3way-comparison.mp4",
   "videoDurationSec": 12.33,
   "runs": [
     {

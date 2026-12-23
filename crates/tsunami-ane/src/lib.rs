@@ -105,7 +105,7 @@ impl AneDraftController {
     }
 }
 
-/// Trait implemented by mutable single-stream ANE drafter engines (`tsunami-coreml`, `tsunami-ane-native`, or mocks).
+/// Trait implemented by mutable single-stream ANE drafter engines (Core ML, MIL/ANE, or mocks).
 pub trait AneDraftEngine: Send {
     /// Whether this ANE drafter consumes fused target hidden-state features (e.g. DFlash2).
     fn wants_target_features(&self) -> bool {

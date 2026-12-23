@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# Launches Tsunami WebGPU + WebNN Core ML ANE Demos in Chrome / Chrome Canary!
+# Launches Tsunami WebGPU + WebNN Core ML ANE Demo in Chrome / Chrome Canary!
 # Usage:
-#   ./web/run-demo.sh                           # LFM3-1.7B + DFlash2 (WebNN ANE / WebGPU / All-WebNN)
-#   ./web/run-demo.sh demos/qwen3-dflash/       # Qwen3-4B + Pure-ANE INT8 DFlash-b16
+#   ./web/run-demo.sh                   # 3-way WebGPU / WebNN ANE comparison demo (demo/)
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PORT="${PORT:-8787}"

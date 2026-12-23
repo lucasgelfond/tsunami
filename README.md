@@ -10,8 +10,14 @@ Tsunami is a [Magnitude](https://github.com/magnitudedev/magnitude)-based infere
 
 Side-by-side real-time 2-stream comparison running **LFM 3 1.7B** (`Q4_0`) + **DFlash2** in Chrome Canary on Apple Silicon (recorded sequentially with zero GPU contention — see [`demo/`](./demo/)):
 
-- **LFM 3 1.7B (2 concurrent streams):** [`demo/lfm3-2stream-3way-comparison.mp4`](./demo/lfm3-2stream-3way-comparison.mp4)
-- **Nanbeige 4.3 3B (2 concurrent streams, looped 22×2):** [`demo/nanbeige-2stream-3way-comparison.mp4`](./demo/nanbeige-2stream-3way-comparison.mp4)
+<p align="center">
+  <a href="demo/lfm3-2stream-3way-comparison.mp4">
+    <img alt="LFM 3 1.7B 2-stream 3-way comparison: ONNXRuntime WebGPU vs Tsunami WebGPU DFlash2 vs Tsunami WebNN ANE DFlash2" src="assets/demo-lfm3-preview.gif" width="900">
+  </a>
+</p>
+
+- **Full HD MP4 — LFM 3 1.7B (2 concurrent streams):** [`demo/lfm3-2stream-3way-comparison.mp4`](./demo/lfm3-2stream-3way-comparison.mp4)
+- **Full HD MP4 — Nanbeige 4.3 3B (2 concurrent streams, looped 22×2):** [`demo/nanbeige-2stream-3way-comparison.mp4`](./demo/nanbeige-2stream-3way-comparison.mp4)
 
 | Model (2 concurrent streams) | Baseline (no drafter) | Tsunami `WebGPU` + `WebGPU` DFlash2 | Tsunami `WebGPU` + `WebNN` ANE DFlash2 |
 | :--- | ---: | ---: | ---: |

@@ -1,7 +1,7 @@
 {
   "name": "@tsunami/web",
   "version": "0.1.0",
-  "description": "Self-contained TypeScript WebGPU + WebNN (ANE) LLM & speculative decoding runtime",
+  "description": "Magnitude-based WebGPU + WebNN (Apple Neural Engine) speculative LLM inference engine",
   "license": "Apache-2.0",
   "type": "module",
   "main": "./src/index.ts",
@@ -14,7 +14,8 @@
     "./executors/*": "./src/executors/*.ts"
   },
   "files": [
-    "src"
+    "src",
+    "web/pkg/tsunami-magnitude"
   ],
   "scripts": {
     "build:wasm": "cd crates/tsunami-magnitude-wasm && wasm-pack build --target web --release --no-opt --out-dir ../../web/pkg/tsunami-magnitude",

@@ -420,13 +420,15 @@ mod tests {
     #[cfg(target_vendor = "apple")]
     #[test]
     fn real_coreml_ane_drafter_runs_through_magnitude_generation_method() {
-        let model_path = "/Users/lucasgelfond/Projects/ios-moe/.build/ane-models/Qwen4-35B-A3B-DFlash2-Fused.mlmodelc";
-        if !std::path::Path::new(model_path).exists() {
+        let Ok(model_path) = std::env::var("TSUNAMI_TEST_COREML_MODEL") else {
+            return;
+        };
+        if !std::path::Path::new(&model_path).exists() {
             return;
         }
         let ane = Arc::new(
             tsunami_ane::CoreMlAneDrafter::load(
-                model_path,
+                &model_path,
                 &tsunami_ane::CoreMlDrafterConfig::default(),
             )
             .expect("load real Core ML ANE drafter"),

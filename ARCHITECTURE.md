@@ -1,68 +1,66 @@
 # Tsunami Architecture & Magnitude Interop Guide
 
-Tsunami provides **execution providers** for hardware targets that native CUDA/Metal/Vulkan runtimes do not cover:
+Tsunami provides **alternate execution backends and target infrastructure** on top of [Magnitude](https://github.com/magnitudedev/magnitude) for hardware targets that desktop CUDA/Metal/Vulkan runtimes do not cover:
 
-- **WebGPU** (browser & WGPU compute kernels — TypeScript in `src/executors/webgpu/`, Rust in `crates/tsunami-webgpu`)
-- **WebNN** (browser Core ML / Apple Neural Engine — TypeScript in `src/executors/webnn/`)
-- **Core ML ANE** (App Store-safe native Apple Neural Engine — `crates/tsunami-coreml`, `crates/tsunami-ane`)
-- **ANE-Native** (macOS-only private `AppleNeuralEngine.framework` MIL emitter — `crates/tsunami-ane-native`, intentionally isolated from `tsunami-coreml` so private symbols never leak into App Store builds)
-
-Tsunami is designed to work **either standalone** (zero native dependencies, running directly from TypeScript in `src/`) **or plugged into Magnitude** with minimal upstream changes.
+- **WebGPU** (browser & WGPU quantized compute kernels — TypeScript in [`src/executors/webgpu/`](./src/executors/webgpu/), Rust in [`crates/tsunami-webgpu/`](./crates/tsunami-webgpu/))
+- **WebNN** (browser Core ML / Apple Neural Engine speculative drafting — TypeScript in [`src/executors/webnn/`](./src/executors/webnn/))
+- **Apple Neural Engine (Core ML & MIL)** (native macOS + iOS — [`crates/tsunami-ane/`](./crates/tsunami-ane/), App Store-safe public Core ML by default on macOS & iOS; optional macOS-only `ane-native` MIL dispatch strictly gated off on iOS)
+- **iOS (`aarch64-apple-ios`)** (backend-only staticlib/rlib combining Magnitude iOS Metal + Core ML ANE + jetsam/watchdog telemetry — [`crates/tsunami-ios/`](./crates/tsunami-ios/))
 
 ---
 
 ## Mental Model: Two Loosely Coupled Layers
 
-Think of Magnitude and Tsunami as communicating purely across **data contracts and narrow execution traits**—never through shared runtime internals:
+Magnitude owns **model semantics, GGUF/HF artifacts, family contracts, tokenizers, planning, and native Metal/CUDA/Vulkan target execution**. Tsunami owns **alternate execution providers and target compilation glue**, communicating with Magnitude across narrow contracts and traits:
 
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
-│                         MAGNITUDE (Upstream)                         │
+│                   MAGNITUDE (Pinned @ 3ba3f7b + patches/)            │
 │  Artifacts (GGUF/HF) · Tokenizer & Chat · Family Contracts · Planner │
 │  Scheduler · Metal/CUDA/Vulkan Target Execution · Generation Loop    │
-└───────────────────┬───────────────────────────────┬──────────────────┘
-                    │ Seam 1 (Native Speculation)   │ Seam 2 (Direct Backend)
-                    │ `ExternalDrafter` trait       │ `seismic` Toolchain /
-                    │ (tokens + optional features)  │ DirectDevice traits
-┌───────────────────▼───────────────────────────────▼──────────────────┐
-│                         TSUNAMI (Providers)                          │
-│  Native Rust:  tsunami-ane · tsunami-coreml · tsunami-ane-native     │
-│                tsunami-webgpu · seismic-compat · tsunami-magnitude   │
-│  Browser TS:   src/ (WebGPU + WebNN + self-contained core)           │
+└───────────┬──────────────────────────┬────────────────────┬──────────┘
+            │ Seam 1 (Native ANE)      │ Seam 2 (Browser)   │ Seam 3 (Direct)
+            │ `ExternalDrafter` trait  │ `tsunami-magnitude │ `seismic-compat`
+            │ (tokens + FeatureRows)   │  -wasm` (WASM)     │ traits
+┌───────────▼──────────────────────────▼────────────────────▼──────────┐
+│                         TSUNAMI (Backends)                           │
+│  Native Rust:  tsunami-ane · tsunami-ios · tsunami-magnitude         │
+│                tsunami-webgpu · seismic-compat · tsunami-{core,...}  │
+│  Browser TS:   src/ (WebGPU target + WebNN ANE / WebGPU DFlash2)     │
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
-### 1. Native Coupling: Keep Upstream Magnitude Changes Tiny
-When pairing Tsunami's native ANE / Core ML / WebGPU providers with Magnitude (or a Magnitude fork):
+### 1. Native Coupling: Minimal Upstream Patches
+All upstream-pending Magnitude changes live as atomic patches in [`patches/magnitude/`](./patches/magnitude/README.md) (`0001`–`0008`), applied cleanly to `vendor/magnitude/` by `./patches/magnitude/apply.sh`:
 
-- **All Tsunami provider code lives in Tsunami**, not inside Magnitude.
-- **Seam 1 — Speculative Drafting (`ExternalDrafter`)**:
-  - Magnitude's `magnitude-generation` loop exposes a narrow `ExternalDrafter` / `ExternalDraftSession` seam (`prime`, `propose`, `observe`, `fork`, `evict`) with `MethodRequirements { head: false }`.
-  - Tsunami's [`crates/tsunami-magnitude`](file:///Users/lucasgelfond/Projects/tsunami/crates/tsunami-magnitude/src/lib.rs) implements that trait over `tsunami-ane` / `tsunami-coreml` / `tsunami-ane-native`.
-  - Result: Magnitude keeps 100% of GPU VRAM, KV caches, MoE expert banks, and tokenization/sampling; Tsunami only runs draft proposals on separate silicon (ANE) and consumes optional target residual taps (`FeatureRows`).
-- **Seam 2 — Direct Execution Backends (`seismic-compat`)**:
-  - [`crates/seismic-compat`](file:///Users/lucasgelfond/Projects/tsunami/crates/seismic-compat/src/lib.rs) mirrors Seismic's `ProgramSource`, `Toolchain`, `Artifact`, and `DirectDevice` traits for **WebGPU**, **WebNN**, and **ANE**.
-  - When upstreaming into Magnitude's `seismic/backends/{webgpu,webnn,ane}`, only the trait glue moves—kernel emitters and provider runtimes stay unchanged.
+- **Seam 1 — Speculative Drafting (`ExternalDrafter`, PR #814):**
+  - `magnitude-generation` exposes a narrow `ExternalDrafter` / `ExternalDraftSession` seam (`prime`, `propose`, `observe`, `fork`, `evict`) with `MethodRequirements { head: false }`.
+  - [`crates/tsunami-magnitude`](./crates/tsunami-magnitude/src/lib.rs) implements that trait over [`crates/tsunami-ane`](./crates/tsunami-ane/src/lib.rs).
+  - Magnitude keeps 100% of GPU VRAM, KV caches, MoE expert banks, and tokenization/sampling; Tsunami runs speculative draft proposals on the Apple Neural Engine and consumes optional target residual taps (`FeatureRows`).
+- **Seam 2 — iOS Backend (`crates/tsunami-ios`):**
+  - Patches `0006`–`0008` enable Magnitude's Metal engine on `aarch64-apple-ios` (jetsam `os_proc_available_memory()`, CUDA/Vulkan strip, Apple QoS split, GPU/timeline telemetry, background `cut_off()`/continuation, parametric affine KV codecs `K8/K4/K2 × V8/V4/V2`, and cross-layer MoE SSD foresight).
+  - [`crates/tsunami-ios`](./crates/tsunami-ios/src/lib.rs) packages Magnitude iOS Metal + `tsunami-ane` (App Store-safe Core ML only) + safe `telemetry` wrappers as a pure backend library with no UI or HTTP server.
+- **Seam 3 — Direct Execution Backends (`seismic-compat`):**
+  - [`crates/seismic-compat`](./crates/seismic-compat/src/lib.rs) mirrors Seismic's `ProgramSource`, `Toolchain`, `Artifact`, and `DirectDevice` traits for **WebGPU**, **WebNN**, and **ANE** (depending on `tsunami-ane` with `default-features = false` to stay 100% pure Rust).
 
-### 2. Browser Usage: Self-Contained TypeScript (`src/`)
-In the browser, Magnitude's native Rust crates (`magnitude-artifacts`, `magnitude-chat`) don't yet compile to `wasm32-unknown-unknown` because they pull in OS file I/O (`seismic-io`), OS threads (`seismic-threads`), and C Oniguruma (`tokenizers/onig`).
+### 2. Browser Architecture: Magnitude WASM Front-End + TypeScript Backends (`src/`)
+Rather than duplicating Magnitude's model-family recognizers and tokenizers in TypeScript, [`crates/tsunami-magnitude-wasm`](./crates/tsunami-magnitude-wasm/) compiles Magnitude's real `magnitude-family-registry`, `magnitude-family-dflash`, `magnitude-chat` (`ByteBpeTokenizer`), and `minijinja` Jinja chat templates to `wasm32-unknown-unknown` (patches `0004`–`0005`):
 
-Therefore Tsunami ships a **self-contained TypeScript package** directly in `src/` (no separate `build/` step needed—Node 22 and `web/serve.mjs` execute `src/**/*.ts` natively via type stripping, and bundlers like Vite/esbuild/Bun import `src/` directly):
-- **Core (`src/core/`)**: Range-chunked GGUF v2/v3 + safetensors loader, universal quant repackers, Progressive Bit-Plane L2-certified readout, GGUF-embedded byte-BPE / SentencePiece tokenizer, and lossless speculative runner.
-- **Contracts (`src/families/`)**: Pure data contracts (`DecoderContract`, `DraftDefinition`) mirroring `magnitude-family-contracts`, with zero backend logic.
+- **WASM Bridge (`src/core/magnitude-wasm.ts`)**: Calls Magnitude's compiled WASM registry and tokenizer directly from browser or Node.js.
+- **Core (`src/core/`)**: Range-chunked GGUF v2/v3 + safetensors loader (supports >2 GiB models via HTTP Range requests), universal quant repackers, Progressive Bit-Plane L2-certified readout, and lossless single- and dual-stream speculative runners.
+- **Contracts (`src/families/`)**: Data contracts (`DecoderContract`, `DraftDefinition`) hydrated directly from Magnitude WASM.
 - **Providers (`src/executors/{webgpu,webnn}/`)**: Generic executors that interpret any valid `DecoderContract` / `DraftDefinition` with zero per-model hardcoding.
-- **Runtime (`src/runtime.ts`)**: `createTsunamiRuntime(...)` works standalone from a GGUF URL, **or** accepts externally supplied `decoderContract`, `draftDefinition`, and `tokenizer` (so a Magnitude server or future WASM bridge can drive Tsunami's WebGPU/WebNN providers without using Tsunami's GGUF parser or tokenizer).
+- **Runtime (`src/runtime.ts`)**: `createTsunamiRuntime(...)` orchestrates loading, WASM recognition/tokenization, WebGPU target decode/verify, and WebNN ANE or WebGPU speculative drafting.
 
 ### 3. Developer Guidelines
-- **Never put model-family `if (arch === ...)` branches in executors.** Model quirks belong in `families/registry.ts` (emitting pure data contracts); executors only read contract fields.
-- **Keep Core ML (`tsunami-coreml`) and private ANE (`tsunami-ane-native`) in separate crates.** Never merge them behind Cargo features.
-- **No Magnitude TS target is required inside Magnitude.** If a TypeScript app wants browser inference, it simply imports `@tsunami/web` (or `@tsunami/web/runtime`) directly from `src/`.
+- **Never put model-family `if (arch === ...)` branches in executors.** Model architecture quirks belong in Magnitude's family recognizers; executors only read contract fields.
+- **Keep `ane-native` strictly macOS-only and opt-in.** Default builds of `tsunami-ane` and `tsunami-ios` link only public `CoreML.framework` and `Foundation.framework` so iOS App Store builds never reference private Apple frameworks.
 - **Typecheck & Test:**
   ```bash
-  npm run typecheck          # strict tsc check (noEmit + erasableSyntaxOnly)
-  npm test                   # runs all TS unit/contract/shader/parity tests directly on src/
-  cargo test --workspace     # runs all Rust provider, stress & live Core ML ANE parity tests
-  npm run verify:kernels     # Chrome Canary live WebGPU + WebNN ANE kernel micro-tests & MoE/WebNN E2E
-  npm run verify:models      # Chrome Canary WebGPU end-to-end verification (3 model families)
-  npm run verify:spec        # Chrome Canary WebGPU + WebNN ANE speculative verification
+  ./patches/magnitude/apply.sh   # populate vendor/magnitude at pinned commit + patches 0001-0008
+  npm run build:wasm             # compile Magnitude family registry + tokenizer to web/pkg/
+  npm run typecheck              # strict tsc check (noEmit + erasableSyntaxOnly)
+  npm test                       # Node + WASM unit, shader, tokenizer & parity tests
+  cargo test --workspace         # Rust provider, cache/scheduler stress & live Core ML ANE parity
+  cargo test --manifest-path crates/tsunami-magnitude/Cargo.toml
   ```

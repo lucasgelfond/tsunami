@@ -1,7 +1,7 @@
 //! Real Apple Neural Engine (ANE) DFlash2 speculative drafter benchmark via Core ML.
 //!
 //! Usage:
-//!   cargo run --release -p tsunami-coreml --example bench_ane_dflash -- <path/to/model.mlmodelc> [iters]
+//!   cargo run --release -p tsunami-ane --example bench_ane_dflash -- <path/to/model.mlmodelc> [iters]
 
 use std::env;
 use std::path::PathBuf;
