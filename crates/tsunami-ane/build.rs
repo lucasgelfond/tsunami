@@ -4,13 +4,17 @@ use std::process::Command;
 
 fn main() {
     println!("cargo::rustc-check-cfg=cfg(has_apple_coreml)");
+    println!("cargo::rustc-check-cfg=cfg(has_ane_native)");
     println!("cargo:rerun-if-changed=csrc/coreml_drafter.m");
+    println!("cargo:rerun-if-env-changed=ANE_NATIVE_DIR");
 
     let target_vendor = env::var("CARGO_CFG_TARGET_VENDOR").unwrap_or_default();
     let target_os = env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
-    let out_dir = PathBuf::from(env::var("OUT_DIR").unwrap());
+    let has_coreml_feature = env::var("CARGO_FEATURE_COREML").is_ok();
+    let has_ane_native_feature = env::var("CARGO_FEATURE_ANE_NATIVE").is_ok();
 
-    if target_vendor == "apple" {
+    if target_vendor == "apple" && has_coreml_feature {
+        let out_dir = PathBuf::from(env::var("OUT_DIR").unwrap());
         let obj = out_dir.join("coreml_drafter.o");
         let lib = out_dir.join("libtsunami_coreml_drafter.a");
 
@@ -70,5 +74,21 @@ fn main() {
         println!("cargo:rustc-link-lib=framework=CoreML");
         println!("cargo:rustc-link-lib=framework=Foundation");
         println!("cargo:rustc-cfg=has_apple_coreml");
+    }
+
+    // Optional macOS-only `paoloanzn/ane-native` static link (never linked on iOS).
+    if target_os == "macos" && has_ane_native_feature {
+        let ane_dir = env::var("ANE_NATIVE_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|_| PathBuf::from("vendor/ane-native"));
+        if ane_dir.join("include").exists() && ane_dir.join("build").exists() {
+            println!("cargo:rustc-cfg=has_ane_native");
+            println!(
+                "cargo:rustc-link-search=native={}",
+                ane_dir.join("build").display()
+            );
+            println!("cargo:rustc-link-lib=static=ane_native");
+            println!("cargo:rustc-link-lib=c++");
+        }
     }
 }

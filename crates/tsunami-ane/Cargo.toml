@@ -4,6 +4,13 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[features]
+# Public CoreML.framework ANE driver (macOS + iOS, App Store & TestFlight safe).
+default = ["coreml"]
+coreml = []
+# Optional macOS-only private direct MIL link (`ANE_NATIVE_DIR`). Never compiled on iOS.
+ane-native = []
+
 [dependencies]
 tsunami-core = { path = "../tsunami-core" }
 serde.workspace = true

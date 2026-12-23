@@ -1055,7 +1055,6 @@ dependencies = [
  "serde",
  "serde_json",
  "tsunami-ane",
- "tsunami-ane-native",
  "tsunami-core",
  "tsunami-webgpu",
 ]
@@ -1559,14 +1558,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tsunami-ane-native"
-version = "0.1.0"
-dependencies = [
- "serde",
- "tsunami-ane",
-]
-
-[[package]]
 name = "tsunami-cache"
 version = "0.1.0"
 dependencies = [
@@ -1579,15 +1570,6 @@ name = "tsunami-core"
 version = "0.1.0"
 dependencies = [
  "serde",
-]
-
-[[package]]
-name = "tsunami-coreml"
-version = "0.1.0"
-dependencies = [
- "serde",
- "tsunami-ane",
- "tsunami-core",
 ]
 
 [[package]]
@@ -1612,7 +1594,6 @@ dependencies = [
  "serde_json",
  "tsunami-ane",
  "tsunami-core",
- "tsunami-coreml",
 ]
 
 [[package]]

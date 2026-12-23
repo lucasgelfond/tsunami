@@ -10,6 +10,10 @@ set -euo pipefail
 #   0003 — PR #814: ExternalDrafter seam for out-of-executor ANE / Core ML drafters
 #   0004 — wasm32 fallback stubs in seismic-io for family registry + dflash contracts
 #   0005 — wasm32 feature gate + fancy-regex in magnitude-chat for ByteBpeTokenizer
+#   0006 — iOS (aarch64-apple-ios) Metal target, os_proc_available_memory() jetsam budget,
+#          CUDA/Vulkan strip, QoS, timeline/GPU telemetry, and iOS background cut_off/continuation
+#   0007 — Parametric affine KV cache codecs (K8/K4/K2 x V8/V4/V2) in Metal attention kernels
+#   0008 — Cross-layer MoE expert SSD prefetch foresight (Prefetch::foresee)
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -30,6 +34,7 @@ fi
 
 git -C "$TARGET_DIR" checkout --force "$BASE_REV" 2>/dev/null || true
 git -C "$TARGET_DIR" reset --hard HEAD
+git -C "$TARGET_DIR" clean -fd -- .changeset inference/engine/generation/src/external.rs 2>/dev/null || true
 
 for patch in "$SCRIPT_DIR"/000*.patch; do
   name="$(basename "$patch")"

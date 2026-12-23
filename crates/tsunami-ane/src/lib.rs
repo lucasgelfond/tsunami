@@ -1,10 +1,18 @@
-//! Platform-neutral Apple Neural Engine (ANE) drafting contracts & controller.
+//! Unified Apple Neural Engine (ANE) drafting contracts, adaptive width controller,
+//! public Core ML (`MLComputeUnits.cpuAndNeuralEngine`) driver, and Apple MIL emitter.
 //!
-//! Contains zero Apple FFI or native build scripts so it compiles cleanly on macOS,
-//! iOS, Linux, Windows, and `wasm32`. Concrete backends live in separate crates so
-//! private macOS APIs can never accidentally enter an iOS App Store binary:
-//! - `tsunami-coreml`: public `CoreML.framework` (`macOS` + `iOS`, App Store & TestFlight safe).
-//! - `tsunami-ane-native`: macOS-only direct MIL via `paoloanzn/ane-native`.
+//! - Default feature `coreml`: links only public `CoreML.framework` + `Foundation.framework`
+//!   on Apple targets (`macOS` + `iOS`, 100% App Store & TestFlight safe).
+//! - With `default-features = false`: zero Apple FFI or native build scripts (compiles
+//!   cleanly on Linux, Windows, and `wasm32`, used by pure-Rust `seismic-compat`).
+//! - Optional feature `ane-native`: macOS-only direct MIL link (`ANE_NATIVE_DIR`).
+
+pub mod coreml;
+pub mod mil;
+
+#[cfg(has_apple_coreml)]
+pub use coreml::CoreMlAneDrafter;
+pub use mil::{emit_ane_swiglu_mil, is_native_ane_linked, AneNativeConfig};
 
 use serde::{Deserialize, Serialize};
 use tsunami_core::{BackendKind, DrafterBackend};

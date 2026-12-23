@@ -1,0 +1,22 @@
+[package]
+name = "tsunami-ios"
+version = "0.1.0"
+edition = "2024"
+description = "Backend-only iOS (aarch64-apple-ios) inference target combining Magnitude Metal + Tsunami Core ML ANE"
+
+[lib]
+name = "tsunami_ios"
+crate-type = ["rlib", "staticlib"]
+
+[dependencies]
+tsunami-ane = { path = "../tsunami-ane" }
+tsunami-magnitude = { path = "../tsunami-magnitude" }
+magnitude-artifacts = { path = "../../vendor/magnitude/inference/engine/artifacts" }
+magnitude-engine = { path = "../../vendor/magnitude/inference/engine" }
+magnitude-executor = { path = "../../vendor/magnitude/inference/engine/executor" }
+magnitude-serving = { path = "../../vendor/magnitude/inference/engine/serving" }
+magnitude-state = { path = "../../vendor/magnitude/inference/engine/state" }
+seismic = { path = "../../vendor/magnitude/inference/seismic/api" }
+seismic-io = { path = "../../vendor/magnitude/inference/seismic/io" }
+
+[workspace]

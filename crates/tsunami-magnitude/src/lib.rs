@@ -410,9 +410,9 @@ mod tests {
     #[cfg(target_vendor = "apple")]
     #[test]
     fn coreml_ane_drafter_satisfies_shared_engine_and_links_cleanly() {
-        let err = tsunami_coreml::CoreMlAneDrafter::load(
+        let err = tsunami_ane::CoreMlAneDrafter::load(
             "/nonexistent/drafter.mlmodelc",
-            &tsunami_coreml::CoreMlDrafterConfig::default(),
+            &tsunami_ane::CoreMlDrafterConfig::default(),
         );
         assert!(err.is_err());
     }
@@ -425,9 +425,9 @@ mod tests {
             return;
         }
         let ane = Arc::new(
-            tsunami_coreml::CoreMlAneDrafter::load(
+            tsunami_ane::CoreMlAneDrafter::load(
                 model_path,
-                &tsunami_coreml::CoreMlDrafterConfig::default(),
+                &tsunami_ane::CoreMlDrafterConfig::default(),
             )
             .expect("load real Core ML ANE drafter"),
         );

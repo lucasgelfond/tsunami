@@ -1,9 +1,0 @@
-[package]
-name = "tsunami-ane-native"
-version.workspace = true
-edition.workspace = true
-license.workspace = true
-
-[dependencies]
-tsunami-ane = { path = "../tsunami-ane" }
-serde.workspace = true

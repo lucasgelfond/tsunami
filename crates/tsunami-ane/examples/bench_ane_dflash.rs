@@ -6,7 +6,7 @@
 use std::env;
 use std::path::PathBuf;
 use std::time::Instant;
-use tsunami_coreml::{AneDraftController, AneDraftEngine, CoreMlAneDrafter, CoreMlDrafterConfig};
+use tsunami_ane::{AneDraftController, AneDraftEngine, CoreMlAneDrafter, CoreMlDrafterConfig};
 
 fn percentile(sorted: &[f64], p: f64) -> f64 {
     let idx = ((sorted.len().saturating_sub(1)) as f64 * p).round() as usize;

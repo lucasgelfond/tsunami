@@ -11,7 +11,6 @@ license = "Apache-2.0"
 # Swap the `path` deps below for upstream `git` or crates.io once merged.
 [dependencies]
 tsunami-ane = { path = "../tsunami-ane" }
-tsunami-coreml = { path = "../tsunami-coreml" }
 tsunami-core = { path = "../tsunami-core" }
 seismic-compat = { path = "../seismic-compat" }
 magnitude-artifacts = { path = "../../vendor/magnitude/inference/engine/artifacts" }

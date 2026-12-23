@@ -1,0 +1,133 @@
+diff --git a/inference/engine/executor/src/experts/watcher/decode.rs b/inference/engine/executor/src/experts/watcher/decode.rs
+index b8f3ce9..d05ae9e 100644
+--- a/inference/engine/executor/src/experts/watcher/decode.rs
++++ b/inference/engine/executor/src/experts/watcher/decode.rs
+@@ -92,6 +92,9 @@ pub(super) struct Posted {
+     choices: Vec<Option<usize>>,
+     absent: Vec<usize>,
+     read: Option<PostedRead>,
++    /// Every choice's expert, held or absent: the layer's route, which
++    /// predicts the next layer's (`Prefetch::foresee`). Ristretto addition.
++    routed: Vec<u16>,
+ }
+ 
+ /// The reads a look posted of a request's experts, all at one instant
+@@ -207,6 +210,7 @@ impl Look {
+             .unwrap_or_else(|| panic!("a file request of {count} choices"));
+         let mut absent: Vec<usize> = Vec::new();
+         let mut choices = Vec::with_capacity(count);
++        let mut routed: Vec<u16> = Vec::with_capacity(count);
+         for choice in 0..count {
+             let entry = constants::FILE_ENTRY(choice as u64);
+             let word = file.load(sequence, 0, entry + constants::FILE_CHOICE);
+@@ -219,11 +223,13 @@ impl Look {
+                     if !absent.contains(&expert) {
+                         absent.push(expert);
+                     }
++                    routed.push(expert as u16);
+                     choices.push(Some(expert));
+                 }
+                 Err(_) => {
+                     let held = -1 - i64::from(word);
+                     assert!((0..experts as i64).contains(&held), "a request names held choice {word} of {experts} experts");
++                    routed.push(held as u16);
+                     choices.push(None);
+                 }
+             }
+@@ -260,7 +266,7 @@ impl Look {
+                 .collect();
+             PostedRead { landings, submitted }
+         });
+-        Posted { sequence, layer, noticed, choices, absent, read }
++        Posted { sequence, layer, noticed, choices, absent, read, routed }
+     }
+ }
+ 
+@@ -699,7 +705,7 @@ impl Decode {
+             posted.give_up(core, prefetch, shared);
+             return;
+         }
+-        let Posted { noticed: started, choices, absent, read, .. } = posted;
++        let Posted { noticed: started, choices, absent, read, routed, .. } = posted;
+         let point = at.point;
+         let (layer, sequence) = (point.layer, point.sequence);
+         let width = core.extents.words.choices;
+@@ -813,6 +819,9 @@ impl Decode {
+         // Every absent expert is wanted now, certainly: the ledger hastens
+         // each read ahead it finds to demand.
+         prefetch.want(core, ledger, shared, at, &absent);
++        // The next layer's experts, guessed from this layer's route, read
++        // ahead a layer early (Ristretto: cross-layer foresight).
++        prefetch.foresee(core, ledger, at, &routed);
+         // The posted reads' records, each claimed now (of a read the engine
+         // took): a short tier leaves its landing waiting for one, its read
+         // in flight (`Self::resume`).
+diff --git a/inference/engine/executor/src/experts/watcher/prefetch.rs b/inference/engine/executor/src/experts/watcher/prefetch.rs
+index 4270816..aa04205 100644
+--- a/inference/engine/executor/src/experts/watcher/prefetch.rs
++++ b/inference/engine/executor/src/experts/watcher/prefetch.rs
+@@ -1578,6 +1578,64 @@ impl Prefetch {
+         Self::spend(ledger, shared);
+     }
+ 
++    /// Cross-layer foresight (Ristretto addition): layer `layer`'s route at
++    /// step `at` predicts layer + 1's through the ledger's online
++    /// co-activation table (`Ledger::predict_next_layer`, learned from prompt
++    /// routes and finished steps). Its `selected` likeliest experts not held
++    /// are published as reads ahead of this step at layer + 1
++    /// (`Source::Token`: calibrated per rank, admitted against the read-ahead
++    /// break-even, and dropped once layer + 1's route passes), so their reads
++    /// begin a layer before that route is known. `RISTRETTO_FORESEE=0` turns
++    /// it off; `RISTRETTO_FORESEE_DEPTH` chains further layers.
++    pub(super) fn foresee(&mut self, core: &Core, ledger: &mut Ledger, at: At, routed: &[u16]) {
++        static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++        if !*ENABLED.get_or_init(|| std::env::var("TSUNAMI_FORESEE").or_else(|_| std::env::var("RISTRETTO_FORESEE")).map_or(true, |v| v != "0")) {
++            return;
++        }
++        static DEPTH: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
++        let depth = *DEPTH.get_or_init(|| {
++            std::env::var("TSUNAMI_FORESEE_DEPTH").or_else(|_| std::env::var("RISTRETTO_FORESEE_DEPTH")).ok().and_then(|v| v.parse().ok()).unwrap_or(1).clamp(1, 4)
++        });
++        let (sequence, layer) = (at.point.sequence, at.point.layer);
++        let selected = core.extents.selected;
++        let max_rank = selected.saturating_sub(1).min(usize::from(u8::MAX));
++        let now = Instant::now();
++        // Each further layer is guessed from the previous layer's guess, so
++        // its names rank after the nearer layer's (the ledger calibrates
++        // each rank's measured rate).
++        let mut route: Vec<u16> = routed.to_vec();
++        for ahead in 0..depth {
++            let target = layer + 1 + ahead;
++            if route.is_empty() || target >= core.layers.len() {
++                return;
++            }
++            let stack = core.stack(target);
++            let predictions = ledger.predict_next_layer(target - 1, &[&route], |_| true);
++            let mut next = Vec::with_capacity(selected);
++            let mut rank = 0usize;
++            for (expert, _p) in predictions {
++                if next.len() >= selected {
++                    break;
++                }
++                next.push(expert as u16);
++                if !Self::candidate(core, (stack, expert)) {
++                    continue;
++                }
++                let name = Name {
++                    source: Source::Token,
++                    when: When::Step(sequence),
++                    rank: (rank + ahead * selected).min(max_rank) as u8,
++                    from: at,
++                    candidate: true,
++                    lineage: None,
++                };
++                ledger.publish(target, expert, name, now);
++                rank += 1;
++            }
++            route = next;
++        }
++    }
++
+     pub(super) fn pass(&mut self, core: &mut Core, ledger: &mut Ledger, shared: &Arc<Shared>, served: Option<(Step, usize)>) {
+         self.sync_visit_counts(core);
+         let steps = &shared.steps;

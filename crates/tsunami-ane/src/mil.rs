@@ -1,11 +1,6 @@
-//! macOS-only direct Apple Neural Engine MIL emitter & `paoloanzn/ane-native` backend.
-//!
-//! Separated into its own crate (distinct from App Store-safe `tsunami-coreml`) so
-//! private macOS `AppleNeuralEngine.framework` symbols can **never** accidentally enter
-//! an iOS App Store / TestFlight build via additive Cargo features.
+//! Apple Neural Engine MIL emitter & optional macOS `paoloanzn/ane-native` link.
 
 use serde::{Deserialize, Serialize};
-pub use tsunami_ane::{AneDraftController, AneDraftEngine, SharedAneEngine};
 
 /// Configuration for direct macOS MIL compilation via `paoloanzn/ane-native`.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -15,16 +10,13 @@ pub struct AneNativeConfig {
     pub seq_len: u32,
 }
 
-/// Returns true when compiled on macOS with `libane_native.a` linked (`ANE_NATIVE_DIR`).
+/// Returns true when compiled on macOS with `libane_native.a` linked (`ane-native` feature + `ANE_NATIVE_DIR`).
 pub const fn is_native_ane_linked() -> bool {
     cfg!(has_ane_native)
 }
 
 /// Generates clean Apple MIL program text for a single ANE SwiGLU / linear block
-/// suitable for direct compilation by `paoloanzn/ane-native` on macOS.
-///
-/// Uses ANE-friendly 4D NCHW `[1, C, 1, S]` tensors (rank <= 4, static shapes,
-/// fp16 weights, no dynamic position slicing).
+/// using ANE-friendly 4D NCHW `[1, C, 1, S]` static tensors and 64-byte aligned blobs.
 pub fn emit_ane_swiglu_mil(hidden_dim: u32, inter_dim: u32, seq_len: u32) -> String {
     format!(
         r#"program(1.3)
@@ -79,11 +71,9 @@ mod tests {
             assert!(mil.contains(&format!("tensor<fp16, [{hidden}, {inter}, 1, 1]> w_down")));
             assert!(mil.contains("offset = uint64(64)"));
             assert!(mil.contains("-> (out);"));
-            // Balanced braces and required ANE SwiGLU ops
             assert_eq!(mil.matches('{').count(), mil.matches('}').count());
             assert!(mil.contains("sigmoid(") && mil.contains("mul(") && mil.contains("conv("));
         }
-        // Without ANE_NATIVE_DIR linked, helper cleanly reports false without panicking.
         assert_eq!(is_native_ane_linked(), cfg!(has_ane_native));
     }
 }

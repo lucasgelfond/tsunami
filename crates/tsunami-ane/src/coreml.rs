@@ -1,17 +1,11 @@
-//! Public Apple Core ML (`MLComputeUnits.cpuAndNeuralEngine`) ANE backend.
+//! Public Apple Core ML (`MLComputeUnits.cpuAndNeuralEngine`) ANE driver.
 //!
-//! Links **only** public `CoreML.framework` and `Foundation.framework` so this crate is
-//! 100% App Store and TestFlight safe on both macOS and iOS (unlike `tsunami-ane-native`,
-//! which lives in a separate macOS-only crate).
-
-pub use tsunami_ane::{
-    AneDraftController, AneDraftEngine, CoreMlDrafterConfig, MagnitudeExternalDrafter,
-    SharedAneEngine,
-};
+//! Links only public `CoreML.framework` and `Foundation.framework` (App Store &
+//! TestFlight safe on both macOS and iOS).
 
 #[cfg(has_apple_coreml)]
 mod coreml_ffi {
-    use super::*;
+    use crate::{AneDraftEngine, CoreMlDrafterConfig, SharedAneEngine};
     use std::ffi::{CStr, CString};
     use std::path::Path;
 
@@ -119,7 +113,6 @@ mod coreml_ffi {
             Ok(Self { handle })
         }
 
-        /// Thread-safe shared draft call for concurrent multi-request serving.
         pub fn draft_shared(
             &self,
             context_tokens: &[u32],
@@ -155,7 +148,6 @@ mod coreml_ffi {
             Ok(out)
         }
 
-        /// Returns true when the compiled `.mlmodelc` declares a `target_features` input.
         pub fn expects_target_features(&self) -> bool {
             unsafe { tsunami_coreml_expects_features(self.handle) != 0 }
         }
@@ -201,11 +193,11 @@ mod coreml_ffi {
 #[cfg(has_apple_coreml)]
 pub use coreml_ffi::CoreMlAneDrafter;
 
-#[cfg(test)]
+#[cfg(all(test, has_apple_coreml))]
 mod tests {
     use super::*;
+    use crate::CoreMlDrafterConfig;
 
-    #[cfg(has_apple_coreml)]
     mod pb {
         pub fn varint(out: &mut Vec<u8>, mut v: u64) {
             while v >= 0x80 {
@@ -239,12 +231,9 @@ mod tests {
             for &dim in shape {
                 varint_field(&mut arr, 1, dim);
             }
-            // ArrayFeatureType.FLOAT32 = 65568
             varint_field(&mut arr, 2, 65568);
-
             let mut ftype = Vec::new();
             bytes_field(&mut ftype, 5, &arr);
-
             let mut desc = Vec::new();
             string_field(&mut desc, 1, name);
             bytes_field(&mut desc, 3, &ftype);
@@ -261,9 +250,6 @@ mod tests {
             wp
         }
 
-        /// Builds a valid Core ML Spec v1 NeuralNetwork `.mlmodel` computing
-        /// `logits = W * x + b` (and optionally `x = input_ids + target_features`),
-        /// outputting `[out_dim]` float32 logits that `tsunami_coreml_draft` argmaxes per draft slot.
         pub fn build_linear_drafter_mlmodel(
             in_dim: usize,
             out_dim: usize,
@@ -291,7 +277,6 @@ mod tests {
 
             let mut nn = Vec::new();
             let ip_input = if with_features {
-                // AddLayerParams (field 230 on NeuralNetworkLayer): combines input_ids + target_features
                 let mut add_layer = Vec::new();
                 string_field(&mut add_layer, 1, "fuse_features");
                 string_field(&mut add_layer, 2, "input_ids");
@@ -307,7 +292,7 @@ mod tests {
             let mut ip_params = Vec::new();
             varint_field(&mut ip_params, 1, in_dim as u64);
             varint_field(&mut ip_params, 2, out_dim as u64);
-            varint_field(&mut ip_params, 10, 1); // hasBias = true
+            varint_field(&mut ip_params, 10, 1);
             bytes_field(&mut ip_params, 20, &weight_params(weights));
             bytes_field(&mut ip_params, 21, &weight_params(bias));
 
@@ -319,14 +304,13 @@ mod tests {
             bytes_field(&mut nn, 1, &ip_layer);
 
             let mut model = Vec::new();
-            varint_field(&mut model, 1, 1); // specificationVersion = 1
+            varint_field(&mut model, 1, 1);
             bytes_field(&mut model, 2, &model_desc);
             bytes_field(&mut model, 500, &nn);
             model
         }
     }
 
-    #[cfg(has_apple_coreml)]
     fn cpu_reference_draft(
         in_dim: usize,
         k: usize,
@@ -368,7 +352,6 @@ mod tests {
         out
     }
 
-    #[cfg(has_apple_coreml)]
     #[test]
     fn coreml_ane_bridge_links_and_reports_missing_model_cleanly() {
         let err = CoreMlAneDrafter::load(
@@ -378,11 +361,8 @@ mod tests {
         assert!(err.is_err());
     }
 
-    #[cfg(has_apple_coreml)]
     #[test]
     fn coreml_ane_live_compile_and_numerical_parity_against_cpu_f32() {
-        // Test BOTH token-only and feature-conditioned Core ML models compiled on live macOS
-        // Core ML and executed on `MLComputeUnitsCPUAndNeuralEngine`!
         let in_dim = 8usize;
         let k = 4usize;
         let vocab = 16usize;
@@ -418,7 +398,6 @@ mod tests {
                 .expect("Core ML ANE load must succeed");
             assert_eq!(drafter.expects_target_features(), with_features);
 
-            // Test short (right-padded), exact-length, and long (tail-truncated) token histories.
             let cases: &[(&[u32], Option<&[f32]>)] = &[
                 (&[3, 1, 4], Some(&[0.5, -1.0, 2.0, 0.25, -0.5, 1.5, -0.75, 0.1])),
                 (

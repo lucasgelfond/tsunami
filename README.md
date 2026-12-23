@@ -2,7 +2,7 @@
   <img alt="tsunami" src="assets/hero-banner.svg" width="320">
 </p>
 
-Tsunami is a [Magnitude](https://github.com/magnitudedev/magnitude)-based inference engine for **WebGPU**, **WebNN**, and **Core ML / Apple Neural Engine** applications. It takes advantage of Magnitude's MoE expert streaming architecture, GGUF parsing, tokenization, and wide model family support; this package provides alternate execution backends and the infrastructure to compile Magnitude's front-end crates to WebAssembly and Apple Silicon targets.
+Tsunami is a [Magnitude](https://github.com/magnitudedev/magnitude)-based inference engine for **WebGPU**, **WebNN**, **Core ML / Apple Neural Engine**, and **iOS (`aarch64-apple-ios`)** applications. It takes advantage of Magnitude's MoE expert streaming architecture, GGUF parsing, tokenization, and wide model family support; this package provides alternate execution backends and the infrastructure to compile Magnitude's crates to WebAssembly, macOS, and iOS targets.
 
 ---
 
@@ -31,9 +31,12 @@ This package relies on a few upstream changes to Magnitude that are pending revi
 - `0003` ([PR #814](https://github.com/magnitudedev/magnitude/pull/814)) — `ExternalDrafter` seam for Core ML / ANE / WebNN drafters (`magnitude-generation`)
 - `0004` — `seismic-io` `wasm32` fallback stubs so all 12+ Magnitude model families + DFlash compile to `wasm32-unknown-unknown`
 - `0005` — feature-gate native-only C++ templates/grammar in `magnitude-chat` and switch `tokenizers` to pure-Rust `fancy-regex` on `wasm32`
+- `0006` — iOS (`aarch64-apple-ios`) Metal target, `os_proc_available_memory()` jetsam budget, CUDA/Vulkan strip, Apple QoS split, GPU/timeline telemetry, and background `cut_off()` / token continuation
+- `0007` — parametric affine KV cache codecs (`K8/K4/K2 × V8/V4/V2`) in Metal attention kernels
+- `0008` — cross-layer MoE SSD expert prefetch (`Prefetch::foresee`)
 
 ```bash
-# 1. Populate vendor/magnitude (pinned commit + patches 0001-0005)
+# 1. Populate vendor/magnitude (pinned commit + patches 0001-0008)
 ./patches/magnitude/apply.sh
 
 # 2. Build Magnitude's real family registry + tokenizer + Jinja chat templates to WASM
@@ -89,12 +92,12 @@ const runtime = await createTsunamiRuntime({
 
 ---
 
-## To use on the Apple Neural Engine (Core ML / Native Rust)
+## To use on the Apple Neural Engine (Core ML / Native Rust & iOS)
 
-On macOS and iOS (`aarch64-apple-darwin` / `aarch64-apple-ios`), Tsunami provides a native Objective-C / Core ML ANE bridge (`crates/tsunami-coreml`) and a Magnitude integration crate (`crates/tsunami-magnitude`) that plugs into Magnitude's `ExternalDrafter` seam so Metal/CPU target verification overlaps with ANE speculative drafting:
+On macOS and iOS (`aarch64-apple-darwin` / `aarch64-apple-ios`), Tsunami provides a unified Apple Neural Engine crate ([`crates/tsunami-ane`](./crates/tsunami-ane) — App Store-safe public Core ML by default on macOS + iOS, with optional macOS-only `ane-native` MIL dispatch), a Magnitude `ExternalDrafter` bridge ([`crates/tsunami-magnitude`](./crates/tsunami-magnitude)), and a backend-only iOS staticlib/rlib crate ([`crates/tsunami-ios`](./crates/tsunami-ios)) combining Magnitude's iOS Metal engine + Core ML ANE + jetsam/watchdog telemetry:
 
 ```rust
-use tsunami_coreml::{CoreMlAneDrafter, CoreMlDrafterConfig};
+use tsunami_ane::{CoreMlAneDrafter, CoreMlDrafterConfig};
 use tsunami_magnitude::{TsunamiMagnitudeDrafter, make_external_draft_method};
 
 // Load a compiled DFlash / DFlash2 .mlpackage on Apple Neural Engine
@@ -109,14 +112,19 @@ let drafter = TsunamiMagnitudeDrafter::new(coreml, /* num_taps */ 5);
 let method = make_external_draft_method(drafter);
 ```
 
-To convert a GGUF/safetensors DFlash drafter to a Core ML `.mlpackage` and benchmark live ANE execution:
+To test native Core ML ANE parity, Magnitude integration, and iOS cross-compilation:
 
 ```bash
 # Test native Core ML ANE compilation & f32 numerical parity
-cargo test --manifest-path crates/tsunami-coreml/Cargo.toml
+cargo test -p tsunami-ane
 
 # Test the Magnitude ExternalDrafter + Core ML ANE bridge
 cargo test --manifest-path crates/tsunami-magnitude/Cargo.toml
+
+# Verify the backend-only iOS target (Magnitude Metal + Core ML ANE)
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
+  IPHONEOS_DEPLOYMENT_TARGET=18.0 \
+  cargo check --manifest-path crates/tsunami-ios/Cargo.toml --target aarch64-apple-ios
 ```
 
 ---
@@ -128,7 +136,7 @@ cargo test --manifest-path crates/tsunami-magnitude/Cargo.toml
 npm run typecheck
 npm test
 
-# Run all standalone Rust workspace tests (core, gguf, cache, scheduler, webgpu, coreml, ane-native, seismic-compat)
+# Run all standalone Rust workspace tests (core, gguf, cache, scheduler, webgpu, ane, seismic-compat)
 cargo test --workspace
 
 # Start local dev server (with COOP/COEP + HTTP Range streaming for >2 GiB GGUFs)

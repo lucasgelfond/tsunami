@@ -1,0 +1,420 @@
+diff --git a/inference/engine/executor/src/assessment/executor_costs.rs b/inference/engine/executor/src/assessment/executor_costs.rs
+index a6fc1e1..d6defcf 100644
+--- a/inference/engine/executor/src/assessment/executor_costs.rs
++++ b/inference/engine/executor/src/assessment/executor_costs.rs
+@@ -4570,7 +4570,7 @@ impl Read {
+     fn ladder(&self, layout: KvCodec) -> &Ladder {
+         match layout {
+             KvCodec::Dense => &self.dense,
+-            KvCodec::AffineK8V4 => &self.affine,
++            KvCodec::AffineK8V4 | KvCodec::AffineK4V4 | KvCodec::AffineK8V8 | KvCodec::AffineK8V2 | KvCodec::AffineK4V2 | KvCodec::AffineK4V8 | KvCodec::AffineK2V8 | KvCodec::AffineK2V4 | KvCodec::AffineK2V2 => &self.affine,
+             KvCodec::RotatedK4V4 => unreachable!("no step reads a layout no entry reads"),
+         }
+     }
+@@ -4579,7 +4579,7 @@ impl Read {
+     fn ladder_mut(&mut self, layout: KvCodec) -> &mut Ladder {
+         match layout {
+             KvCodec::Dense => &mut self.dense,
+-            KvCodec::AffineK8V4 => &mut self.affine,
++            KvCodec::AffineK8V4 | KvCodec::AffineK4V4 | KvCodec::AffineK8V8 | KvCodec::AffineK8V2 | KvCodec::AffineK4V2 | KvCodec::AffineK4V8 | KvCodec::AffineK2V8 | KvCodec::AffineK2V4 | KvCodec::AffineK2V2 => &mut self.affine,
+             KvCodec::RotatedK4V4 => unreachable!("no step reads a layout no entry reads"),
+         }
+     }
+diff --git a/inference/engine/kernels/kernels/attention.seismic b/inference/engine/kernels/kernels/attention.seismic
+index b9428a4..cf83ecc 100644
+--- a/inference/engine/kernels/kernels/attention.seismic
++++ b/inference/engine/kernels/kernels/attention.seismic
+@@ -78,20 +78,29 @@ fn affine_encode[W, N, C](x: &tensor[W] f32, codes: &mut tensor[N] u32,
+         coefficients[2 * group + 1] = zero
+ 
+ fn affine_decode[W, N, C](codes: &tensor[N] u32, coefficients: &tensor[C] f16,
+-    x: &mut tensor[W] f32) where W % AFFINE_GROUP == 0 and (AFFINE_GROUP / 2) * C == W and ((32 / AFFINE_KEY_BITS) * N == W or (32 / AFFINE_VALUE_BITS) * N == W):
+-    if (32 / AFFINE_KEY_BITS) * N == W:
++    x: &mut tensor[W] f32) where W % AFFINE_GROUP == 0 and (AFFINE_GROUP / 2) * C == W and (4 * N == W or 8 * N == W or 16 * N == W):
++    for i in 0..W:
++        x[i] = 0.0
++    if 4 * N == W:
+         for i in 0..W:
+-            let word = i / (32 / AFFINE_KEY_BITS)
++            let word = i / 4
+             let group = i / AFFINE_GROUP
+-            let code = (codes[word] >> (u32(i % (32 / AFFINE_KEY_BITS)) * u32(AFFINE_KEY_BITS))) & ((u32(1) << u32(AFFINE_KEY_BITS)) - u32(1))
++            let code = (codes[word] >> (u32(i % 4) * u32(8))) & u32(255)
+             x[i] = fma(f32(code), f32(coefficients[2 * group]), f32(coefficients[2 * group + 1]))
+     else:
+-        if (32 / AFFINE_VALUE_BITS) * N == W:
++        if 8 * N == W:
+             for i in 0..W:
+-                let word = i / (32 / AFFINE_VALUE_BITS)
++                let word = i / 8
+                 let group = i / AFFINE_GROUP
+-                let code = (codes[word] >> (u32(i % (32 / AFFINE_VALUE_BITS)) * u32(AFFINE_VALUE_BITS))) & ((u32(1) << u32(AFFINE_VALUE_BITS)) - u32(1))
++                let code = (codes[word] >> (u32(i % 8) * u32(4))) & u32(15)
+                 x[i] = fma(f32(code), f32(coefficients[2 * group]), f32(coefficients[2 * group + 1]))
++        else:
++            if 16 * N == W:
++                for i in 0..W:
++                    let word = i / 16
++                    let group = i / AFFINE_GROUP
++                    let code = (codes[word] >> (u32(i % 16) * u32(2))) & u32(3)
++                    x[i] = fma(f32(code), f32(coefficients[2 * group]), f32(coefficients[2 * group + 1]))
+ 
+ # One decoded history key/value absorbed by the online softmax of G query
+ # heads (F32 scores and state).
+@@ -1284,7 +1293,7 @@ fn attention_rows_k8v4[M, T, KV, G, P, S, I, U, F, NQ, N, NV, R, B, KC, KP, VC,
+     history_value_codes: &mut tensor[T, KV, VC] u32,
+     history_value_coefficients: &mut tensor[T, KV, VP] f16, rotary_layout: &tensor[0, RA, RT, RO] i32,
+     epsilon: f32, scale: f32, gate_function: i32) -> tensor[M, KV * G, 2 * P + S] A
+-    where P >= 0 and S >= 0 and 2 * P + S >= AFFINE_GROUP and I >= 0 and U >= 0 and F >= 0 and NQ >= 0 and N >= 0 and NV >= 0 and (2 * P + S) % AFFINE_GROUP == 0 and (32 / AFFINE_KEY_BITS) * KC == 2 * P + S and (32 / AFFINE_VALUE_BITS) * VC == 2 * P + S and (AFFINE_GROUP / 2) * KP == 2 * P + S and KP == VP and B >= 0 and SK >= 0 and RA >= 0 and RA <= 1 and RT >= 0 and RT <= 1 and RO >= 0 and RO <= 1:
++    where P >= 0 and S >= 0 and 2 * P + S >= AFFINE_GROUP and I >= 0 and U >= 0 and F >= 0 and NQ >= 0 and N >= 0 and NV >= 0 and (2 * P + S) % AFFINE_GROUP == 0 and (4 * KC == 2 * P + S or 8 * KC == 2 * P + S or 16 * KC == 2 * P + S) and (4 * VC == 2 * P + S or 8 * VC == 2 * P + S or 16 * VC == 2 * P + S) and (AFFINE_GROUP / 2) * KP == 2 * P + S and KP == VP and B >= 0 and SK >= 0 and RA >= 0 and RA <= 1 and RT >= 0 and RT <= 1 and RO >= 0 and RO <= 1:
+     let mut fresh_key = tensor[F, M, KV, 2 * P + S] A
+     let mut fresh_value = tensor[F, M, KV, 2 * P + S] A
+     let mut fresh_key_codes = tensor[F, M, KV, KC] u32
+@@ -1470,7 +1479,7 @@ fn attention_append_k8v4[M, T, KV, P, S, F, N, NV, KC, KP, VC, VP, RA, RT, VK](
+     history_value_codes: &slab mut tensor[T, KV, VC] u32,
+     history_value_coefficients: &slab mut tensor[T, KV, VP] f16, form: &host tensor[0, RA, RT, VK] i32,
+     epsilon: f32, slab_rows: u32)
+-    where P >= 0 and S >= 0 and 2 * P + S >= AFFINE_GROUP and F >= 0 and N >= 0 and NV >= 0 and (2 * P + S) % AFFINE_GROUP == 0 and (32 / AFFINE_KEY_BITS) * KC == 2 * P + S and (32 / AFFINE_VALUE_BITS) * VC == 2 * P + S and (AFFINE_GROUP / 2) * KP == 2 * P + S and KP == VP and RA >= 0 and RA <= 1 and RT >= 0 and RT <= 1 and VK >= 0 and VK == 0:
++    where P >= 0 and S >= 0 and 2 * P + S >= AFFINE_GROUP and F >= 0 and N >= 0 and NV >= 0 and (2 * P + S) % AFFINE_GROUP == 0 and (4 * KC == 2 * P + S or 8 * KC == 2 * P + S or 16 * KC == 2 * P + S) and (4 * VC == 2 * P + S or 8 * VC == 2 * P + S or 16 * VC == 2 * P + S) and (AFFINE_GROUP / 2) * KP == 2 * P + S and KP == VP and RA >= 0 and RA <= 1 and RT >= 0 and RT <= 1 and VK >= 0 and VK == 0:
+     # Publication has no output rotary.
+     let layout = tensor[0, RA, RT, 0] i32
+     append_rows_k8v4(key, value, key_norm, value_norm, rotary_components, rotary_frequencies,
+@@ -1490,7 +1499,7 @@ fn append_rows_k8v4[M, T, KV, P, S, F, N, NV, KC, KP, VC, VP, RA, RT, RO](
+     history_value_codes: &mut tensor[T, KV, VC] u32,
+     history_value_coefficients: &mut tensor[T, KV, VP] f16, layout: &tensor[0, RA, RT, RO] i32,
+     epsilon: f32)
+-    where P >= 0 and S >= 0 and 2 * P + S >= AFFINE_GROUP and F >= 0 and N >= 0 and NV >= 0 and (2 * P + S) % AFFINE_GROUP == 0 and (32 / AFFINE_KEY_BITS) * KC == 2 * P + S and (32 / AFFINE_VALUE_BITS) * VC == 2 * P + S and (AFFINE_GROUP / 2) * KP == 2 * P + S and KP == VP and RA >= 0 and RA <= 1 and RT >= 0 and RT <= 1 and RO >= 0:
++    where P >= 0 and S >= 0 and 2 * P + S >= AFFINE_GROUP and F >= 0 and N >= 0 and NV >= 0 and (2 * P + S) % AFFINE_GROUP == 0 and (4 * KC == 2 * P + S or 8 * KC == 2 * P + S or 16 * KC == 2 * P + S) and (4 * VC == 2 * P + S or 8 * VC == 2 * P + S or 16 * VC == 2 * P + S) and (AFFINE_GROUP / 2) * KP == 2 * P + S and KP == VP and RA >= 0 and RA <= 1 and RT >= 0 and RT <= 1 and RO >= 0:
+     for layer in 0..F:
+         for row in 0..M:
+             if destinations[row] >= 0 and (2 * P + S) / 16 >= 1 and (2 * P + S) / 8 >= 1 and (2 * P + S) / 4 >= 1:
+@@ -1510,7 +1519,7 @@ fn append_rows_k8v4[M, T, KV, P, S, F, N, NV, KC, KP, VC, VP, RA, RT, RO](
+ 
+ native attention_append_k8v4 for metal from "metal/attention_append_k8v4.metal":
+     static (KV, P, S, F, N, NV, KC, KP, VC, VP, RA, RT, VK)
+-    where RA <= 1 and RT <= 1 and VK == 0 and (RA == 0 or (2 * P + S) % 64 == 0 or 2 * P + S == 32) and 32 * KC == AFFINE_KEY_BITS * (2 * P + S) and 32 * VC == AFFINE_VALUE_BITS * (2 * P + S) and AFFINE_GROUP * KP == 2 * (2 * P + S) and KP == VP and F <= 1 and N <= 1 and NV <= 1 and (2 * P + S == 32 or 2 * P + S == 64 or 2 * P + S == 128 or 2 * P + S == 256 or 2 * P + S == 512) and P % ((2 * P + S) / 32) == 0
++    where RA <= 1 and RT <= 1 and VK == 0 and (RA == 0 or (2 * P + S) % 64 == 0 or 2 * P + S == 32) and (32 * KC == 8 * (2 * P + S) or 32 * KC == 4 * (2 * P + S) or 32 * KC == 2 * (2 * P + S)) and (32 * VC == 4 * (2 * P + S) or 32 * VC == 8 * (2 * P + S) or 32 * VC == 2 * (2 * P + S)) and AFFINE_GROUP * KP == 2 * (2 * P + S) and KP == VP and F <= 1 and N <= 1 and NV <= 1 and (2 * P + S == 32 or 2 * P + S == 64 or 2 * P + S == 128 or 2 * P + S == 256 or 2 * P + S == 512) and P % ((2 * P + S) / 32) == 0
+     launch attention_append_k8v4:
+         threadgroups (ceil_div(M * KV, 8), 1, 1)
+         threads_per_threadgroup (256, 1, 1)
+@@ -1553,7 +1562,7 @@ fn attention_decode_k8v4[M, T, KV, G, P, S, I, U, F, NQ, N, NV, R, KC, KP, VC, V
+     history_value_coefficients: &slab mut tensor[T, KV, VP] f16, form: &host tensor[0, RA, RT, RO, VK] i32,
+     epsilon: f32, scale: f32, gate_function: i32, slab_rows: u32)
+     -> tensor[M, KV * G, 2 * P + S] A
+-    where P >= 0 and S >= 0 and 2 * P + S >= AFFINE_GROUP and I >= 0 and U >= 0 and F >= 0 and NQ >= 0 and N >= 0 and NV >= 0 and (2 * P + S) % AFFINE_GROUP == 0 and (32 / AFFINE_KEY_BITS) * KC == 2 * P + S and (32 / AFFINE_VALUE_BITS) * VC == 2 * P + S and (AFFINE_GROUP / 2) * KP == 2 * P + S and KP == VP and SK >= 0 and RA >= 0 and RA <= 1 and RT >= 0 and RT <= 1 and RO >= 0 and RO <= 1 and VK >= 0 and VK == 0 and M <= VERIFY_ROWS:
++    where P >= 0 and S >= 0 and 2 * P + S >= AFFINE_GROUP and I >= 0 and U >= 0 and F >= 0 and NQ >= 0 and N >= 0 and NV >= 0 and (2 * P + S) % AFFINE_GROUP == 0 and (4 * KC == 2 * P + S or 8 * KC == 2 * P + S or 16 * KC == 2 * P + S) and (4 * VC == 2 * P + S or 8 * VC == 2 * P + S or 16 * VC == 2 * P + S) and (AFFINE_GROUP / 2) * KP == 2 * P + S and KP == VP and SK >= 0 and RA >= 0 and RA <= 1 and RT >= 0 and RT <= 1 and RO >= 0 and RO <= 1 and VK >= 0 and VK == 0 and M <= VERIFY_ROWS:
+     let every = tensor[M, 0] u32
+     let layout = tensor[0, RA, RT, RO] i32
+     return attention_rows_k8v4(query, gate, key, value, query_norm, key_norm, value_norm, sinks,
+@@ -1594,7 +1603,7 @@ fn attention_prefill_k8v4[M, T, KV, G, P, S, I, U, F, NQ, N, NV, R, B, BR, L, HT
+     history_value_coefficients: &slab mut tensor[T, KV, VP] f16, form: &host tensor[0, RA, RT, RO, VK] i32,
+     epsilon: f32, scale: f32, gate_function: i32, slab_rows: u32)
+     -> tensor[M, KV * G, 2 * P + S] A
+-    where P >= 0 and S >= 0 and 2 * P + S >= AFFINE_GROUP and I >= 0 and U >= 0 and F >= 0 and NQ >= 0 and N >= 0 and NV >= 0 and L >= 0 and (2 * P + S) % AFFINE_GROUP == 0 and (32 / AFFINE_KEY_BITS) * KC == 2 * P + S and (32 / AFFINE_VALUE_BITS) * VC == 2 * P + S and (AFFINE_GROUP / 2) * KP == 2 * P + S and KP == VP and B >= 0 and BR >= 1 and SK >= 0 and RA >= 0 and RA <= 1 and RT >= 0 and RT <= 1 and RO >= 0 and RO <= 1 and VK >= 0 and VK == 0:
++    where P >= 0 and S >= 0 and 2 * P + S >= AFFINE_GROUP and I >= 0 and U >= 0 and F >= 0 and NQ >= 0 and N >= 0 and NV >= 0 and L >= 0 and (2 * P + S) % AFFINE_GROUP == 0 and (4 * KC == 2 * P + S or 8 * KC == 2 * P + S or 16 * KC == 2 * P + S) and (4 * VC == 2 * P + S or 8 * VC == 2 * P + S or 16 * VC == 2 * P + S) and (AFFINE_GROUP / 2) * KP == 2 * P + S and KP == VP and B >= 0 and BR >= 1 and SK >= 0 and RA >= 0 and RA <= 1 and RT >= 0 and RT <= 1 and RO >= 0 and RO <= 1 and VK >= 0 and VK == 0:
+     # Prefill publishes before reading, including earlier destinations in
+     # the current causal batch. The common body repeats those same writes
+     # after attention; both executions have identical observable final state.
+@@ -1664,7 +1673,7 @@ native attention_decode_k8v4 for metal from "metal/attention_decode_k8v4.metal":
+         arithmetic KEYS in [16, 8, 32] default 16)
+     let WIDE_BANDED = min(1, G / 9) * min(1, (2 * P + S) / 256)
+     let MULTI_SHARED = max(4 * 8 * (2 * P + S) * 2, KEYS * (2 * P + S) * 4 + WIDE_BANDED * 2 * 8 * 8 * KEYS * 4) + 64
+-    where NQ <= 1 and RA <= 1 and RT <= 1 and (RA == 0 or (2 * P + S) % 64 == 0 or 2 * P + S == 32) and RO <= 1 and (RO == 0 or (P > 0 and I == 0 and U == 0 and 2 * P + S <= device.max_group_threads)) and VK == 0 and SK <= 1 and ((HEAD_BAND == 0 and (32 * KC == AFFINE_KEY_BITS * (2 * P + S) and 32 * VC == AFFINE_VALUE_BITS * (2 * P + S) and AFFINE_GROUP * KP == 2 * (2 * P + S) and KP == VP and (I == 0 or I == 2 * P + S) and (U == 0 or U == 1 or U == 2 * P + S) and (I == 0 or U == 0) and F <= 1 and N <= 1 and NV <= 1 and (2 * P + S == 32 or 2 * P + S == 64 or 2 * P + S == 128 or 2 * P + S == 256 or 2 * P + S == 512) and P % ((2 * P + S) / 32) == 0 and G % SLICES == 0 and SIMDS % SLICES == 0 and (MATRIX == 1 or (KEYS == 16 and TOKENS == 1)) and (MATRIX == 1 or (G / SLICES) * ((2 * P + S) / 32) <= 32 or SLICES == 8 or G % (2 * SLICES) != 0) and (MATRIX == 1 or SIMDS * (G / SLICES) * 8 + max(SIMDS * (2 * P + S) * 4, G * (2 * P + S) * 2) <= device.shared_bytes_per_group) and (MATRIX == 0 or SLICES == 1) and (MATRIX == 0 or ((2 * P + S) % max(1, ceil_div(TOKENS * G, 8) * (2 * P + S) / 128) == 0 and ((2 * P + S) / max(1, ceil_div(TOKENS * G, 8) * (2 * P + S) / 128)) % 32 == 0 and SIMDS % max(1, ceil_div(TOKENS * G, 8) * (2 * P + S) / 128) == 0 and ((2 - min(2, max(1, SIMDS / max(1, ceil_div(TOKENS * G, 8) * (2 * P + S) / 128)))) * (((ceil_div(TOKENS * G, 8) * 8) * (2 * P + S) * 2) + max((SIMDS * KEYS * ((2 * P + S) / max(1, ceil_div(TOKENS * G, 8) * (2 * P + S) / 128)) * 2), (min(1, max(1, ceil_div(TOKENS * G, 8) * (2 * P + S) / 128) - 1) * 2 * SIMDS * (ceil_div(TOKENS * G, 8) * 8) * KEYS * 4))) + min(1, max(1, SIMDS / max(1, ceil_div(TOKENS * G, 8) * (2 * P + S) / 128)) - 1) * (((ceil_div(TOKENS * G, 8) * 8) * (2 * P + S) * 2) + max(SIMDS * KEYS * (((2 * P + S) / max(1, ceil_div(TOKENS * G, 8) * (2 * P + S) / 128)) + 8) * 2 + (min(1, max(1, ceil_div(TOKENS * G, 8) * (2 * P + S) / 128) - 1) * 2 * SIMDS * (ceil_div(TOKENS * G, 8) * 8) * KEYS * 4), (ceil_div(TOKENS * G, 8) * 8) * (2 * P + S) * 4) + (SIMDS / max(1, ceil_div(TOKENS * G, 8) * (2 * P + S) / 128) * (ceil_div(TOKENS * G, 8) * 8) * 8))) <= device.shared_bytes_per_group or (min(TOKENS / 4, 4 / TOKENS) * min(1, 8 / G) * min((2 * P + S) / 128, 256 / (2 * P + S)) * min(SIMDS / TOKENS, TOKENS / SIMDS) * min(1, device.shared_bytes_per_group / (max(TOKENS * 8 * (2 * P + S) * 2, max(KEYS * (2 * P + S) * 4, 8 * (2 * P + S) * 4)) + 8 * 8))) == 1)))) or (32 * KC == AFFINE_KEY_BITS * (2 * P + S) and 32 * VC == AFFINE_VALUE_BITS * (2 * P + S) and AFFINE_GROUP * KP == 2 * (2 * P + S) and KP == VP and (I == 0 or I == 2 * P + S) and (U == 0 or U == 1 or U == 2 * P + S) and (I == 0 or U == 0) and F <= 1 and N <= 1 and NV <= 1 and P % ((2 * P + S) / 32) == 0 and HEAD_BAND == 8 and MATRIX == 1 and ((TOKENS == 2 and SIMDS == 4) or (TOKENS == 4 and SIMDS == 8)) and SLICES == 1 and (2 * P + S == 64 or 2 * P + S == 128 or 2 * P + S == 256 or 2 * P + S == 512) and max(TOKENS * 8 * (2 * P + S) * 2, KEYS * (2 * P + S) * 4 + 2 * SIMDS * 8 * KEYS * 4) + 64 <= device.shared_bytes_per_group))
++    where NQ <= 1 and RA <= 1 and RT <= 1 and (RA == 0 or (2 * P + S) % 64 == 0 or 2 * P + S == 32) and RO <= 1 and (RO == 0 or (P > 0 and I == 0 and U == 0 and 2 * P + S <= device.max_group_threads)) and VK == 0 and SK <= 1 and ((HEAD_BAND == 0 and ((32 * KC == 8 * (2 * P + S) or 32 * KC == 4 * (2 * P + S) or 32 * KC == 2 * (2 * P + S)) and (32 * VC == 4 * (2 * P + S) or 32 * VC == 8 * (2 * P + S) or 32 * VC == 2 * (2 * P + S)) and AFFINE_GROUP * KP == 2 * (2 * P + S) and KP == VP and (I == 0 or I == 2 * P + S) and (U == 0 or U == 1 or U == 2 * P + S) and (I == 0 or U == 0) and F <= 1 and N <= 1 and NV <= 1 and (2 * P + S == 32 or 2 * P + S == 64 or 2 * P + S == 128 or 2 * P + S == 256 or 2 * P + S == 512) and P % ((2 * P + S) / 32) == 0 and G % SLICES == 0 and SIMDS % SLICES == 0 and (MATRIX == 1 or (KEYS == 16 and TOKENS == 1)) and (MATRIX == 1 or (G / SLICES) * ((2 * P + S) / 32) <= 32 or SLICES == 8 or G % (2 * SLICES) != 0) and (MATRIX == 1 or SIMDS * (G / SLICES) * 8 + max(SIMDS * (2 * P + S) * 4, G * (2 * P + S) * 2) <= device.shared_bytes_per_group) and (MATRIX == 0 or SLICES == 1) and (MATRIX == 0 or ((2 * P + S) % max(1, ceil_div(TOKENS * G, 8) * (2 * P + S) / 128) == 0 and ((2 * P + S) / max(1, ceil_div(TOKENS * G, 8) * (2 * P + S) / 128)) % 32 == 0 and SIMDS % max(1, ceil_div(TOKENS * G, 8) * (2 * P + S) / 128) == 0 and ((2 - min(2, max(1, SIMDS / max(1, ceil_div(TOKENS * G, 8) * (2 * P + S) / 128)))) * (((ceil_div(TOKENS * G, 8) * 8) * (2 * P + S) * 2) + max((SIMDS * KEYS * ((2 * P + S) / max(1, ceil_div(TOKENS * G, 8) * (2 * P + S) / 128)) * 2), (min(1, max(1, ceil_div(TOKENS * G, 8) * (2 * P + S) / 128) - 1) * 2 * SIMDS * (ceil_div(TOKENS * G, 8) * 8) * KEYS * 4))) + min(1, max(1, SIMDS / max(1, ceil_div(TOKENS * G, 8) * (2 * P + S) / 128)) - 1) * (((ceil_div(TOKENS * G, 8) * 8) * (2 * P + S) * 2) + max(SIMDS * KEYS * (((2 * P + S) / max(1, ceil_div(TOKENS * G, 8) * (2 * P + S) / 128)) + 8) * 2 + (min(1, max(1, ceil_div(TOKENS * G, 8) * (2 * P + S) / 128) - 1) * 2 * SIMDS * (ceil_div(TOKENS * G, 8) * 8) * KEYS * 4), (ceil_div(TOKENS * G, 8) * 8) * (2 * P + S) * 4) + (SIMDS / max(1, ceil_div(TOKENS * G, 8) * (2 * P + S) / 128) * (ceil_div(TOKENS * G, 8) * 8) * 8))) <= device.shared_bytes_per_group or (min(TOKENS / 4, 4 / TOKENS) * min(1, 8 / G) * min((2 * P + S) / 128, 256 / (2 * P + S)) * min(SIMDS / TOKENS, TOKENS / SIMDS) * min(1, device.shared_bytes_per_group / (max(TOKENS * 8 * (2 * P + S) * 2, max(KEYS * (2 * P + S) * 4, 8 * (2 * P + S) * 4)) + 8 * 8))) == 1)))) or ((32 * KC == 8 * (2 * P + S) or 32 * KC == 4 * (2 * P + S) or 32 * KC == 2 * (2 * P + S)) and (32 * VC == 4 * (2 * P + S) or 32 * VC == 8 * (2 * P + S) or 32 * VC == 2 * (2 * P + S)) and AFFINE_GROUP * KP == 2 * (2 * P + S) and KP == VP and (I == 0 or I == 2 * P + S) and (U == 0 or U == 1 or U == 2 * P + S) and (I == 0 or U == 0) and F <= 1 and N <= 1 and NV <= 1 and P % ((2 * P + S) / 32) == 0 and HEAD_BAND == 8 and MATRIX == 1 and ((TOKENS == 2 and SIMDS == 4) or (TOKENS == 4 and SIMDS == 8)) and SLICES == 1 and (2 * P + S == 64 or 2 * P + S == 128 or 2 * P + S == 256 or 2 * P + S == 512) and max(TOKENS * 8 * (2 * P + S) * 2, KEYS * (2 * P + S) * 4 + 2 * SIMDS * 8 * KEYS * 4) + 64 <= device.shared_bytes_per_group))
+     scratch partials bytes (M * KV * G * PARTS * (2 * P + S) * 4)
+     scratch statistics bytes (M * KV * G * PARTS * 8)
+     launch attention_decode_k8v4_partial when M == 1 or MATRIX == 0 or TOKENS != 1 or HEAD_BAND != 0 or G <= 8 or (2 * P + S != 64 and 2 * P + S != 128 and 2 * P + S != 256) or KEYS % 8 != 0 or MULTI_SHARED > device.shared_bytes_per_group:
+@@ -1857,7 +1866,7 @@ native attention_prefill_k8v4 for metal from "metal/attention_prefill_k8v4.metal
+     let WINDOW = SPARE / 256 * 256
+     let ROUND = max((SPARE - STATE) / 256 * 256, 256 * (1 - DIRECT))
+     let ROUNDS = max(1, DIRECT * min(1, HT * 256 / (WINDOW + 1)) * ceil_div(HT * 256, ROUND))
+-    where NQ <= 1 and RA <= 1 and RT <= 1 and (RA == 0 or (2 * P + S) % 64 == 0 or 2 * P + S == 32) and RO <= 1 and (RO == 0 or (P > 0 and I == 0 and U == 0)) and VK == 0 and SK <= 1 and (B == 0 or (COISSUE == 0 and (L == 0 or device.tensor_ops == 1))) and 32 * KC == AFFINE_KEY_BITS * (2 * P + S) and 32 * VC == AFFINE_VALUE_BITS * (2 * P + S) and AFFINE_GROUP * KP == 2 * (2 * P + S) and KP == VP and L <= 1 and (DIRECT == 0 or (L == 1 and KV * ceil_div(G, 16) <= 8)) and (DIRECT == 0 or QT >= 16 or (COISSUE == 1 and 2 * P + S == 512)) and (COISSUE == 0 or (DIRECT == 1 and (2 * P + S == 128 or 2 * P + S == 256 or (2 * P + S == 512 and QT == 8)) and 32 + QT * min(HEADS, G) / 8 * max(1, (2 * P + S) / 256) * (48 + 2 * ((96 - 64 * min(1, (2 * P + S) / 129)) * 16 + 32) + 32 * min(2 * P + S, 256) + 2048 * min(1, (2 * P + S) / 512)) + 65 * 64 + 16 <= device.shared_bytes_per_group)) and (HEADS <= G or HEADS / 2 < G) and QT * min(HEADS, G) * (4 - 2 * DIRECT + 6 * COISSUE + 8 * COISSUE * ((2 * P + S) / 512)) <= device.max_group_threads and (I == 0 or I == 2 * P + S) and (U == 0 or U == 1 or U == 2 * P + S) and (I == 0 or U == 0) and F <= 1 and N <= 1 and NV <= 1 and (2 * P + S == 32 or 2 * P + S == 64 or 2 * P + S == 128 or 2 * P + S == 256 or 2 * P + S == 512) and P % ((2 * P + S) / 32) == 0
++    where NQ <= 1 and RA <= 1 and RT <= 1 and (RA == 0 or (2 * P + S) % 64 == 0 or 2 * P + S == 32) and RO <= 1 and (RO == 0 or (P > 0 and I == 0 and U == 0)) and VK == 0 and SK <= 1 and (B == 0 or (COISSUE == 0 and (L == 0 or device.tensor_ops == 1))) and (32 * KC == 8 * (2 * P + S) or 32 * KC == 4 * (2 * P + S) or 32 * KC == 2 * (2 * P + S)) and (32 * VC == 4 * (2 * P + S) or 32 * VC == 8 * (2 * P + S) or 32 * VC == 2 * (2 * P + S)) and AFFINE_GROUP * KP == 2 * (2 * P + S) and KP == VP and L <= 1 and (DIRECT == 0 or (L == 1 and KV * ceil_div(G, 16) <= 8)) and (DIRECT == 0 or QT >= 16 or (COISSUE == 1 and 2 * P + S == 512)) and (COISSUE == 0 or (DIRECT == 1 and (2 * P + S == 128 or 2 * P + S == 256 or (2 * P + S == 512 and QT == 8)) and 32 + QT * min(HEADS, G) / 8 * max(1, (2 * P + S) / 256) * (48 + 2 * ((96 - 64 * min(1, (2 * P + S) / 129)) * 16 + 32) + 32 * min(2 * P + S, 256) + 2048 * min(1, (2 * P + S) / 512)) + 65 * 64 + 16 <= device.shared_bytes_per_group)) and (HEADS <= G or HEADS / 2 < G) and QT * min(HEADS, G) * (4 - 2 * DIRECT + 6 * COISSUE + 8 * COISSUE * ((2 * P + S) / 512)) <= device.max_group_threads and (I == 0 or I == 2 * P + S) and (U == 0 or U == 1 or U == 2 * P + S) and (I == 0 or U == 0) and F <= 1 and N <= 1 and NV <= 1 and (2 * P + S == 32 or 2 * P + S == 64 or 2 * P + S == 128 or 2 * P + S == 256 or 2 * P + S == 512) and P % ((2 * P + S) / 32) == 0
+     scratch queries bytes (ceil_div(M, QT) * QT * KV * G * (2 * P + S) * 2)
+     scratch keys bytes (max(M + 32 * DIRECT, COISSUE * (96 - 64 * min(1, (2 * P + S) / 129))) * KV * (2 * P + S) * 2)
+     scratch values bytes (max(M + 32 * DIRECT, COISSUE * (96 - 64 * min(1, (2 * P + S) / 129))) * KV * (2 * P + S) * 2)
+diff --git a/inference/engine/kernels/kernels/metal/attention_append_k8v4.metal b/inference/engine/kernels/kernels/metal/attention_append_k8v4.metal
+index 1592f74..9050730 100644
+--- a/inference/engine/kernels/kernels/metal/attention_append_k8v4.metal
++++ b/inference/engine/kernels/kernels/metal/attention_append_k8v4.metal
+@@ -1,5 +1,8 @@
+ #define KERNEL_A SEISMIC_ELEMENT_A
+ #define ATTENTION_AFFINE_HISTORY 1
++// Code bits from the code planes' extents: one kernel per affine codec.
++#define ATTENTION_KEY_BITS (32u * uint(SEISMIC_STATIC_KC) / uint(2 * SEISMIC_STATIC_P + SEISMIC_STATIC_S))
++#define ATTENTION_VALUE_BITS (32u * uint(SEISMIC_STATIC_VC) / uint(2 * SEISMIC_STATIC_P + SEISMIC_STATIC_S))
+ #define ATTENTION_QUERY_GROUP 1
+ // State-only geometry: common helpers have no query or gate rows.
+ #define ATTENTION_I 0
+diff --git a/inference/engine/kernels/kernels/metal/attention_decode_k8v4.metal b/inference/engine/kernels/kernels/metal/attention_decode_k8v4.metal
+index 65c2903..cbd13e0 100644
+--- a/inference/engine/kernels/kernels/metal/attention_decode_k8v4.metal
++++ b/inference/engine/kernels/kernels/metal/attention_decode_k8v4.metal
+@@ -1,5 +1,8 @@
+ #define KERNEL_A SEISMIC_ELEMENT_A
+ #define ATTENTION_AFFINE_HISTORY 1
++// Code bits from the code planes' extents: one kernel per affine codec.
++#define ATTENTION_KEY_BITS (32u * uint(SEISMIC_STATIC_KC) / uint(2 * SEISMIC_STATIC_P + SEISMIC_STATIC_S))
++#define ATTENTION_VALUE_BITS (32u * uint(SEISMIC_STATIC_VC) / uint(2 * SEISMIC_STATIC_P + SEISMIC_STATIC_S))
+ #define ATTENTION_QUERY_GROUP SEISMIC_DIM_G
+ #define ATTENTION_I SEISMIC_DIM_I
+ #define ATTENTION_U SEISMIC_DIM_U
+diff --git a/inference/engine/kernels/kernels/metal/attention_prefill_k8v4.metal b/inference/engine/kernels/kernels/metal/attention_prefill_k8v4.metal
+index ba60c65..5bde1f0 100644
+--- a/inference/engine/kernels/kernels/metal/attention_prefill_k8v4.metal
++++ b/inference/engine/kernels/kernels/metal/attention_prefill_k8v4.metal
+@@ -1,5 +1,8 @@
+ #define KERNEL_A SEISMIC_ELEMENT_A
+ #define ATTENTION_AFFINE_HISTORY 1
++// Code bits from the code planes' extents: one kernel per affine codec.
++#define ATTENTION_KEY_BITS (32u * uint(SEISMIC_STATIC_KC) / uint(2 * SEISMIC_STATIC_P + SEISMIC_STATIC_S))
++#define ATTENTION_VALUE_BITS (32u * uint(SEISMIC_STATIC_VC) / uint(2 * SEISMIC_STATIC_P + SEISMIC_STATIC_S))
+ #define ATTENTION_QUERY_GROUP SEISMIC_DIM_G
+ #define ATTENTION_I SEISMIC_DIM_I
+ #define ATTENTION_U SEISMIC_DIM_U
+diff --git a/inference/engine/kernels/kernels/metal/lib/attention/attention.h b/inference/engine/kernels/kernels/metal/lib/attention/attention.h
+index b9ef833..0544136 100644
+--- a/inference/engine/kernels/kernels/metal/lib/attention/attention.h
++++ b/inference/engine/kernels/kernels/metal/lib/attention/attention.h
+@@ -1138,7 +1138,7 @@ struct affine_history {
+         device const ulong *coefficient_table, ulong rows_per_slab, int first, int end,
+         uint kv_head, uint thread_index) {
+         constexpr uint W = ATTENTION_W;
+-        constexpr uint PER = 128 / B;
++        constexpr uint PER = code_piece<B>::codes;
+         constexpr uint PIECES = W / PER;
+         constexpr uint ROW_WORDS = lane_codes<B>::row_words;
+         constexpr uint PAIRS = lane_codes<B>::pairs;
+@@ -1175,7 +1175,7 @@ struct affine_history {
+     inline void decode_row(device const ulong *code_table, device const ulong *coefficient_table, uint row,
+         bool decode, device half *to, uint lane) const {
+         constexpr uint W = ATTENTION_W;
+-        constexpr uint PER = 128 / B;
++        constexpr uint PER = code_piece<B>::codes;
+         constexpr uint PIECES = W / PER;
+         constexpr uint ROW_WORDS = lane_codes<B>::row_words;
+         constexpr uint PAIRS = lane_codes<B>::pairs;
+@@ -1228,7 +1228,7 @@ struct affine_history {
+     template <uint B, uint KEYS, uint WC>
+     struct pieces {
+         enum : uint {
+-            PER = 128 / B,
++            PER = code_piece<B>::codes,
+             PIECES = WC / PER,
+             COUNT = (KEYS * PIECES + 31) / 32,
+         };
+@@ -1259,7 +1259,7 @@ struct affine_history {
+                 words[n] = uint4(0);
+                 pair[n] = half2(0.0h);
+                 if (item < KEYS * PIECES && k < rows.count) {
+-                    words[n] = *reinterpret_cast<device const uint4 *>(
++                    words[n] = code_piece<B>::load(
+                         rows.of(codes, code_table, rows_per_slab, k, t, SEISMIC_DIM_KV * ROW_WORDS)
+                             + ulong(kv_head) * ROW_WORDS + column * B / 32);
+                     pair[n] = *reinterpret_cast<device const half2 *>(
+diff --git a/inference/engine/kernels/kernels/metal/lib/attention/history.h b/inference/engine/kernels/kernels/metal/lib/attention/history.h
+index c5d4a9f..c4a82c2 100644
+--- a/inference/engine/kernels/kernels/metal/lib/attention/history.h
++++ b/inference/engine/kernels/kernels/metal/lib/attention/history.h
+@@ -13,8 +13,12 @@
+ 
+ // The codec's geometry (attention.seismic's AFFINE_*): key and value code
+ // bits, and the columns per (scale, zero) pair.
++#ifndef ATTENTION_KEY_BITS
+ #define ATTENTION_KEY_BITS SEISMIC_CONST_AFFINE_KEY_BITS
++#endif
++#ifndef ATTENTION_VALUE_BITS
+ #define ATTENTION_VALUE_BITS SEISMIC_CONST_AFFINE_VALUE_BITS
++#endif
+ #define ATTENTION_GROUP SEISMIC_CONST_AFFINE_GROUP
+ 
+ template <uint B>
+@@ -66,7 +70,7 @@ struct lane_codes {
+     // mantissa of the half 1024 (0x6400 | c) is 1024 + c exactly, and one
+     // half2 subtraction leaves c.
+     static inline void unpack(thread const uint (&w)[words], thread float (&x)[ATTENTION_E]) {
+-        constexpr uint pair_mask = B == 8 ? 0x00FF00FFu : 0x000F000Fu;
++        constexpr uint pair_mask = ((1u << B) - 1u) * 0x00010001u;
+         constexpr uint per_word = 32 / B;
+         if (bits >= 32) {
+             ATTENTION_UNROLL
+@@ -215,13 +219,32 @@ inline half2 decode_pair(uint codes, half2 pair) {
+     return metal::fma(exact, half2(pair.x), half2(pair.y));
+ }
+ 
+-// A code piece (16 bytes, `words`: 128 / B codes, within one group) decoded
++// A code piece: the codes one F16 tile item decodes, at most 128 bits and at
++// most one group of 32 columns (32 codes of 4 bits, 16 of 8, 32 of 2).
++template <uint B>
++struct code_piece {
++    enum : uint {
++        codes = (128 / B) < 32 ? (128 / B) : 32,
++        words = codes * B / 32,
++    };
++    // Piece `c` of a code row (or the piece at word offset `at`).
++    static inline uint4 load(device const uint *row) {
++        if constexpr (words == 4) {
++            return *reinterpret_cast<device const uint4 *>(row);
++        } else {
++            const uint2 pair = *reinterpret_cast<device const uint2 *>(row);
++            return uint4(pair.x, pair.y, 0u, 0u);
++        }
++    }
++};
++
++// A code piece (`code_piece`, within one group) decoded
+ // with its group's `pair` to F16 (`decode_pair`), element pairs with the low
+ // element in the low half. Every staged F16 tile of affine history, and
+ // DIRECT's history reads, decode through it.
+ template <uint B>
+-inline void decode_piece(uint4 words, half2 pair, thread uint (&packed)[64 / B]) {
+-    constexpr uint PER = 128 / B;
++inline void decode_piece(uint4 words, half2 pair, thread uint (&packed)[code_piece<B>::codes / 2]) {
++    constexpr uint PER = code_piece<B>::codes;
+     constexpr uint MASK = (1u << B) - 1u;
+     static_assert(ATTENTION_GROUP % PER == 0, "a code piece lies in one group");
+     ATTENTION_UNROLL
+@@ -240,9 +263,9 @@ inline void decode_piece(uint4 words, half2 pair, thread uint (&packed)[64 / B])
+ // same bits before and after its append.
+ template <uint B>
+ inline void read_piece(device const uint *codes, device const half *coefficients, uint c,
+-    thread uint (&packed)[64 / B]) {
+-    constexpr uint PER = 128 / B;
+-    decode_piece<B>(*reinterpret_cast<device const uint4 *>(codes + c * 4),
++    thread uint (&packed)[code_piece<B>::codes / 2]) {
++    constexpr uint PER = code_piece<B>::codes;
++    decode_piece<B>(code_piece<B>::load(codes + c * code_piece<B>::words),
+         *reinterpret_cast<device const half2 *>(coefficients + (c * PER / ATTENTION_GROUP) * 2), packed);
+ }
+ 
+diff --git a/inference/engine/src/options.rs b/inference/engine/src/options.rs
+index 21c3a71..cb03bbf 100644
+--- a/inference/engine/src/options.rs
++++ b/inference/engine/src/options.rs
+@@ -1047,6 +1047,14 @@ enum KvCodecEncoding {
+     Dense,
+     AffineK8V4,
+     RotatedK4V4,
++    AffineK4V4,
++    AffineK8V8,
++    AffineK8V2,
++    AffineK4V2,
++    AffineK4V8,
++    AffineK2V8,
++    AffineK2V4,
++    AffineK2V2,
+ }
+ 
+ /// A named KV policy in [`KvCodecEncoding`], or none.
+diff --git a/inference/engine/state/src/advance.rs b/inference/engine/state/src/advance.rs
+index 75b9305..6b1b015 100644
+--- a/inference/engine/state/src/advance.rs
++++ b/inference/engine/state/src/advance.rs
+@@ -346,7 +346,7 @@ impl OwnedCodecAdvance {
+ }
+ 
+ fn identify_codec(components: &[ComponentDescriptor]) -> Result<KvCodec, Error> {
+-    for candidate in [KvCodec::Dense, KvCodec::AffineK8V4, KvCodec::RotatedK4V4] {
++    for candidate in [KvCodec::Dense, KvCodec::AffineK8V4, KvCodec::AffineK4V4, KvCodec::AffineK8V8, KvCodec::AffineK8V2, KvCodec::AffineK4V2, KvCodec::AffineK4V8, KvCodec::AffineK2V8, KvCodec::AffineK2V4, KvCodec::AffineK2V2, KvCodec::RotatedK4V4] {
+         // Produced rows and the model's own stores keep their codec whatever
+         // the host policy; a host-policy history holds its own value vector
+         // (stored keys are the model's own store, valueless rows produced).
+diff --git a/inference/engine/state/src/codec.rs b/inference/engine/state/src/codec.rs
+index 502f47e..b3b6df0 100644
+--- a/inference/engine/state/src/codec.rs
++++ b/inference/engine/state/src/codec.rs
+@@ -148,6 +148,22 @@ pub enum KvCodec {
+     Dense,
+     AffineK8V4,
+     RotatedK4V4,
++    /// Affine 4-bit keys and 4-bit values (group 32). Ristretto addition.
++    AffineK4V4,
++    /// Affine 8-bit keys and values (group 32): near-lossless, half of F16.
++    AffineK8V8,
++    /// Affine 8-bit keys, 2-bit values (group 32). Ristretto addition.
++    AffineK8V2,
++    /// Affine 4-bit keys, 2-bit values (group 32). Ristretto addition.
++    AffineK4V2,
++    /// Affine 4-bit keys, 8-bit values (group 32). Ristretto addition.
++    AffineK4V8,
++    /// Affine 2-bit keys, 8-bit values (group 32). Ristretto addition.
++    AffineK2V8,
++    /// Affine 2-bit keys, 4-bit values (group 32). Ristretto addition.
++    AffineK2V4,
++    /// Affine 2-bit keys, 2-bit values (group 32). Ristretto addition.
++    AffineK2V2,
+ }
+ 
+ impl std::str::FromStr for KvCodec {
+@@ -159,8 +175,16 @@ impl std::str::FromStr for KvCodec {
+             "dense" => Ok(Self::Dense),
+             "affine-k8v4" => Ok(Self::AffineK8V4),
+             "rotated-k4v4" => Ok(Self::RotatedK4V4),
++            "affine-k4v4" => Ok(Self::AffineK4V4),
++            "affine-k8v8" => Ok(Self::AffineK8V8),
++            "affine-k8v2" => Ok(Self::AffineK8V2),
++            "affine-k4v2" => Ok(Self::AffineK4V2),
++            "affine-k4v8" => Ok(Self::AffineK4V8),
++            "affine-k2v8" => Ok(Self::AffineK2V8),
++            "affine-k2v4" => Ok(Self::AffineK2V4),
++            "affine-k2v2" => Ok(Self::AffineK2V2),
+             _ => Err(format!(
+-                "unknown KV codec {name}: expected dense, affine-k8v4 or rotated-k4v4"
++                "unknown KV codec {name}: expected dense, affine-k{{8,4,2}}v{{8,4,2}} or rotated-k4v4"
+             )),
+         }
+     }
+@@ -172,6 +196,14 @@ impl KvCodec {
+             Self::Dense => "dense",
+             Self::AffineK8V4 => "affine_k8_uniform_v4",
+             Self::RotatedK4V4 => "rotated_k4_uniform_v4",
++            Self::AffineK4V4 => "affine_k4_uniform_v4",
++            Self::AffineK8V8 => "affine_k8_uniform_v8",
++            Self::AffineK8V2 => "affine_k8_uniform_v2",
++            Self::AffineK4V2 => "affine_k4_uniform_v2",
++            Self::AffineK4V8 => "affine_k4_uniform_v8",
++            Self::AffineK2V8 => "affine_k2_uniform_v8",
++            Self::AffineK2V4 => "affine_k2_uniform_v4",
++            Self::AffineK2V2 => "affine_k2_uniform_v2",
+         }
+     }
+ 
+@@ -210,6 +242,38 @@ impl KvCodec {
+                     scale_dtype: DType::F16,
+                 },
+             ),
++            Self::AffineK4V4 => (
++                Codec::Affine { bits: 4, group: AFFINE_GROUP, scale_dtype: DType::F16 },
++                Codec::Affine { bits: 4, group: AFFINE_GROUP, scale_dtype: DType::F16 },
++            ),
++            Self::AffineK8V8 => (
++                Codec::Affine { bits: 8, group: AFFINE_GROUP, scale_dtype: DType::F16 },
++                Codec::Affine { bits: 8, group: AFFINE_GROUP, scale_dtype: DType::F16 },
++            ),
++            Self::AffineK8V2 => (
++                Codec::Affine { bits: 8, group: AFFINE_GROUP, scale_dtype: DType::F16 },
++                Codec::Affine { bits: 2, group: AFFINE_GROUP, scale_dtype: DType::F16 },
++            ),
++            Self::AffineK4V2 => (
++                Codec::Affine { bits: 4, group: AFFINE_GROUP, scale_dtype: DType::F16 },
++                Codec::Affine { bits: 2, group: AFFINE_GROUP, scale_dtype: DType::F16 },
++            ),
++            Self::AffineK4V8 => (
++                Codec::Affine { bits: 4, group: AFFINE_GROUP, scale_dtype: DType::F16 },
++                Codec::Affine { bits: 8, group: AFFINE_GROUP, scale_dtype: DType::F16 },
++            ),
++            Self::AffineK2V8 => (
++                Codec::Affine { bits: 2, group: AFFINE_GROUP, scale_dtype: DType::F16 },
++                Codec::Affine { bits: 8, group: AFFINE_GROUP, scale_dtype: DType::F16 },
++            ),
++            Self::AffineK2V4 => (
++                Codec::Affine { bits: 2, group: AFFINE_GROUP, scale_dtype: DType::F16 },
++                Codec::Affine { bits: 4, group: AFFINE_GROUP, scale_dtype: DType::F16 },
++            ),
++            Self::AffineK2V2 => (
++                Codec::Affine { bits: 2, group: AFFINE_GROUP, scale_dtype: DType::F16 },
++                Codec::Affine { bits: 2, group: AFFINE_GROUP, scale_dtype: DType::F16 },
++            ),
+             Self::RotatedK4V4 => (
+                 Codec::RotatedLloydMax {
+                     bits: 4,
