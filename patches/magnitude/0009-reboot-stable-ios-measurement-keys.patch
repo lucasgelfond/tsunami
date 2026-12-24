@@ -1,0 +1,71 @@
+diff --git a/inference/seismic/api/src/measurer.rs b/inference/seismic/api/src/measurer.rs
+index 0ef8d08..fde650b 100644
+--- a/inference/seismic/api/src/measurer.rs
++++ b/inference/seismic/api/src/measurer.rs
+@@ -30,8 +30,18 @@ impl PointSubject {
+     /// An executor subject with its driver normalized so OS/driver point
+     /// patches do not invalidate stored measurements.
+     pub fn executor(identity: &Identity) -> Self {
++        let physical = match &identity.physical {
++            // On iOS there is a single built-in Metal GPU whose IOKit
++            // MTLDevice.registryID is reassigned dynamically across reboots.
++            // Normalize it so reboots do not invalidate stored measurements.
++            #[cfg(target_os = "ios")]
++            PhysicalIdentity::Registry(_) if identity.backend == BackendName::Metal => {
++                PhysicalIdentity::Registry(0)
++            }
++            other => other.clone(),
++        };
+         Self::Executor(Identity {
+-            physical: identity.physical.clone(),
++            physical,
+             backend: identity.backend,
+             driver: normalize_driver(identity.backend, &identity.driver),
+         })
+@@ -45,12 +55,22 @@ impl PointSubject {
+     /// A volume I/O subject keyed by `volume` and `topology`'s normalized OS.
+     pub fn volume(topology: &DeviceTopology, volume: VolumeId) -> Self {
+         Self::Volume {
+-            volume,
++            volume: normalize_volume(volume),
+             os: normalize_os(&topology.host().os_build),
+         }
+     }
+ }
+ 
++/// Normalize a volume identity for measurement keying: when a persistent
++/// filesystem UUID is available (e.g. APFS on iOS/macOS), ignore the ephemeral
++/// `st_dev` device number which can change across reboots.
++pub(crate) fn normalize_volume(volume: VolumeId) -> VolumeId {
++    match volume.uuid {
++        Some(uuid) => VolumeId { device: 0, uuid: Some(uuid) },
++        None => volume,
++    }
++}
++
+ /// Normalize an OS build string to the release level that affects performance
+ /// (dropping security point updates and build numbers):
+ /// - macOS (`"macOS 15.7.9 (24G830)"`, `"Version 15.7.9 (Build 24G830)"`): major version (`"macOS 15"`, `"Version 15"`).
+@@ -371,4 +391,22 @@ mod tests {
+             assert_eq!(store.load(&key).unwrap(), Some(record.clone()));
+         }
+     }
++
++    #[test]
++    fn volume_subject_ignores_ephemeral_device_when_uuid_present() {
++        let a = normalize_volume(VolumeId {
++            device: 16777234,
++            uuid: Some("ABCD-1234".into()),
++        });
++        let b = normalize_volume(VolumeId {
++            device: 16777299,
++            uuid: Some("ABCD-1234".into()),
++        });
++        assert_eq!(a, b);
++        assert_eq!(a.device, 0);
++
++        let no_uuid_a = normalize_volume(VolumeId { device: 1, uuid: None });
++        let no_uuid_b = normalize_volume(VolumeId { device: 2, uuid: None });
++        assert_ne!(no_uuid_a, no_uuid_b);
++    }
+ }

@@ -1,0 +1,1818 @@
+{
+ "family": "qwen4",
+ "declared_order": [
+  "action",
+  "name",
+  "text",
+  "old"
+ ],
+ "note": "Modelled on the edit call Qwen 4 sent on 15 Dec 2026: the key old twice, about 3,300 characters in all, and no text. Rebuilt from that report with the same piece sizes as qwen4-files-write.json, not captured from the phone.",
+ "pieces": [
+  {
+   "event": "start",
+   "name": "files",
+   "after_tokens": 18,
+   "after_bytes": 75
+  },
+  {
+   "event": "arguments",
+   "fragment": "{",
+   "after_tokens": 19,
+   "after_bytes": 151
+  },
+  {
+   "event": "arguments",
+   "fragment": "\"action\":\"",
+   "after_tokens": 21,
+   "after_bytes": 159
+  },
+  {
+   "event": "arguments",
+   "fragment": "edit",
+   "after_tokens": 22,
+   "after_bytes": 163
+  },
+  {
+   "event": "arguments",
+   "fragment": "\"",
+   "after_tokens": 23,
+   "after_bytes": 167
+  },
+  {
+   "event": "arguments",
+   "fragment": ",\"name\":\"",
+   "after_tokens": 25,
+   "after_bytes": 175
+  },
+  {
+   "event": "arguments",
+   "fragment": "hangglide",
+   "after_tokens": 27,
+   "after_bytes": 183
+  },
+  {
+   "event": "arguments",
+   "fragment": ".html",
+   "after_tokens": 28,
+   "after_bytes": 187
+  },
+  {
+   "event": "arguments",
+   "fragment": "\"",
+   "after_tokens": 29,
+   "after_bytes": 191
+  },
+  {
+   "event": "arguments",
+   "fragment": ",\"old\":\"",
+   "after_tokens": 31,
+   "after_bytes": 199
+  },
+  {
+   "event": "arguments",
+   "fragment": "  const glid",
+   "after_tokens": 34,
+   "after_bytes": 211
+  },
+  {
+   "event": "arguments",
+   "fragment": "er = { x: 12",
+   "after_tokens": 37,
+   "after_bytes": 223
+  },
+  {
+   "event": "arguments",
+   "fragment": "0, y: 200, v",
+   "after_tokens": 40,
+   "after_bytes": 235
+  },
+  {
+   "event": "arguments",
+   "fragment": "x: 2.4, vy: ",
+   "after_tokens": 43,
+   "after_bytes": 247
+  },
+  {
+   "event": "arguments",
+   "fragment": "0, bank: 0 }",
+   "after_tokens": 46,
+   "after_bytes": 259
+  },
+  {
+   "event": "arguments",
+   "fragment": "; // hang gl",
+   "after_tokens": 49,
+   "after_bytes": 271
+  },
+  {
+   "event": "arguments",
+   "fragment": "ider \\\"state",
+   "after_tokens": 52,
+   "after_bytes": 283
+  },
+  {
+   "event": "arguments",
+   "fragment": "\\\"\\n  functi",
+   "after_tokens": 55,
+   "after_bytes": 295
+  },
+  {
+   "event": "arguments",
+   "fragment": "on lift(x, y",
+   "after_tokens": 58,
+   "after_bytes": 307
+  },
+  {
+   "event": "arguments",
+   "fragment": ") { return M",
+   "after_tokens": 61,
+   "after_bytes": 319
+  },
+  {
+   "event": "arguments",
+   "fragment": "ath.max(0, n",
+   "after_tokens": 64,
+   "after_bytes": 331
+  },
+  {
+   "event": "arguments",
+   "fragment": "oise(x * 0.0",
+   "after_tokens": 67,
+   "after_bytes": 343
+  },
+  {
+   "event": "arguments",
+   "fragment": "1, y * 0.004",
+   "after_tokens": 70,
+   "after_bytes": 355
+  },
+  {
+   "event": "arguments",
+   "fragment": ") * 3.2 - 0.",
+   "after_tokens": 73,
+   "after_bytes": 367
+  },
+  {
+   "event": "arguments",
+   "fragment": "8); }\\n  if ",
+   "after_tokens": 76,
+   "after_bytes": 379
+  },
+  {
+   "event": "arguments",
+   "fragment": "(keys.left) ",
+   "after_tokens": 79,
+   "after_bytes": 391
+  },
+  {
+   "event": "arguments",
+   "fragment": "glider.bank ",
+   "after_tokens": 82,
+   "after_bytes": 403
+  },
+  {
+   "event": "arguments",
+   "fragment": "-= 0.03; if ",
+   "after_tokens": 85,
+   "after_bytes": 415
+  },
+  {
+   "event": "arguments",
+   "fragment": "(keys.right)",
+   "after_tokens": 88,
+   "after_bytes": 427
+  },
+  {
+   "event": "arguments",
+   "fragment": " glider.bank",
+   "after_tokens": 91,
+   "after_bytes": 439
+  },
+  {
+   "event": "arguments",
+   "fragment": " += 0.03;\\n ",
+   "after_tokens": 94,
+   "after_bytes": 451
+  },
+  {
+   "event": "arguments",
+   "fragment": " ctx.fillSty",
+   "after_tokens": 97,
+   "after_bytes": 463
+  },
+  {
+   "event": "arguments",
+   "fragment": "le = \\\"#9DB6",
+   "after_tokens": 100,
+   "after_bytes": 475
+  },
+  {
+   "event": "arguments",
+   "fragment": "CC\\\"; ctx.fi",
+   "after_tokens": 103,
+   "after_bytes": 487
+  },
+  {
+   "event": "arguments",
+   "fragment": "llRect(0, 0,",
+   "after_tokens": 106,
+   "after_bytes": 499
+  },
+  {
+   "event": "arguments",
+   "fragment": " canvas.widt",
+   "after_tokens": 109,
+   "after_bytes": 511
+  },
+  {
+   "event": "arguments",
+   "fragment": "h, canvas.he",
+   "after_tokens": 112,
+   "after_bytes": 523
+  },
+  {
+   "event": "arguments",
+   "fragment": "ight); // ca",
+   "after_tokens": 115,
+   "after_bytes": 535
+  },
+  {
+   "event": "arguments",
+   "fragment": "f\\u00e9 sky\\",
+   "after_tokens": 118,
+   "after_bytes": 547
+  },
+  {
+   "event": "arguments",
+   "fragment": "n  score = M",
+   "after_tokens": 121,
+   "after_bytes": 559
+  },
+  {
+   "event": "arguments",
+   "fragment": "ath.floor(gl",
+   "after_tokens": 124,
+   "after_bytes": 571
+  },
+  {
+   "event": "arguments",
+   "fragment": "ider.x / 10)",
+   "after_tokens": 127,
+   "after_bytes": 583
+  },
+  {
+   "event": "arguments",
+   "fragment": "; hud.textCo",
+   "after_tokens": 130,
+   "after_bytes": 595
+  },
+  {
+   "event": "arguments",
+   "fragment": "ntent = \\\"Di",
+   "after_tokens": 133,
+   "after_bytes": 607
+  },
+  {
+   "event": "arguments",
+   "fragment": "stance: \\\" +",
+   "after_tokens": 136,
+   "after_bytes": 619
+  },
+  {
+   "event": "arguments",
+   "fragment": " score + \\\" ",
+   "after_tokens": 139,
+   "after_bytes": 631
+  },
+  {
+   "event": "arguments",
+   "fragment": "m\\\";\\n  cons",
+   "after_tokens": 142,
+   "after_bytes": 643
+  },
+  {
+   "event": "arguments",
+   "fragment": "t glider = {",
+   "after_tokens": 145,
+   "after_bytes": 655
+  },
+  {
+   "event": "arguments",
+   "fragment": " x: 120, y: ",
+   "after_tokens": 148,
+   "after_bytes": 667
+  },
+  {
+   "event": "arguments",
+   "fragment": "200, vx: 2.4",
+   "after_tokens": 151,
+   "after_bytes": 679
+  },
+  {
+   "event": "arguments",
+   "fragment": ", vy: 0, ban",
+   "after_tokens": 154,
+   "after_bytes": 691
+  },
+  {
+   "event": "arguments",
+   "fragment": "k: 0 }; // h",
+   "after_tokens": 157,
+   "after_bytes": 703
+  },
+  {
+   "event": "arguments",
+   "fragment": "ang glider \\",
+   "after_tokens": 160,
+   "after_bytes": 715
+  },
+  {
+   "event": "arguments",
+   "fragment": "\"state\\\"\\n  ",
+   "after_tokens": 163,
+   "after_bytes": 727
+  },
+  {
+   "event": "arguments",
+   "fragment": "function lif",
+   "after_tokens": 166,
+   "after_bytes": 739
+  },
+  {
+   "event": "arguments",
+   "fragment": "t(x, y) { re",
+   "after_tokens": 169,
+   "after_bytes": 751
+  },
+  {
+   "event": "arguments",
+   "fragment": "turn Math.ma",
+   "after_tokens": 172,
+   "after_bytes": 763
+  },
+  {
+   "event": "arguments",
+   "fragment": "x(0, noise(x",
+   "after_tokens": 175,
+   "after_bytes": 775
+  },
+  {
+   "event": "arguments",
+   "fragment": " * 0.01, y *",
+   "after_tokens": 178,
+   "after_bytes": 787
+  },
+  {
+   "event": "arguments",
+   "fragment": " 0.004) * 3.",
+   "after_tokens": 181,
+   "after_bytes": 799
+  },
+  {
+   "event": "arguments",
+   "fragment": "2 - 0.8); }\\",
+   "after_tokens": 184,
+   "after_bytes": 811
+  },
+  {
+   "event": "arguments",
+   "fragment": "n  if (keys.",
+   "after_tokens": 187,
+   "after_bytes": 823
+  },
+  {
+   "event": "arguments",
+   "fragment": "left) glider",
+   "after_tokens": 190,
+   "after_bytes": 835
+  },
+  {
+   "event": "arguments",
+   "fragment": ".bank -= 0.0",
+   "after_tokens": 193,
+   "after_bytes": 847
+  },
+  {
+   "event": "arguments",
+   "fragment": "3; if (keys.",
+   "after_tokens": 196,
+   "after_bytes": 859
+  },
+  {
+   "event": "arguments",
+   "fragment": "right) glide",
+   "after_tokens": 199,
+   "after_bytes": 871
+  },
+  {
+   "event": "arguments",
+   "fragment": "r.bank += 0.",
+   "after_tokens": 202,
+   "after_bytes": 883
+  },
+  {
+   "event": "arguments",
+   "fragment": "03;\\n  ctx.f",
+   "after_tokens": 205,
+   "after_bytes": 895
+  },
+  {
+   "event": "arguments",
+   "fragment": "illStyle = \\",
+   "after_tokens": 208,
+   "after_bytes": 907
+  },
+  {
+   "event": "arguments",
+   "fragment": "\"#9DB6CC\\\"; ",
+   "after_tokens": 211,
+   "after_bytes": 919
+  },
+  {
+   "event": "arguments",
+   "fragment": "ctx.fillRect",
+   "after_tokens": 214,
+   "after_bytes": 931
+  },
+  {
+   "event": "arguments",
+   "fragment": "(0, 0, canva",
+   "after_tokens": 217,
+   "after_bytes": 943
+  },
+  {
+   "event": "arguments",
+   "fragment": "s.width, can",
+   "after_tokens": 220,
+   "after_bytes": 955
+  },
+  {
+   "event": "arguments",
+   "fragment": "vas.height);",
+   "after_tokens": 223,
+   "after_bytes": 967
+  },
+  {
+   "event": "arguments",
+   "fragment": " // caf\\u00e",
+   "after_tokens": 226,
+   "after_bytes": 979
+  },
+  {
+   "event": "arguments",
+   "fragment": "9 sky\\n  sco",
+   "after_tokens": 229,
+   "after_bytes": 991
+  },
+  {
+   "event": "arguments",
+   "fragment": "re = Math.fl",
+   "after_tokens": 232,
+   "after_bytes": 1003
+  },
+  {
+   "event": "arguments",
+   "fragment": "oor(glider.x",
+   "after_tokens": 235,
+   "after_bytes": 1015
+  },
+  {
+   "event": "arguments",
+   "fragment": " / 10); hud.",
+   "after_tokens": 238,
+   "after_bytes": 1027
+  },
+  {
+   "event": "arguments",
+   "fragment": "textContent ",
+   "after_tokens": 241,
+   "after_bytes": 1039
+  },
+  {
+   "event": "arguments",
+   "fragment": "= \\\"Distance",
+   "after_tokens": 244,
+   "after_bytes": 1051
+  },
+  {
+   "event": "arguments",
+   "fragment": ": \\\" + score",
+   "after_tokens": 247,
+   "after_bytes": 1063
+  },
+  {
+   "event": "arguments",
+   "fragment": " + \\\" m\\\";\\n",
+   "after_tokens": 250,
+   "after_bytes": 1075
+  },
+  {
+   "event": "arguments",
+   "fragment": "  const glid",
+   "after_tokens": 253,
+   "after_bytes": 1087
+  },
+  {
+   "event": "arguments",
+   "fragment": "er = { x: 12",
+   "after_tokens": 256,
+   "after_bytes": 1099
+  },
+  {
+   "event": "arguments",
+   "fragment": "0, y: 200, v",
+   "after_tokens": 259,
+   "after_bytes": 1111
+  },
+  {
+   "event": "arguments",
+   "fragment": "x: 2.4, vy: ",
+   "after_tokens": 262,
+   "after_bytes": 1123
+  },
+  {
+   "event": "arguments",
+   "fragment": "0, bank: 0 }",
+   "after_tokens": 265,
+   "after_bytes": 1135
+  },
+  {
+   "event": "arguments",
+   "fragment": "; // hang gl",
+   "after_tokens": 268,
+   "after_bytes": 1147
+  },
+  {
+   "event": "arguments",
+   "fragment": "ider \\\"state",
+   "after_tokens": 271,
+   "after_bytes": 1159
+  },
+  {
+   "event": "arguments",
+   "fragment": "\\\"\\n  functi",
+   "after_tokens": 274,
+   "after_bytes": 1171
+  },
+  {
+   "event": "arguments",
+   "fragment": "on lift(x, y",
+   "after_tokens": 277,
+   "after_bytes": 1183
+  },
+  {
+   "event": "arguments",
+   "fragment": ") { return M",
+   "after_tokens": 280,
+   "after_bytes": 1195
+  },
+  {
+   "event": "arguments",
+   "fragment": "ath.max(0, n",
+   "after_tokens": 283,
+   "after_bytes": 1207
+  },
+  {
+   "event": "arguments",
+   "fragment": "oise(x * 0.0",
+   "after_tokens": 286,
+   "after_bytes": 1219
+  },
+  {
+   "event": "arguments",
+   "fragment": "1, y * 0.004",
+   "after_tokens": 289,
+   "after_bytes": 1231
+  },
+  {
+   "event": "arguments",
+   "fragment": ") * 3.2 - 0.",
+   "after_tokens": 292,
+   "after_bytes": 1243
+  },
+  {
+   "event": "arguments",
+   "fragment": "8); }\\n  if ",
+   "after_tokens": 295,
+   "after_bytes": 1255
+  },
+  {
+   "event": "arguments",
+   "fragment": "(keys.left) ",
+   "after_tokens": 298,
+   "after_bytes": 1267
+  },
+  {
+   "event": "arguments",
+   "fragment": "glider.bank ",
+   "after_tokens": 301,
+   "after_bytes": 1279
+  },
+  {
+   "event": "arguments",
+   "fragment": "-= 0.03; if ",
+   "after_tokens": 304,
+   "after_bytes": 1291
+  },
+  {
+   "event": "arguments",
+   "fragment": "(keys.right)",
+   "after_tokens": 307,
+   "after_bytes": 1303
+  },
+  {
+   "event": "arguments",
+   "fragment": " glider.bank",
+   "after_tokens": 310,
+   "after_bytes": 1315
+  },
+  {
+   "event": "arguments",
+   "fragment": " += 0.03;\\n ",
+   "after_tokens": 313,
+   "after_bytes": 1327
+  },
+  {
+   "event": "arguments",
+   "fragment": " ctx.fillSty",
+   "after_tokens": 316,
+   "after_bytes": 1339
+  },
+  {
+   "event": "arguments",
+   "fragment": "le = \\\"#9DB6",
+   "after_tokens": 319,
+   "after_bytes": 1351
+  },
+  {
+   "event": "arguments",
+   "fragment": "CC\\\"; ctx.fi",
+   "after_tokens": 322,
+   "after_bytes": 1363
+  },
+  {
+   "event": "arguments",
+   "fragment": "llRect(0, 0,",
+   "after_tokens": 325,
+   "after_bytes": 1375
+  },
+  {
+   "event": "arguments",
+   "fragment": " canvas.widt",
+   "after_tokens": 328,
+   "after_bytes": 1387
+  },
+  {
+   "event": "arguments",
+   "fragment": "h, canvas.he",
+   "after_tokens": 331,
+   "after_bytes": 1399
+  },
+  {
+   "event": "arguments",
+   "fragment": "ight); // ca",
+   "after_tokens": 334,
+   "after_bytes": 1411
+  },
+  {
+   "event": "arguments",
+   "fragment": "f\\u00e9 sky\\",
+   "after_tokens": 337,
+   "after_bytes": 1423
+  },
+  {
+   "event": "arguments",
+   "fragment": "n  score = M",
+   "after_tokens": 340,
+   "after_bytes": 1435
+  },
+  {
+   "event": "arguments",
+   "fragment": "ath.floor(gl",
+   "after_tokens": 343,
+   "after_bytes": 1447
+  },
+  {
+   "event": "arguments",
+   "fragment": "ider.x / 10)",
+   "after_tokens": 346,
+   "after_bytes": 1459
+  },
+  {
+   "event": "arguments",
+   "fragment": "; hud.textCo",
+   "after_tokens": 349,
+   "after_bytes": 1471
+  },
+  {
+   "event": "arguments",
+   "fragment": "ntent = \\\"Di",
+   "after_tokens": 352,
+   "after_bytes": 1483
+  },
+  {
+   "event": "arguments",
+   "fragment": "stance: \\\" +",
+   "after_tokens": 355,
+   "after_bytes": 1495
+  },
+  {
+   "event": "arguments",
+   "fragment": " score + \\\" ",
+   "after_tokens": 358,
+   "after_bytes": 1507
+  },
+  {
+   "event": "arguments",
+   "fragment": "m\\\";\\n  cons",
+   "after_tokens": 361,
+   "after_bytes": 1519
+  },
+  {
+   "event": "arguments",
+   "fragment": "t glider = {",
+   "after_tokens": 364,
+   "after_bytes": 1531
+  },
+  {
+   "event": "arguments",
+   "fragment": " x: 120, y: ",
+   "after_tokens": 367,
+   "after_bytes": 1543
+  },
+  {
+   "event": "arguments",
+   "fragment": "200, vx: 2.4",
+   "after_tokens": 370,
+   "after_bytes": 1555
+  },
+  {
+   "event": "arguments",
+   "fragment": ", vy: 0, ban",
+   "after_tokens": 373,
+   "after_bytes": 1567
+  },
+  {
+   "event": "arguments",
+   "fragment": "k: 0 }; // h",
+   "after_tokens": 376,
+   "after_bytes": 1579
+  },
+  {
+   "event": "arguments",
+   "fragment": "ang glider \\",
+   "after_tokens": 379,
+   "after_bytes": 1591
+  },
+  {
+   "event": "arguments",
+   "fragment": "\"state\\\"\\n  ",
+   "after_tokens": 382,
+   "after_bytes": 1603
+  },
+  {
+   "event": "arguments",
+   "fragment": "function lif",
+   "after_tokens": 385,
+   "after_bytes": 1615
+  },
+  {
+   "event": "arguments",
+   "fragment": "t(x, y) { re",
+   "after_tokens": 388,
+   "after_bytes": 1627
+  },
+  {
+   "event": "arguments",
+   "fragment": "turn Math.ma",
+   "after_tokens": 391,
+   "after_bytes": 1639
+  },
+  {
+   "event": "arguments",
+   "fragment": "x(0, noise(x",
+   "after_tokens": 394,
+   "after_bytes": 1651
+  },
+  {
+   "event": "arguments",
+   "fragment": " * 0.01, y *",
+   "after_tokens": 397,
+   "after_bytes": 1663
+  },
+  {
+   "event": "arguments",
+   "fragment": " 0.004) * 3.",
+   "after_tokens": 400,
+   "after_bytes": 1675
+  },
+  {
+   "event": "arguments",
+   "fragment": "2 - 0.8); }\\",
+   "after_tokens": 403,
+   "after_bytes": 1687
+  },
+  {
+   "event": "arguments",
+   "fragment": "n  if (keys.",
+   "after_tokens": 406,
+   "after_bytes": 1699
+  },
+  {
+   "event": "arguments",
+   "fragment": "left) glider",
+   "after_tokens": 409,
+   "after_bytes": 1711
+  },
+  {
+   "event": "arguments",
+   "fragment": ".bank -= 0.0",
+   "after_tokens": 412,
+   "after_bytes": 1723
+  },
+  {
+   "event": "arguments",
+   "fragment": "3; if (keys.",
+   "after_tokens": 415,
+   "after_bytes": 1735
+  },
+  {
+   "event": "arguments",
+   "fragment": "right) glide",
+   "after_tokens": 418,
+   "after_bytes": 1747
+  },
+  {
+   "event": "arguments",
+   "fragment": "r.bank += 0.",
+   "after_tokens": 421,
+   "after_bytes": 1759
+  },
+  {
+   "event": "arguments",
+   "fragment": "03;\\n  ctx.f",
+   "after_tokens": 424,
+   "after_bytes": 1771
+  },
+  {
+   "event": "arguments",
+   "fragment": "illStyle = \\",
+   "after_tokens": 427,
+   "after_bytes": 1783
+  },
+  {
+   "event": "arguments",
+   "fragment": "\"#9DB6CC\\\"; ",
+   "after_tokens": 430,
+   "after_bytes": 1795
+  },
+  {
+   "event": "arguments",
+   "fragment": "ctx.fillRect",
+   "after_tokens": 433,
+   "after_bytes": 1807
+  },
+  {
+   "event": "arguments",
+   "fragment": "(0, 0, canva",
+   "after_tokens": 436,
+   "after_bytes": 1819
+  },
+  {
+   "event": "arguments",
+   "fragment": "s.width, can",
+   "after_tokens": 439,
+   "after_bytes": 1831
+  },
+  {
+   "event": "arguments",
+   "fragment": "vas.height);",
+   "after_tokens": 442,
+   "after_bytes": 1843
+  },
+  {
+   "event": "arguments",
+   "fragment": " // caf\\u00e",
+   "after_tokens": 445,
+   "after_bytes": 1855
+  },
+  {
+   "event": "arguments",
+   "fragment": "9 sky\\n  sco",
+   "after_tokens": 448,
+   "after_bytes": 1867
+  },
+  {
+   "event": "arguments",
+   "fragment": "re = Math.fl",
+   "after_tokens": 451,
+   "after_bytes": 1879
+  },
+  {
+   "event": "arguments",
+   "fragment": "oor(glider.x",
+   "after_tokens": 454,
+   "after_bytes": 1891
+  },
+  {
+   "event": "arguments",
+   "fragment": " / 10); hud.",
+   "after_tokens": 457,
+   "after_bytes": 1903
+  },
+  {
+   "event": "arguments",
+   "fragment": "textContent ",
+   "after_tokens": 460,
+   "after_bytes": 1915
+  },
+  {
+   "event": "arguments",
+   "fragment": "=",
+   "after_tokens": 461,
+   "after_bytes": 1919
+  },
+  {
+   "event": "arguments",
+   "fragment": "\"",
+   "after_tokens": 462,
+   "after_bytes": 1923
+  },
+  {
+   "event": "arguments",
+   "fragment": ",\"old\":\"",
+   "after_tokens": 464,
+   "after_bytes": 1931
+  },
+  {
+   "event": "arguments",
+   "fragment": "  const glid",
+   "after_tokens": 467,
+   "after_bytes": 1943
+  },
+  {
+   "event": "arguments",
+   "fragment": "er = { x: 12",
+   "after_tokens": 470,
+   "after_bytes": 1955
+  },
+  {
+   "event": "arguments",
+   "fragment": "0, y: 200, v",
+   "after_tokens": 473,
+   "after_bytes": 1967
+  },
+  {
+   "event": "arguments",
+   "fragment": "x: 2.4, vy: ",
+   "after_tokens": 476,
+   "after_bytes": 1979
+  },
+  {
+   "event": "arguments",
+   "fragment": "0, bank: 0 }",
+   "after_tokens": 479,
+   "after_bytes": 1991
+  },
+  {
+   "event": "arguments",
+   "fragment": "; // hang gl",
+   "after_tokens": 482,
+   "after_bytes": 2003
+  },
+  {
+   "event": "arguments",
+   "fragment": "ider \\\"state",
+   "after_tokens": 485,
+   "after_bytes": 2015
+  },
+  {
+   "event": "arguments",
+   "fragment": "\\\"\\n  functi",
+   "after_tokens": 488,
+   "after_bytes": 2027
+  },
+  {
+   "event": "arguments",
+   "fragment": "on lift(x, y",
+   "after_tokens": 491,
+   "after_bytes": 2039
+  },
+  {
+   "event": "arguments",
+   "fragment": ") { return M",
+   "after_tokens": 494,
+   "after_bytes": 2051
+  },
+  {
+   "event": "arguments",
+   "fragment": "ath.max(0, n",
+   "after_tokens": 497,
+   "after_bytes": 2063
+  },
+  {
+   "event": "arguments",
+   "fragment": "oise(x * 0.0",
+   "after_tokens": 500,
+   "after_bytes": 2075
+  },
+  {
+   "event": "arguments",
+   "fragment": "1, y * 0.004",
+   "after_tokens": 503,
+   "after_bytes": 2087
+  },
+  {
+   "event": "arguments",
+   "fragment": ") * 3.2 - 0.",
+   "after_tokens": 506,
+   "after_bytes": 2099
+  },
+  {
+   "event": "arguments",
+   "fragment": "8); }\\n  if ",
+   "after_tokens": 509,
+   "after_bytes": 2111
+  },
+  {
+   "event": "arguments",
+   "fragment": "(keys.left) ",
+   "after_tokens": 512,
+   "after_bytes": 2123
+  },
+  {
+   "event": "arguments",
+   "fragment": "glider.bank ",
+   "after_tokens": 515,
+   "after_bytes": 2135
+  },
+  {
+   "event": "arguments",
+   "fragment": "-= 0.03; if ",
+   "after_tokens": 518,
+   "after_bytes": 2147
+  },
+  {
+   "event": "arguments",
+   "fragment": "(keys.right)",
+   "after_tokens": 521,
+   "after_bytes": 2159
+  },
+  {
+   "event": "arguments",
+   "fragment": " glider.bank",
+   "after_tokens": 524,
+   "after_bytes": 2171
+  },
+  {
+   "event": "arguments",
+   "fragment": " += 0.03;\\n ",
+   "after_tokens": 527,
+   "after_bytes": 2183
+  },
+  {
+   "event": "arguments",
+   "fragment": " ctx.fillSty",
+   "after_tokens": 530,
+   "after_bytes": 2195
+  },
+  {
+   "event": "arguments",
+   "fragment": "le = \\\"#9DB6",
+   "after_tokens": 533,
+   "after_bytes": 2207
+  },
+  {
+   "event": "arguments",
+   "fragment": "CC\\\"; ctx.fi",
+   "after_tokens": 536,
+   "after_bytes": 2219
+  },
+  {
+   "event": "arguments",
+   "fragment": "llRect(0, 0,",
+   "after_tokens": 539,
+   "after_bytes": 2231
+  },
+  {
+   "event": "arguments",
+   "fragment": " canvas.widt",
+   "after_tokens": 542,
+   "after_bytes": 2243
+  },
+  {
+   "event": "arguments",
+   "fragment": "h, canvas.he",
+   "after_tokens": 545,
+   "after_bytes": 2255
+  },
+  {
+   "event": "arguments",
+   "fragment": "ight); // ca",
+   "after_tokens": 548,
+   "after_bytes": 2267
+  },
+  {
+   "event": "arguments",
+   "fragment": "f\\u00e9 sky\\",
+   "after_tokens": 551,
+   "after_bytes": 2279
+  },
+  {
+   "event": "arguments",
+   "fragment": "n  score = M",
+   "after_tokens": 554,
+   "after_bytes": 2291
+  },
+  {
+   "event": "arguments",
+   "fragment": "ath.floor(gl",
+   "after_tokens": 557,
+   "after_bytes": 2303
+  },
+  {
+   "event": "arguments",
+   "fragment": "ider.x / 10)",
+   "after_tokens": 560,
+   "after_bytes": 2315
+  },
+  {
+   "event": "arguments",
+   "fragment": "; hud.textCo",
+   "after_tokens": 563,
+   "after_bytes": 2327
+  },
+  {
+   "event": "arguments",
+   "fragment": "ntent = \\\"Di",
+   "after_tokens": 566,
+   "after_bytes": 2339
+  },
+  {
+   "event": "arguments",
+   "fragment": "stance: \\\" +",
+   "after_tokens": 569,
+   "after_bytes": 2351
+  },
+  {
+   "event": "arguments",
+   "fragment": " score + \\\" ",
+   "after_tokens": 572,
+   "after_bytes": 2363
+  },
+  {
+   "event": "arguments",
+   "fragment": "m\\\";\\n  cons",
+   "after_tokens": 575,
+   "after_bytes": 2375
+  },
+  {
+   "event": "arguments",
+   "fragment": "t glider = {",
+   "after_tokens": 578,
+   "after_bytes": 2387
+  },
+  {
+   "event": "arguments",
+   "fragment": " x: 120, y: ",
+   "after_tokens": 581,
+   "after_bytes": 2399
+  },
+  {
+   "event": "arguments",
+   "fragment": "200, vx: 2.4",
+   "after_tokens": 584,
+   "after_bytes": 2411
+  },
+  {
+   "event": "arguments",
+   "fragment": ", vy: 0, ban",
+   "after_tokens": 587,
+   "after_bytes": 2423
+  },
+  {
+   "event": "arguments",
+   "fragment": "k: 0 }; // h",
+   "after_tokens": 590,
+   "after_bytes": 2435
+  },
+  {
+   "event": "arguments",
+   "fragment": "ang glider \\",
+   "after_tokens": 593,
+   "after_bytes": 2447
+  },
+  {
+   "event": "arguments",
+   "fragment": "\"state\\\"\\n  ",
+   "after_tokens": 596,
+   "after_bytes": 2459
+  },
+  {
+   "event": "arguments",
+   "fragment": "function lif",
+   "after_tokens": 599,
+   "after_bytes": 2471
+  },
+  {
+   "event": "arguments",
+   "fragment": "t(x, y) { re",
+   "after_tokens": 602,
+   "after_bytes": 2483
+  },
+  {
+   "event": "arguments",
+   "fragment": "turn Math.ma",
+   "after_tokens": 605,
+   "after_bytes": 2495
+  },
+  {
+   "event": "arguments",
+   "fragment": "x(0, noise(x",
+   "after_tokens": 608,
+   "after_bytes": 2507
+  },
+  {
+   "event": "arguments",
+   "fragment": " * 0.01, y *",
+   "after_tokens": 611,
+   "after_bytes": 2519
+  },
+  {
+   "event": "arguments",
+   "fragment": " 0.004) * 3.",
+   "after_tokens": 614,
+   "after_bytes": 2531
+  },
+  {
+   "event": "arguments",
+   "fragment": "2 - 0.8); }\\",
+   "after_tokens": 617,
+   "after_bytes": 2543
+  },
+  {
+   "event": "arguments",
+   "fragment": "n  if (keys.",
+   "after_tokens": 620,
+   "after_bytes": 2555
+  },
+  {
+   "event": "arguments",
+   "fragment": "left) glider",
+   "after_tokens": 623,
+   "after_bytes": 2567
+  },
+  {
+   "event": "arguments",
+   "fragment": ".bank -= 0.0",
+   "after_tokens": 626,
+   "after_bytes": 2579
+  },
+  {
+   "event": "arguments",
+   "fragment": "3; if (keys.",
+   "after_tokens": 629,
+   "after_bytes": 2591
+  },
+  {
+   "event": "arguments",
+   "fragment": "right) glide",
+   "after_tokens": 632,
+   "after_bytes": 2603
+  },
+  {
+   "event": "arguments",
+   "fragment": "r.bank += 0.",
+   "after_tokens": 635,
+   "after_bytes": 2615
+  },
+  {
+   "event": "arguments",
+   "fragment": "03;\\n  ctx.f",
+   "after_tokens": 638,
+   "after_bytes": 2627
+  },
+  {
+   "event": "arguments",
+   "fragment": "illStyle = \\",
+   "after_tokens": 641,
+   "after_bytes": 2639
+  },
+  {
+   "event": "arguments",
+   "fragment": "\"#9DB6CC\\\"; ",
+   "after_tokens": 644,
+   "after_bytes": 2651
+  },
+  {
+   "event": "arguments",
+   "fragment": "ctx.fillRect",
+   "after_tokens": 647,
+   "after_bytes": 2663
+  },
+  {
+   "event": "arguments",
+   "fragment": "(0, 0, canva",
+   "after_tokens": 650,
+   "after_bytes": 2675
+  },
+  {
+   "event": "arguments",
+   "fragment": "s.width, can",
+   "after_tokens": 653,
+   "after_bytes": 2687
+  },
+  {
+   "event": "arguments",
+   "fragment": "vas.height);",
+   "after_tokens": 656,
+   "after_bytes": 2699
+  },
+  {
+   "event": "arguments",
+   "fragment": " // caf\\u00e",
+   "after_tokens": 659,
+   "after_bytes": 2711
+  },
+  {
+   "event": "arguments",
+   "fragment": "9 sky\\n  sco",
+   "after_tokens": 662,
+   "after_bytes": 2723
+  },
+  {
+   "event": "arguments",
+   "fragment": "re = Math.fl",
+   "after_tokens": 665,
+   "after_bytes": 2735
+  },
+  {
+   "event": "arguments",
+   "fragment": "oor(glider.x",
+   "after_tokens": 668,
+   "after_bytes": 2747
+  },
+  {
+   "event": "arguments",
+   "fragment": " / 10); hud.",
+   "after_tokens": 671,
+   "after_bytes": 2759
+  },
+  {
+   "event": "arguments",
+   "fragment": "textContent ",
+   "after_tokens": 674,
+   "after_bytes": 2771
+  },
+  {
+   "event": "arguments",
+   "fragment": "= \\\"Distance",
+   "after_tokens": 677,
+   "after_bytes": 2783
+  },
+  {
+   "event": "arguments",
+   "fragment": ": \\\" + score",
+   "after_tokens": 680,
+   "after_bytes": 2795
+  },
+  {
+   "event": "arguments",
+   "fragment": " + \\\" m\\\";\\n",
+   "after_tokens": 683,
+   "after_bytes": 2807
+  },
+  {
+   "event": "arguments",
+   "fragment": "  const glid",
+   "after_tokens": 686,
+   "after_bytes": 2819
+  },
+  {
+   "event": "arguments",
+   "fragment": "er = { x: 12",
+   "after_tokens": 689,
+   "after_bytes": 2831
+  },
+  {
+   "event": "arguments",
+   "fragment": "0, y: 200, v",
+   "after_tokens": 692,
+   "after_bytes": 2843
+  },
+  {
+   "event": "arguments",
+   "fragment": "x: 2.4, vy: ",
+   "after_tokens": 695,
+   "after_bytes": 2855
+  },
+  {
+   "event": "arguments",
+   "fragment": "0, bank: 0 }",
+   "after_tokens": 698,
+   "after_bytes": 2867
+  },
+  {
+   "event": "arguments",
+   "fragment": "; // hang gl",
+   "after_tokens": 701,
+   "after_bytes": 2879
+  },
+  {
+   "event": "arguments",
+   "fragment": "ider \\\"state",
+   "after_tokens": 704,
+   "after_bytes": 2891
+  },
+  {
+   "event": "arguments",
+   "fragment": "\\\"\\n  functi",
+   "after_tokens": 707,
+   "after_bytes": 2903
+  },
+  {
+   "event": "arguments",
+   "fragment": "on lift(x, y",
+   "after_tokens": 710,
+   "after_bytes": 2915
+  },
+  {
+   "event": "arguments",
+   "fragment": ") { return M",
+   "after_tokens": 713,
+   "after_bytes": 2927
+  },
+  {
+   "event": "arguments",
+   "fragment": "ath.max(0, n",
+   "after_tokens": 716,
+   "after_bytes": 2939
+  },
+  {
+   "event": "arguments",
+   "fragment": "oise(x * 0.0",
+   "after_tokens": 719,
+   "after_bytes": 2951
+  },
+  {
+   "event": "arguments",
+   "fragment": "1, y * 0.004",
+   "after_tokens": 722,
+   "after_bytes": 2963
+  },
+  {
+   "event": "arguments",
+   "fragment": ") * 3.2 - 0.",
+   "after_tokens": 725,
+   "after_bytes": 2975
+  },
+  {
+   "event": "arguments",
+   "fragment": "8); }\\n  if ",
+   "after_tokens": 728,
+   "after_bytes": 2987
+  },
+  {
+   "event": "arguments",
+   "fragment": "(keys.left) ",
+   "after_tokens": 731,
+   "after_bytes": 2999
+  },
+  {
+   "event": "arguments",
+   "fragment": "glider.bank ",
+   "after_tokens": 734,
+   "after_bytes": 3011
+  },
+  {
+   "event": "arguments",
+   "fragment": "-= 0.03; if ",
+   "after_tokens": 737,
+   "after_bytes": 3023
+  },
+  {
+   "event": "arguments",
+   "fragment": "(keys.right)",
+   "after_tokens": 740,
+   "after_bytes": 3035
+  },
+  {
+   "event": "arguments",
+   "fragment": " glider.bank",
+   "after_tokens": 743,
+   "after_bytes": 3047
+  },
+  {
+   "event": "arguments",
+   "fragment": " += 0.03;\\n ",
+   "after_tokens": 746,
+   "after_bytes": 3059
+  },
+  {
+   "event": "arguments",
+   "fragment": " ctx.fillSty",
+   "after_tokens": 749,
+   "after_bytes": 3071
+  },
+  {
+   "event": "arguments",
+   "fragment": "le = \\\"#9DB6",
+   "after_tokens": 752,
+   "after_bytes": 3083
+  },
+  {
+   "event": "arguments",
+   "fragment": "CC\\\"; ctx.fi",
+   "after_tokens": 755,
+   "after_bytes": 3095
+  },
+  {
+   "event": "arguments",
+   "fragment": "llRect(0, 0,",
+   "after_tokens": 758,
+   "after_bytes": 3107
+  },
+  {
+   "event": "arguments",
+   "fragment": " canvas.widt",
+   "after_tokens": 761,
+   "after_bytes": 3119
+  },
+  {
+   "event": "arguments",
+   "fragment": "h, canvas.he",
+   "after_tokens": 764,
+   "after_bytes": 3131
+  },
+  {
+   "event": "arguments",
+   "fragment": "ight); // ca",
+   "after_tokens": 767,
+   "after_bytes": 3143
+  },
+  {
+   "event": "arguments",
+   "fragment": "f\\u00e9 sky\\",
+   "after_tokens": 770,
+   "after_bytes": 3155
+  },
+  {
+   "event": "arguments",
+   "fragment": "n  score = M",
+   "after_tokens": 773,
+   "after_bytes": 3167
+  },
+  {
+   "event": "arguments",
+   "fragment": "ath.floor(gl",
+   "after_tokens": 776,
+   "after_bytes": 3179
+  },
+  {
+   "event": "arguments",
+   "fragment": "ider.x / 10)",
+   "after_tokens": 779,
+   "after_bytes": 3191
+  },
+  {
+   "event": "arguments",
+   "fragment": "; hud.textCo",
+   "after_tokens": 782,
+   "after_bytes": 3203
+  },
+  {
+   "event": "arguments",
+   "fragment": "ntent = \\\"Di",
+   "after_tokens": 785,
+   "after_bytes": 3215
+  },
+  {
+   "event": "arguments",
+   "fragment": "stance: \\\" +",
+   "after_tokens": 788,
+   "after_bytes": 3227
+  },
+  {
+   "event": "arguments",
+   "fragment": " score + \\\" ",
+   "after_tokens": 791,
+   "after_bytes": 3239
+  },
+  {
+   "event": "arguments",
+   "fragment": "m\\\";\\n  cons",
+   "after_tokens": 794,
+   "after_bytes": 3251
+  },
+  {
+   "event": "arguments",
+   "fragment": "t glider = {",
+   "after_tokens": 797,
+   "after_bytes": 3263
+  },
+  {
+   "event": "arguments",
+   "fragment": " x: 120, y: ",
+   "after_tokens": 800,
+   "after_bytes": 3275
+  },
+  {
+   "event": "arguments",
+   "fragment": "200, vx: 2.4",
+   "after_tokens": 803,
+   "after_bytes": 3287
+  },
+  {
+   "event": "arguments",
+   "fragment": ", vy: 0, ban",
+   "after_tokens": 806,
+   "after_bytes": 3299
+  },
+  {
+   "event": "arguments",
+   "fragment": "k: 0 }; // h",
+   "after_tokens": 809,
+   "after_bytes": 3311
+  },
+  {
+   "event": "arguments",
+   "fragment": "ang glider \\",
+   "after_tokens": 812,
+   "after_bytes": 3323
+  },
+  {
+   "event": "arguments",
+   "fragment": "\"state\\\"\\n  ",
+   "after_tokens": 815,
+   "after_bytes": 3335
+  },
+  {
+   "event": "arguments",
+   "fragment": "function lif",
+   "after_tokens": 818,
+   "after_bytes": 3347
+  },
+  {
+   "event": "arguments",
+   "fragment": "t(x, y) { re",
+   "after_tokens": 821,
+   "after_bytes": 3359
+  },
+  {
+   "event": "arguments",
+   "fragment": "turn Math.ma",
+   "after_tokens": 824,
+   "after_bytes": 3371
+  },
+  {
+   "event": "arguments",
+   "fragment": "x(0, noise(x",
+   "after_tokens": 827,
+   "after_bytes": 3383
+  },
+  {
+   "event": "arguments",
+   "fragment": " * 0.01, y *",
+   "after_tokens": 830,
+   "after_bytes": 3395
+  },
+  {
+   "event": "arguments",
+   "fragment": " 0.004) * 3.",
+   "after_tokens": 833,
+   "after_bytes": 3407
+  },
+  {
+   "event": "arguments",
+   "fragment": "2 - 0.8); }\\",
+   "after_tokens": 836,
+   "after_bytes": 3419
+  },
+  {
+   "event": "arguments",
+   "fragment": "n  if (keys.",
+   "after_tokens": 839,
+   "after_bytes": 3431
+  },
+  {
+   "event": "arguments",
+   "fragment": "left) glider",
+   "after_tokens": 842,
+   "after_bytes": 3443
+  },
+  {
+   "event": "arguments",
+   "fragment": ".bank -= 0.0",
+   "after_tokens": 845,
+   "after_bytes": 3455
+  },
+  {
+   "event": "arguments",
+   "fragment": "3; if (keys.",
+   "after_tokens": 848,
+   "after_bytes": 3467
+  },
+  {
+   "event": "arguments",
+   "fragment": "right) glide",
+   "after_tokens": 851,
+   "after_bytes": 3479
+  },
+  {
+   "event": "arguments",
+   "fragment": "r.bank += 0.",
+   "after_tokens": 854,
+   "after_bytes": 3491
+  },
+  {
+   "event": "arguments",
+   "fragment": "03;\\n  ctx.f",
+   "after_tokens": 857,
+   "after_bytes": 3503
+  },
+  {
+   "event": "arguments",
+   "fragment": "illStyle = \\",
+   "after_tokens": 860,
+   "after_bytes": 3515
+  },
+  {
+   "event": "arguments",
+   "fragment": "\"#9DB6CC\\\"; ",
+   "after_tokens": 863,
+   "after_bytes": 3527
+  },
+  {
+   "event": "arguments",
+   "fragment": "ctx.fillRect",
+   "after_tokens": 866,
+   "after_bytes": 3539
+  },
+  {
+   "event": "arguments",
+   "fragment": "(0, 0, canva",
+   "after_tokens": 869,
+   "after_bytes": 3551
+  },
+  {
+   "event": "arguments",
+   "fragment": "s.width, can",
+   "after_tokens": 872,
+   "after_bytes": 3563
+  },
+  {
+   "event": "arguments",
+   "fragment": "vas.height);",
+   "after_tokens": 875,
+   "after_bytes": 3575
+  },
+  {
+   "event": "arguments",
+   "fragment": " // caf\\u00e",
+   "after_tokens": 878,
+   "after_bytes": 3587
+  },
+  {
+   "event": "arguments",
+   "fragment": "9 sky\\n  sco",
+   "after_tokens": 881,
+   "after_bytes": 3599
+  },
+  {
+   "event": "arguments",
+   "fragment": "re = Math.fl",
+   "after_tokens": 884,
+   "after_bytes": 3611
+  },
+  {
+   "event": "arguments",
+   "fragment": "oor(glider.x",
+   "after_tokens": 887,
+   "after_bytes": 3623
+  },
+  {
+   "event": "arguments",
+   "fragment": " / 10); hud.",
+   "after_tokens": 890,
+   "after_bytes": 3635
+  },
+  {
+   "event": "arguments",
+   "fragment": "textContent ",
+   "after_tokens": 893,
+   "after_bytes": 3647
+  },
+  {
+   "event": "arguments",
+   "fragment": "=",
+   "after_tokens": 894,
+   "after_bytes": 3651
+  },
+  {
+   "event": "arguments",
+   "fragment": "\"",
+   "after_tokens": 895,
+   "after_bytes": 3655
+  }
+ ]
+}

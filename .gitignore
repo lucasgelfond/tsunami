@@ -6,3 +6,9 @@ node_modules
 .DS_Store
 *.tsu
 *.gguf
+/ios/.build
+/ios/demo
+/ios/bridge/target
+/ios/client/.build
+/ios/client/*.xcodeproj
+/ios/site/.wrangler

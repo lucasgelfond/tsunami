@@ -1,0 +1,2297 @@
+{
+  "declared_order": [
+    "action",
+    "name",
+    "text",
+    "old"
+  ],
+  "family": "qwen4",
+  "pieces": [
+    {
+      "after_bytes": 75,
+      "after_tokens": 18,
+      "event": "start",
+      "name": "files"
+    },
+    {
+      "after_bytes": 75,
+      "after_tokens": 18,
+      "event": "arguments",
+      "fragment": "{"
+    },
+    {
+      "after_bytes": 93,
+      "after_tokens": 22,
+      "event": "arguments",
+      "fragment": "\"action\":\""
+    },
+    {
+      "after_bytes": 97,
+      "after_tokens": 23,
+      "event": "arguments",
+      "fragment": "writ"
+    },
+    {
+      "after_bytes": 100,
+      "after_tokens": 24,
+      "event": "arguments",
+      "fragment": "e"
+    },
+    {
+      "after_bytes": 112,
+      "after_tokens": 27,
+      "event": "arguments",
+      "fragment": "\""
+    },
+    {
+      "after_bytes": 129,
+      "after_tokens": 31,
+      "event": "arguments",
+      "fragment": ",\"name\":\""
+    },
+    {
+      "after_bytes": 132,
+      "after_tokens": 32,
+      "event": "arguments",
+      "fragment": "not"
+    },
+    {
+      "after_bytes": 137,
+      "after_tokens": 33,
+      "event": "arguments",
+      "fragment": "es.md"
+    },
+    {
+      "after_bytes": 154,
+      "after_tokens": 37,
+      "event": "arguments",
+      "fragment": "\""
+    },
+    {
+      "after_bytes": 168,
+      "after_tokens": 40,
+      "event": "arguments",
+      "fragment": ",\"text\":\""
+    },
+    {
+      "after_bytes": 172,
+      "after_tokens": 41,
+      "event": "arguments",
+      "fragment": "Line"
+    },
+    {
+      "after_bytes": 175,
+      "after_tokens": 42,
+      "event": "arguments",
+      "fragment": " 1:"
+    },
+    {
+      "after_bytes": 179,
+      "after_tokens": 43,
+      "event": "arguments",
+      "fragment": " \\\"qu"
+    },
+    {
+      "after_bytes": 182,
+      "after_tokens": 44,
+      "event": "arguments",
+      "fragment": "ote"
+    },
+    {
+      "after_bytes": 187,
+      "after_tokens": 45,
+      "event": "arguments",
+      "fragment": "d\\\" \\\\ "
+    },
+    {
+      "after_bytes": 193,
+      "after_tokens": 46,
+      "event": "arguments",
+      "fragment": "back, "
+    },
+    {
+      "after_bytes": 197,
+      "after_tokens": 47,
+      "event": "arguments",
+      "fragment": "caf"
+    },
+    {
+      "after_bytes": 200,
+      "after_tokens": 48,
+      "event": "arguments",
+      "fragment": "é, "
+    },
+    {
+      "after_bytes": 204,
+      "after_tokens": 49,
+      "event": "arguments",
+      "fragment": "and "
+    },
+    {
+      "after_bytes": 207,
+      "after_tokens": 50,
+      "event": "arguments",
+      "fragment": "som"
+    },
+    {
+      "after_bytes": 212,
+      "after_tokens": 51,
+      "event": "arguments",
+      "fragment": "e mor"
+    },
+    {
+      "after_bytes": 218,
+      "after_tokens": 52,
+      "event": "arguments",
+      "fragment": "e word"
+    },
+    {
+      "after_bytes": 222,
+      "after_tokens": 53,
+      "event": "arguments",
+      "fragment": "s to"
+    },
+    {
+      "after_bytes": 225,
+      "after_tokens": 54,
+      "event": "arguments",
+      "fragment": " fi"
+    },
+    {
+      "after_bytes": 229,
+      "after_tokens": 55,
+      "event": "arguments",
+      "fragment": "ll i"
+    },
+    {
+      "after_bytes": 232,
+      "after_tokens": 56,
+      "event": "arguments",
+      "fragment": "t\\nL"
+    },
+    {
+      "after_bytes": 237,
+      "after_tokens": 57,
+      "event": "arguments",
+      "fragment": "ine 2"
+    },
+    {
+      "after_bytes": 243,
+      "after_tokens": 58,
+      "event": "arguments",
+      "fragment": ": \\\"quo"
+    },
+    {
+      "after_bytes": 247,
+      "after_tokens": 59,
+      "event": "arguments",
+      "fragment": "ted\\\""
+    },
+    {
+      "after_bytes": 250,
+      "after_tokens": 60,
+      "event": "arguments",
+      "fragment": " \\\\ "
+    },
+    {
+      "after_bytes": 254,
+      "after_tokens": 61,
+      "event": "arguments",
+      "fragment": "back"
+    },
+    {
+      "after_bytes": 257,
+      "after_tokens": 62,
+      "event": "arguments",
+      "fragment": ", c"
+    },
+    {
+      "after_bytes": 262,
+      "after_tokens": 63,
+      "event": "arguments",
+      "fragment": "afé,"
+    },
+    {
+      "after_bytes": 268,
+      "after_tokens": 64,
+      "event": "arguments",
+      "fragment": " and s"
+    },
+    {
+      "after_bytes": 272,
+      "after_tokens": 65,
+      "event": "arguments",
+      "fragment": "ome "
+    },
+    {
+      "after_bytes": 275,
+      "after_tokens": 66,
+      "event": "arguments",
+      "fragment": "mor"
+    },
+    {
+      "after_bytes": 279,
+      "after_tokens": 67,
+      "event": "arguments",
+      "fragment": "e wo"
+    },
+    {
+      "after_bytes": 282,
+      "after_tokens": 68,
+      "event": "arguments",
+      "fragment": "rds"
+    },
+    {
+      "after_bytes": 287,
+      "after_tokens": 69,
+      "event": "arguments",
+      "fragment": " to f"
+    },
+    {
+      "after_bytes": 293,
+      "after_tokens": 70,
+      "event": "arguments",
+      "fragment": "ill it"
+    },
+    {
+      "after_bytes": 297,
+      "after_tokens": 71,
+      "event": "arguments",
+      "fragment": "\\nLin"
+    },
+    {
+      "after_bytes": 300,
+      "after_tokens": 72,
+      "event": "arguments",
+      "fragment": "e 3"
+    },
+    {
+      "after_bytes": 304,
+      "after_tokens": 73,
+      "event": "arguments",
+      "fragment": ": \\\"q"
+    },
+    {
+      "after_bytes": 307,
+      "after_tokens": 74,
+      "event": "arguments",
+      "fragment": "uot"
+    },
+    {
+      "after_bytes": 312,
+      "after_tokens": 75,
+      "event": "arguments",
+      "fragment": "ed\\\" \\\\"
+    },
+    {
+      "after_bytes": 318,
+      "after_tokens": 76,
+      "event": "arguments",
+      "fragment": " back,"
+    },
+    {
+      "after_bytes": 322,
+      "after_tokens": 77,
+      "event": "arguments",
+      "fragment": " caf"
+    },
+    {
+      "after_bytes": 325,
+      "after_tokens": 78,
+      "event": "arguments",
+      "fragment": "é,"
+    },
+    {
+      "after_bytes": 329,
+      "after_tokens": 79,
+      "event": "arguments",
+      "fragment": " and"
+    },
+    {
+      "after_bytes": 332,
+      "after_tokens": 80,
+      "event": "arguments",
+      "fragment": " so"
+    },
+    {
+      "after_bytes": 337,
+      "after_tokens": 81,
+      "event": "arguments",
+      "fragment": "me mo"
+    },
+    {
+      "after_bytes": 343,
+      "after_tokens": 82,
+      "event": "arguments",
+      "fragment": "re wor"
+    },
+    {
+      "after_bytes": 347,
+      "after_tokens": 83,
+      "event": "arguments",
+      "fragment": "ds t"
+    },
+    {
+      "after_bytes": 350,
+      "after_tokens": 84,
+      "event": "arguments",
+      "fragment": "o f"
+    },
+    {
+      "after_bytes": 354,
+      "after_tokens": 85,
+      "event": "arguments",
+      "fragment": "ill "
+    },
+    {
+      "after_bytes": 357,
+      "after_tokens": 86,
+      "event": "arguments",
+      "fragment": "it"
+    },
+    {
+      "after_bytes": 362,
+      "after_tokens": 87,
+      "event": "arguments",
+      "fragment": "\\nLine "
+    },
+    {
+      "after_bytes": 368,
+      "after_tokens": 88,
+      "event": "arguments",
+      "fragment": "4: \\\"qu"
+    },
+    {
+      "after_bytes": 372,
+      "after_tokens": 89,
+      "event": "arguments",
+      "fragment": "oted"
+    },
+    {
+      "after_bytes": 375,
+      "after_tokens": 90,
+      "event": "arguments",
+      "fragment": "\\\" \\\\"
+    },
+    {
+      "after_bytes": 379,
+      "after_tokens": 91,
+      "event": "arguments",
+      "fragment": " bac"
+    },
+    {
+      "after_bytes": 382,
+      "after_tokens": 92,
+      "event": "arguments",
+      "fragment": "k, "
+    },
+    {
+      "after_bytes": 387,
+      "after_tokens": 93,
+      "event": "arguments",
+      "fragment": "café"
+    },
+    {
+      "after_bytes": 393,
+      "after_tokens": 94,
+      "event": "arguments",
+      "fragment": ", and "
+    },
+    {
+      "after_bytes": 397,
+      "after_tokens": 95,
+      "event": "arguments",
+      "fragment": "some"
+    },
+    {
+      "after_bytes": 400,
+      "after_tokens": 96,
+      "event": "arguments",
+      "fragment": " mo"
+    },
+    {
+      "after_bytes": 404,
+      "after_tokens": 97,
+      "event": "arguments",
+      "fragment": "re w"
+    },
+    {
+      "after_bytes": 407,
+      "after_tokens": 98,
+      "event": "arguments",
+      "fragment": "ord"
+    },
+    {
+      "after_bytes": 412,
+      "after_tokens": 99,
+      "event": "arguments",
+      "fragment": "s to "
+    },
+    {
+      "after_bytes": 418,
+      "after_tokens": 100,
+      "event": "arguments",
+      "fragment": "fill i"
+    },
+    {
+      "after_bytes": 422,
+      "after_tokens": 101,
+      "event": "arguments",
+      "fragment": "t\\nLi"
+    },
+    {
+      "after_bytes": 425,
+      "after_tokens": 102,
+      "event": "arguments",
+      "fragment": "ne "
+    },
+    {
+      "after_bytes": 429,
+      "after_tokens": 103,
+      "event": "arguments",
+      "fragment": "5: \\\""
+    },
+    {
+      "after_bytes": 432,
+      "after_tokens": 104,
+      "event": "arguments",
+      "fragment": "quo"
+    },
+    {
+      "after_bytes": 437,
+      "after_tokens": 105,
+      "event": "arguments",
+      "fragment": "ted\\\" "
+    },
+    {
+      "after_bytes": 443,
+      "after_tokens": 106,
+      "event": "arguments",
+      "fragment": "\\\\ back"
+    },
+    {
+      "after_bytes": 447,
+      "after_tokens": 107,
+      "event": "arguments",
+      "fragment": ", ca"
+    },
+    {
+      "after_bytes": 450,
+      "after_tokens": 108,
+      "event": "arguments",
+      "fragment": "fé"
+    },
+    {
+      "after_bytes": 454,
+      "after_tokens": 109,
+      "event": "arguments",
+      "fragment": ", an"
+    },
+    {
+      "after_bytes": 457,
+      "after_tokens": 110,
+      "event": "arguments",
+      "fragment": "d s"
+    },
+    {
+      "after_bytes": 462,
+      "after_tokens": 111,
+      "event": "arguments",
+      "fragment": "ome m"
+    },
+    {
+      "after_bytes": 468,
+      "after_tokens": 112,
+      "event": "arguments",
+      "fragment": "ore wo"
+    },
+    {
+      "after_bytes": 472,
+      "after_tokens": 113,
+      "event": "arguments",
+      "fragment": "rds "
+    },
+    {
+      "after_bytes": 475,
+      "after_tokens": 114,
+      "event": "arguments",
+      "fragment": "to "
+    },
+    {
+      "after_bytes": 479,
+      "after_tokens": 115,
+      "event": "arguments",
+      "fragment": "fill"
+    },
+    {
+      "after_bytes": 482,
+      "after_tokens": 116,
+      "event": "arguments",
+      "fragment": " it"
+    },
+    {
+      "after_bytes": 487,
+      "after_tokens": 117,
+      "event": "arguments",
+      "fragment": "\\nLine"
+    },
+    {
+      "after_bytes": 493,
+      "after_tokens": 118,
+      "event": "arguments",
+      "fragment": " 6: \\\"q"
+    },
+    {
+      "after_bytes": 497,
+      "after_tokens": 119,
+      "event": "arguments",
+      "fragment": "uote"
+    },
+    {
+      "after_bytes": 500,
+      "after_tokens": 120,
+      "event": "arguments",
+      "fragment": "d\\\" "
+    },
+    {
+      "after_bytes": 504,
+      "after_tokens": 121,
+      "event": "arguments",
+      "fragment": "\\\\ ba"
+    },
+    {
+      "after_bytes": 507,
+      "after_tokens": 122,
+      "event": "arguments",
+      "fragment": "ck,"
+    },
+    {
+      "after_bytes": 512,
+      "after_tokens": 123,
+      "event": "arguments",
+      "fragment": " caf"
+    },
+    {
+      "after_bytes": 518,
+      "after_tokens": 124,
+      "event": "arguments",
+      "fragment": "é, and"
+    },
+    {
+      "after_bytes": 522,
+      "after_tokens": 125,
+      "event": "arguments",
+      "fragment": " som"
+    },
+    {
+      "after_bytes": 525,
+      "after_tokens": 126,
+      "event": "arguments",
+      "fragment": "e m"
+    },
+    {
+      "after_bytes": 529,
+      "after_tokens": 127,
+      "event": "arguments",
+      "fragment": "ore "
+    },
+    {
+      "after_bytes": 532,
+      "after_tokens": 128,
+      "event": "arguments",
+      "fragment": "wor"
+    },
+    {
+      "after_bytes": 537,
+      "after_tokens": 129,
+      "event": "arguments",
+      "fragment": "ds to"
+    },
+    {
+      "after_bytes": 543,
+      "after_tokens": 130,
+      "event": "arguments",
+      "fragment": " fill "
+    },
+    {
+      "after_bytes": 547,
+      "after_tokens": 131,
+      "event": "arguments",
+      "fragment": "it\\nL"
+    },
+    {
+      "after_bytes": 550,
+      "after_tokens": 132,
+      "event": "arguments",
+      "fragment": "ine"
+    },
+    {
+      "after_bytes": 554,
+      "after_tokens": 133,
+      "event": "arguments",
+      "fragment": " 7: "
+    },
+    {
+      "after_bytes": 557,
+      "after_tokens": 134,
+      "event": "arguments",
+      "fragment": "\\\"qu"
+    },
+    {
+      "after_bytes": 562,
+      "after_tokens": 135,
+      "event": "arguments",
+      "fragment": "oted\\\""
+    },
+    {
+      "after_bytes": 568,
+      "after_tokens": 136,
+      "event": "arguments",
+      "fragment": " \\\\ bac"
+    },
+    {
+      "after_bytes": 572,
+      "after_tokens": 137,
+      "event": "arguments",
+      "fragment": "k, c"
+    },
+    {
+      "after_bytes": 575,
+      "after_tokens": 138,
+      "event": "arguments",
+      "fragment": "af"
+    },
+    {
+      "after_bytes": 579,
+      "after_tokens": 139,
+      "event": "arguments",
+      "fragment": "é, a"
+    },
+    {
+      "after_bytes": 582,
+      "after_tokens": 140,
+      "event": "arguments",
+      "fragment": "nd "
+    },
+    {
+      "after_bytes": 587,
+      "after_tokens": 141,
+      "event": "arguments",
+      "fragment": "some "
+    },
+    {
+      "after_bytes": 593,
+      "after_tokens": 142,
+      "event": "arguments",
+      "fragment": "more w"
+    },
+    {
+      "after_bytes": 597,
+      "after_tokens": 143,
+      "event": "arguments",
+      "fragment": "ords"
+    },
+    {
+      "after_bytes": 600,
+      "after_tokens": 144,
+      "event": "arguments",
+      "fragment": " to"
+    },
+    {
+      "after_bytes": 604,
+      "after_tokens": 145,
+      "event": "arguments",
+      "fragment": " fil"
+    },
+    {
+      "after_bytes": 607,
+      "after_tokens": 146,
+      "event": "arguments",
+      "fragment": "l i"
+    },
+    {
+      "after_bytes": 612,
+      "after_tokens": 147,
+      "event": "arguments",
+      "fragment": "t\\nLin"
+    },
+    {
+      "after_bytes": 618,
+      "after_tokens": 148,
+      "event": "arguments",
+      "fragment": "e 8: \\\""
+    },
+    {
+      "after_bytes": 622,
+      "after_tokens": 149,
+      "event": "arguments",
+      "fragment": "quot"
+    },
+    {
+      "after_bytes": 625,
+      "after_tokens": 150,
+      "event": "arguments",
+      "fragment": "ed\\\""
+    },
+    {
+      "after_bytes": 629,
+      "after_tokens": 151,
+      "event": "arguments",
+      "fragment": " \\\\ b"
+    },
+    {
+      "after_bytes": 632,
+      "after_tokens": 152,
+      "event": "arguments",
+      "fragment": "ack"
+    },
+    {
+      "after_bytes": 637,
+      "after_tokens": 153,
+      "event": "arguments",
+      "fragment": ", caf"
+    },
+    {
+      "after_bytes": 643,
+      "after_tokens": 154,
+      "event": "arguments",
+      "fragment": "é, an"
+    },
+    {
+      "after_bytes": 647,
+      "after_tokens": 155,
+      "event": "arguments",
+      "fragment": "d so"
+    },
+    {
+      "after_bytes": 650,
+      "after_tokens": 156,
+      "event": "arguments",
+      "fragment": "me "
+    },
+    {
+      "after_bytes": 654,
+      "after_tokens": 157,
+      "event": "arguments",
+      "fragment": "more"
+    },
+    {
+      "after_bytes": 657,
+      "after_tokens": 158,
+      "event": "arguments",
+      "fragment": " wo"
+    },
+    {
+      "after_bytes": 662,
+      "after_tokens": 159,
+      "event": "arguments",
+      "fragment": "rds t"
+    },
+    {
+      "after_bytes": 668,
+      "after_tokens": 160,
+      "event": "arguments",
+      "fragment": "o fill"
+    },
+    {
+      "after_bytes": 672,
+      "after_tokens": 161,
+      "event": "arguments",
+      "fragment": " it"
+    },
+    {
+      "after_bytes": 675,
+      "after_tokens": 162,
+      "event": "arguments",
+      "fragment": "\\nLin"
+    },
+    {
+      "after_bytes": 679,
+      "after_tokens": 163,
+      "event": "arguments",
+      "fragment": "e 9:"
+    },
+    {
+      "after_bytes": 682,
+      "after_tokens": 164,
+      "event": "arguments",
+      "fragment": " \\\"q"
+    },
+    {
+      "after_bytes": 687,
+      "after_tokens": 165,
+      "event": "arguments",
+      "fragment": "uoted"
+    },
+    {
+      "after_bytes": 693,
+      "after_tokens": 166,
+      "event": "arguments",
+      "fragment": "\\\" \\\\ ba"
+    },
+    {
+      "after_bytes": 697,
+      "after_tokens": 167,
+      "event": "arguments",
+      "fragment": "ck, "
+    },
+    {
+      "after_bytes": 700,
+      "after_tokens": 168,
+      "event": "arguments",
+      "fragment": "caf"
+    },
+    {
+      "after_bytes": 704,
+      "after_tokens": 169,
+      "event": "arguments",
+      "fragment": "é, "
+    },
+    {
+      "after_bytes": 707,
+      "after_tokens": 170,
+      "event": "arguments",
+      "fragment": "and"
+    },
+    {
+      "after_bytes": 712,
+      "after_tokens": 171,
+      "event": "arguments",
+      "fragment": " some"
+    },
+    {
+      "after_bytes": 718,
+      "after_tokens": 172,
+      "event": "arguments",
+      "fragment": " more "
+    },
+    {
+      "after_bytes": 722,
+      "after_tokens": 173,
+      "event": "arguments",
+      "fragment": "word"
+    },
+    {
+      "after_bytes": 725,
+      "after_tokens": 174,
+      "event": "arguments",
+      "fragment": "s t"
+    },
+    {
+      "after_bytes": 729,
+      "after_tokens": 175,
+      "event": "arguments",
+      "fragment": "o fi"
+    },
+    {
+      "after_bytes": 732,
+      "after_tokens": 176,
+      "event": "arguments",
+      "fragment": "ll "
+    },
+    {
+      "after_bytes": 737,
+      "after_tokens": 177,
+      "event": "arguments",
+      "fragment": "it\\nLi"
+    },
+    {
+      "after_bytes": 743,
+      "after_tokens": 178,
+      "event": "arguments",
+      "fragment": "ne 10:"
+    },
+    {
+      "after_bytes": 747,
+      "after_tokens": 179,
+      "event": "arguments",
+      "fragment": " \\\"qu"
+    },
+    {
+      "after_bytes": 750,
+      "after_tokens": 180,
+      "event": "arguments",
+      "fragment": "ote"
+    },
+    {
+      "after_bytes": 754,
+      "after_tokens": 181,
+      "event": "arguments",
+      "fragment": "d\\\" \\\\"
+    },
+    {
+      "after_bytes": 757,
+      "after_tokens": 182,
+      "event": "arguments",
+      "fragment": " ba"
+    },
+    {
+      "after_bytes": 762,
+      "after_tokens": 183,
+      "event": "arguments",
+      "fragment": "ck, c"
+    },
+    {
+      "after_bytes": 768,
+      "after_tokens": 184,
+      "event": "arguments",
+      "fragment": "afé, "
+    },
+    {
+      "after_bytes": 772,
+      "after_tokens": 185,
+      "event": "arguments",
+      "fragment": "and "
+    },
+    {
+      "after_bytes": 775,
+      "after_tokens": 186,
+      "event": "arguments",
+      "fragment": "som"
+    },
+    {
+      "after_bytes": 779,
+      "after_tokens": 187,
+      "event": "arguments",
+      "fragment": "e mo"
+    },
+    {
+      "after_bytes": 782,
+      "after_tokens": 188,
+      "event": "arguments",
+      "fragment": "re "
+    },
+    {
+      "after_bytes": 787,
+      "after_tokens": 189,
+      "event": "arguments",
+      "fragment": "words"
+    },
+    {
+      "after_bytes": 793,
+      "after_tokens": 190,
+      "event": "arguments",
+      "fragment": " to fi"
+    },
+    {
+      "after_bytes": 797,
+      "after_tokens": 191,
+      "event": "arguments",
+      "fragment": "ll i"
+    },
+    {
+      "after_bytes": 800,
+      "after_tokens": 192,
+      "event": "arguments",
+      "fragment": "t\\nL"
+    },
+    {
+      "after_bytes": 804,
+      "after_tokens": 193,
+      "event": "arguments",
+      "fragment": "ine "
+    },
+    {
+      "after_bytes": 807,
+      "after_tokens": 194,
+      "event": "arguments",
+      "fragment": "11:"
+    },
+    {
+      "after_bytes": 812,
+      "after_tokens": 195,
+      "event": "arguments",
+      "fragment": " \\\"quo"
+    },
+    {
+      "after_bytes": 818,
+      "after_tokens": 196,
+      "event": "arguments",
+      "fragment": "ted\\\" \\\\"
+    },
+    {
+      "after_bytes": 822,
+      "after_tokens": 197,
+      "event": "arguments",
+      "fragment": " bac"
+    },
+    {
+      "after_bytes": 825,
+      "after_tokens": 198,
+      "event": "arguments",
+      "fragment": "k, "
+    },
+    {
+      "after_bytes": 829,
+      "after_tokens": 199,
+      "event": "arguments",
+      "fragment": "caf"
+    },
+    {
+      "after_bytes": 832,
+      "after_tokens": 200,
+      "event": "arguments",
+      "fragment": "é, "
+    },
+    {
+      "after_bytes": 837,
+      "after_tokens": 201,
+      "event": "arguments",
+      "fragment": "and s"
+    },
+    {
+      "after_bytes": 843,
+      "after_tokens": 202,
+      "event": "arguments",
+      "fragment": "ome mo"
+    },
+    {
+      "after_bytes": 847,
+      "after_tokens": 203,
+      "event": "arguments",
+      "fragment": "re w"
+    },
+    {
+      "after_bytes": 850,
+      "after_tokens": 204,
+      "event": "arguments",
+      "fragment": "ord"
+    },
+    {
+      "after_bytes": 854,
+      "after_tokens": 205,
+      "event": "arguments",
+      "fragment": "s to"
+    },
+    {
+      "after_bytes": 857,
+      "after_tokens": 206,
+      "event": "arguments",
+      "fragment": " fi"
+    },
+    {
+      "after_bytes": 862,
+      "after_tokens": 207,
+      "event": "arguments",
+      "fragment": "ll it"
+    },
+    {
+      "after_bytes": 868,
+      "after_tokens": 208,
+      "event": "arguments",
+      "fragment": "\\nLine "
+    },
+    {
+      "after_bytes": 872,
+      "after_tokens": 209,
+      "event": "arguments",
+      "fragment": "12: "
+    },
+    {
+      "after_bytes": 875,
+      "after_tokens": 210,
+      "event": "arguments",
+      "fragment": "\\\"qu"
+    },
+    {
+      "after_bytes": 879,
+      "after_tokens": 211,
+      "event": "arguments",
+      "fragment": "oted"
+    },
+    {
+      "after_bytes": 882,
+      "after_tokens": 212,
+      "event": "arguments",
+      "fragment": "\\\" \\\\"
+    },
+    {
+      "after_bytes": 887,
+      "after_tokens": 213,
+      "event": "arguments",
+      "fragment": " back"
+    },
+    {
+      "after_bytes": 893,
+      "after_tokens": 214,
+      "event": "arguments",
+      "fragment": ", caf"
+    },
+    {
+      "after_bytes": 897,
+      "after_tokens": 215,
+      "event": "arguments",
+      "fragment": "é, a"
+    },
+    {
+      "after_bytes": 900,
+      "after_tokens": 216,
+      "event": "arguments",
+      "fragment": "nd "
+    },
+    {
+      "after_bytes": 904,
+      "after_tokens": 217,
+      "event": "arguments",
+      "fragment": "some"
+    },
+    {
+      "after_bytes": 907,
+      "after_tokens": 218,
+      "event": "arguments",
+      "fragment": " mo"
+    },
+    {
+      "after_bytes": 912,
+      "after_tokens": 219,
+      "event": "arguments",
+      "fragment": "re wo"
+    },
+    {
+      "after_bytes": 918,
+      "after_tokens": 220,
+      "event": "arguments",
+      "fragment": "rds to"
+    },
+    {
+      "after_bytes": 922,
+      "after_tokens": 221,
+      "event": "arguments",
+      "fragment": " fil"
+    },
+    {
+      "after_bytes": 925,
+      "after_tokens": 222,
+      "event": "arguments",
+      "fragment": "l i"
+    },
+    {
+      "after_bytes": 929,
+      "after_tokens": 223,
+      "event": "arguments",
+      "fragment": "t\\nLi"
+    },
+    {
+      "after_bytes": 932,
+      "after_tokens": 224,
+      "event": "arguments",
+      "fragment": "ne "
+    },
+    {
+      "after_bytes": 937,
+      "after_tokens": 225,
+      "event": "arguments",
+      "fragment": "13: \\\""
+    },
+    {
+      "after_bytes": 943,
+      "after_tokens": 226,
+      "event": "arguments",
+      "fragment": "quoted"
+    },
+    {
+      "after_bytes": 947,
+      "after_tokens": 227,
+      "event": "arguments",
+      "fragment": "\\\" \\\\ "
+    },
+    {
+      "after_bytes": 950,
+      "after_tokens": 228,
+      "event": "arguments",
+      "fragment": "bac"
+    },
+    {
+      "after_bytes": 954,
+      "after_tokens": 229,
+      "event": "arguments",
+      "fragment": "k, c"
+    },
+    {
+      "after_bytes": 957,
+      "after_tokens": 230,
+      "event": "arguments",
+      "fragment": "af"
+    },
+    {
+      "after_bytes": 962,
+      "after_tokens": 231,
+      "event": "arguments",
+      "fragment": "é, an"
+    },
+    {
+      "after_bytes": 968,
+      "after_tokens": 232,
+      "event": "arguments",
+      "fragment": "d some"
+    },
+    {
+      "after_bytes": 972,
+      "after_tokens": 233,
+      "event": "arguments",
+      "fragment": " mor"
+    },
+    {
+      "after_bytes": 975,
+      "after_tokens": 234,
+      "event": "arguments",
+      "fragment": "e w"
+    },
+    {
+      "after_bytes": 979,
+      "after_tokens": 235,
+      "event": "arguments",
+      "fragment": "ords"
+    },
+    {
+      "after_bytes": 982,
+      "after_tokens": 236,
+      "event": "arguments",
+      "fragment": " to"
+    },
+    {
+      "after_bytes": 987,
+      "after_tokens": 237,
+      "event": "arguments",
+      "fragment": " fill"
+    },
+    {
+      "after_bytes": 993,
+      "after_tokens": 238,
+      "event": "arguments",
+      "fragment": " it\\nLi"
+    },
+    {
+      "after_bytes": 997,
+      "after_tokens": 239,
+      "event": "arguments",
+      "fragment": "ne 1"
+    },
+    {
+      "after_bytes": 1000,
+      "after_tokens": 240,
+      "event": "arguments",
+      "fragment": "4: "
+    },
+    {
+      "after_bytes": 1004,
+      "after_tokens": 241,
+      "event": "arguments",
+      "fragment": "\\\"quo"
+    },
+    {
+      "after_bytes": 1007,
+      "after_tokens": 242,
+      "event": "arguments",
+      "fragment": "ted"
+    },
+    {
+      "after_bytes": 1012,
+      "after_tokens": 243,
+      "event": "arguments",
+      "fragment": "\\\" \\\\ b"
+    },
+    {
+      "after_bytes": 1018,
+      "after_tokens": 244,
+      "event": "arguments",
+      "fragment": "ack, c"
+    },
+    {
+      "after_bytes": 1022,
+      "after_tokens": 245,
+      "event": "arguments",
+      "fragment": "afé"
+    },
+    {
+      "after_bytes": 1025,
+      "after_tokens": 246,
+      "event": "arguments",
+      "fragment": ", a"
+    },
+    {
+      "after_bytes": 1029,
+      "after_tokens": 247,
+      "event": "arguments",
+      "fragment": "nd s"
+    },
+    {
+      "after_bytes": 1032,
+      "after_tokens": 248,
+      "event": "arguments",
+      "fragment": "ome"
+    },
+    {
+      "after_bytes": 1037,
+      "after_tokens": 249,
+      "event": "arguments",
+      "fragment": " more"
+    },
+    {
+      "after_bytes": 1043,
+      "after_tokens": 250,
+      "event": "arguments",
+      "fragment": " words"
+    },
+    {
+      "after_bytes": 1047,
+      "after_tokens": 251,
+      "event": "arguments",
+      "fragment": " to "
+    },
+    {
+      "after_bytes": 1050,
+      "after_tokens": 252,
+      "event": "arguments",
+      "fragment": "fil"
+    },
+    {
+      "after_bytes": 1054,
+      "after_tokens": 253,
+      "event": "arguments",
+      "fragment": "l it"
+    },
+    {
+      "after_bytes": 1057,
+      "after_tokens": 254,
+      "event": "arguments",
+      "fragment": "\\nLi"
+    },
+    {
+      "after_bytes": 1062,
+      "after_tokens": 255,
+      "event": "arguments",
+      "fragment": "ne 15"
+    },
+    {
+      "after_bytes": 1068,
+      "after_tokens": 256,
+      "event": "arguments",
+      "fragment": ": \\\"quo"
+    },
+    {
+      "after_bytes": 1072,
+      "after_tokens": 257,
+      "event": "arguments",
+      "fragment": "ted\\\""
+    },
+    {
+      "after_bytes": 1075,
+      "after_tokens": 258,
+      "event": "arguments",
+      "fragment": " \\\\ "
+    },
+    {
+      "after_bytes": 1079,
+      "after_tokens": 259,
+      "event": "arguments",
+      "fragment": "back"
+    },
+    {
+      "after_bytes": 1082,
+      "after_tokens": 260,
+      "event": "arguments",
+      "fragment": ", c"
+    },
+    {
+      "after_bytes": 1087,
+      "after_tokens": 261,
+      "event": "arguments",
+      "fragment": "afé,"
+    },
+    {
+      "after_bytes": 1093,
+      "after_tokens": 262,
+      "event": "arguments",
+      "fragment": " and s"
+    },
+    {
+      "after_bytes": 1097,
+      "after_tokens": 263,
+      "event": "arguments",
+      "fragment": "ome "
+    },
+    {
+      "after_bytes": 1100,
+      "after_tokens": 264,
+      "event": "arguments",
+      "fragment": "mor"
+    },
+    {
+      "after_bytes": 1104,
+      "after_tokens": 265,
+      "event": "arguments",
+      "fragment": "e wo"
+    },
+    {
+      "after_bytes": 1107,
+      "after_tokens": 266,
+      "event": "arguments",
+      "fragment": "rds"
+    },
+    {
+      "after_bytes": 1112,
+      "after_tokens": 267,
+      "event": "arguments",
+      "fragment": " to f"
+    },
+    {
+      "after_bytes": 1118,
+      "after_tokens": 268,
+      "event": "arguments",
+      "fragment": "ill it"
+    },
+    {
+      "after_bytes": 1122,
+      "after_tokens": 269,
+      "event": "arguments",
+      "fragment": "\\nLin"
+    },
+    {
+      "after_bytes": 1125,
+      "after_tokens": 270,
+      "event": "arguments",
+      "fragment": "e 1"
+    },
+    {
+      "after_bytes": 1129,
+      "after_tokens": 271,
+      "event": "arguments",
+      "fragment": "6: \\\""
+    },
+    {
+      "after_bytes": 1132,
+      "after_tokens": 272,
+      "event": "arguments",
+      "fragment": "quo"
+    },
+    {
+      "after_bytes": 1137,
+      "after_tokens": 273,
+      "event": "arguments",
+      "fragment": "ted\\\" "
+    },
+    {
+      "after_bytes": 1143,
+      "after_tokens": 274,
+      "event": "arguments",
+      "fragment": "\\\\ back"
+    },
+    {
+      "after_bytes": 1147,
+      "after_tokens": 275,
+      "event": "arguments",
+      "fragment": ", ca"
+    },
+    {
+      "after_bytes": 1150,
+      "after_tokens": 276,
+      "event": "arguments",
+      "fragment": "fé"
+    },
+    {
+      "after_bytes": 1154,
+      "after_tokens": 277,
+      "event": "arguments",
+      "fragment": ", an"
+    },
+    {
+      "after_bytes": 1157,
+      "after_tokens": 278,
+      "event": "arguments",
+      "fragment": "d s"
+    },
+    {
+      "after_bytes": 1162,
+      "after_tokens": 279,
+      "event": "arguments",
+      "fragment": "ome m"
+    },
+    {
+      "after_bytes": 1168,
+      "after_tokens": 280,
+      "event": "arguments",
+      "fragment": "ore wo"
+    },
+    {
+      "after_bytes": 1172,
+      "after_tokens": 281,
+      "event": "arguments",
+      "fragment": "rds "
+    },
+    {
+      "after_bytes": 1175,
+      "after_tokens": 282,
+      "event": "arguments",
+      "fragment": "to "
+    },
+    {
+      "after_bytes": 1179,
+      "after_tokens": 283,
+      "event": "arguments",
+      "fragment": "fill"
+    },
+    {
+      "after_bytes": 1182,
+      "after_tokens": 284,
+      "event": "arguments",
+      "fragment": " it"
+    },
+    {
+      "after_bytes": 1187,
+      "after_tokens": 285,
+      "event": "arguments",
+      "fragment": "\\nLine"
+    },
+    {
+      "after_bytes": 1193,
+      "after_tokens": 286,
+      "event": "arguments",
+      "fragment": " 17: \\\""
+    },
+    {
+      "after_bytes": 1197,
+      "after_tokens": 287,
+      "event": "arguments",
+      "fragment": "quot"
+    },
+    {
+      "after_bytes": 1200,
+      "after_tokens": 288,
+      "event": "arguments",
+      "fragment": "ed\\\""
+    },
+    {
+      "after_bytes": 1204,
+      "after_tokens": 289,
+      "event": "arguments",
+      "fragment": " \\\\ b"
+    },
+    {
+      "after_bytes": 1207,
+      "after_tokens": 290,
+      "event": "arguments",
+      "fragment": "ack"
+    },
+    {
+      "after_bytes": 1212,
+      "after_tokens": 291,
+      "event": "arguments",
+      "fragment": ", caf"
+    },
+    {
+      "after_bytes": 1218,
+      "after_tokens": 292,
+      "event": "arguments",
+      "fragment": "é, an"
+    },
+    {
+      "after_bytes": 1222,
+      "after_tokens": 293,
+      "event": "arguments",
+      "fragment": "d so"
+    },
+    {
+      "after_bytes": 1225,
+      "after_tokens": 294,
+      "event": "arguments",
+      "fragment": "me "
+    },
+    {
+      "after_bytes": 1229,
+      "after_tokens": 295,
+      "event": "arguments",
+      "fragment": "more"
+    },
+    {
+      "after_bytes": 1232,
+      "after_tokens": 296,
+      "event": "arguments",
+      "fragment": " wo"
+    },
+    {
+      "after_bytes": 1237,
+      "after_tokens": 297,
+      "event": "arguments",
+      "fragment": "rds t"
+    },
+    {
+      "after_bytes": 1243,
+      "after_tokens": 298,
+      "event": "arguments",
+      "fragment": "o fill"
+    },
+    {
+      "after_bytes": 1247,
+      "after_tokens": 299,
+      "event": "arguments",
+      "fragment": " it"
+    },
+    {
+      "after_bytes": 1250,
+      "after_tokens": 300,
+      "event": "arguments",
+      "fragment": "\\nLin"
+    },
+    {
+      "after_bytes": 1254,
+      "after_tokens": 301,
+      "event": "arguments",
+      "fragment": "e 18"
+    },
+    {
+      "after_bytes": 1257,
+      "after_tokens": 302,
+      "event": "arguments",
+      "fragment": ": \\\""
+    },
+    {
+      "after_bytes": 1262,
+      "after_tokens": 303,
+      "event": "arguments",
+      "fragment": "quote"
+    },
+    {
+      "after_bytes": 1268,
+      "after_tokens": 304,
+      "event": "arguments",
+      "fragment": "d\\\" \\\\ b"
+    },
+    {
+      "after_bytes": 1272,
+      "after_tokens": 305,
+      "event": "arguments",
+      "fragment": "ack,"
+    },
+    {
+      "after_bytes": 1275,
+      "after_tokens": 306,
+      "event": "arguments",
+      "fragment": " ca"
+    },
+    {
+      "after_bytes": 1279,
+      "after_tokens": 307,
+      "event": "arguments",
+      "fragment": "fé,"
+    },
+    {
+      "after_bytes": 1282,
+      "after_tokens": 308,
+      "event": "arguments",
+      "fragment": " an"
+    },
+    {
+      "after_bytes": 1287,
+      "after_tokens": 309,
+      "event": "arguments",
+      "fragment": "d som"
+    },
+    {
+      "after_bytes": 1293,
+      "after_tokens": 310,
+      "event": "arguments",
+      "fragment": "e more"
+    },
+    {
+      "after_bytes": 1297,
+      "after_tokens": 311,
+      "event": "arguments",
+      "fragment": " wor"
+    },
+    {
+      "after_bytes": 1300,
+      "after_tokens": 312,
+      "event": "arguments",
+      "fragment": "ds "
+    },
+    {
+      "after_bytes": 1304,
+      "after_tokens": 313,
+      "event": "arguments",
+      "fragment": "to f"
+    },
+    {
+      "after_bytes": 1307,
+      "after_tokens": 314,
+      "event": "arguments",
+      "fragment": "ill"
+    },
+    {
+      "after_bytes": 1312,
+      "after_tokens": 315,
+      "event": "arguments",
+      "fragment": " it\\nL"
+    },
+    {
+      "after_bytes": 1318,
+      "after_tokens": 316,
+      "event": "arguments",
+      "fragment": "ine 19"
+    },
+    {
+      "after_bytes": 1322,
+      "after_tokens": 317,
+      "event": "arguments",
+      "fragment": ": \\\"q"
+    },
+    {
+      "after_bytes": 1325,
+      "after_tokens": 318,
+      "event": "arguments",
+      "fragment": "uot"
+    },
+    {
+      "after_bytes": 1329,
+      "after_tokens": 319,
+      "event": "arguments",
+      "fragment": "ed\\\" "
+    },
+    {
+      "after_bytes": 1332,
+      "after_tokens": 320,
+      "event": "arguments",
+      "fragment": "\\\\ b"
+    },
+    {
+      "after_bytes": 1337,
+      "after_tokens": 321,
+      "event": "arguments",
+      "fragment": "ack, "
+    },
+    {
+      "after_bytes": 1343,
+      "after_tokens": 322,
+      "event": "arguments",
+      "fragment": "café,"
+    },
+    {
+      "after_bytes": 1347,
+      "after_tokens": 323,
+      "event": "arguments",
+      "fragment": " and"
+    },
+    {
+      "after_bytes": 1350,
+      "after_tokens": 324,
+      "event": "arguments",
+      "fragment": " so"
+    },
+    {
+      "after_bytes": 1354,
+      "after_tokens": 325,
+      "event": "arguments",
+      "fragment": "me m"
+    },
+    {
+      "after_bytes": 1357,
+      "after_tokens": 326,
+      "event": "arguments",
+      "fragment": "ore"
+    },
+    {
+      "after_bytes": 1362,
+      "after_tokens": 327,
+      "event": "arguments",
+      "fragment": " word"
+    },
+    {
+      "after_bytes": 1368,
+      "after_tokens": 328,
+      "event": "arguments",
+      "fragment": "s to f"
+    },
+    {
+      "after_bytes": 1372,
+      "after_tokens": 329,
+      "event": "arguments",
+      "fragment": "ill "
+    },
+    {
+      "after_bytes": 1375,
+      "after_tokens": 330,
+      "event": "arguments",
+      "fragment": "it"
+    },
+    {
+      "after_bytes": 1379,
+      "after_tokens": 331,
+      "event": "arguments",
+      "fragment": "\\nLine"
+    },
+    {
+      "after_bytes": 1382,
+      "after_tokens": 332,
+      "event": "arguments",
+      "fragment": " 20"
+    },
+    {
+      "after_bytes": 1387,
+      "after_tokens": 333,
+      "event": "arguments",
+      "fragment": ": \\\"qu"
+    },
+    {
+      "after_bytes": 1393,
+      "after_tokens": 334,
+      "event": "arguments",
+      "fragment": "oted\\\" "
+    },
+    {
+      "after_bytes": 1397,
+      "after_tokens": 335,
+      "event": "arguments",
+      "fragment": "\\\\ ba"
+    },
+    {
+      "after_bytes": 1400,
+      "after_tokens": 336,
+      "event": "arguments",
+      "fragment": "ck,"
+    },
+    {
+      "after_bytes": 1404,
+      "after_tokens": 337,
+      "event": "arguments",
+      "fragment": " caf"
+    },
+    {
+      "after_bytes": 1407,
+      "after_tokens": 338,
+      "event": "arguments",
+      "fragment": "é,"
+    },
+    {
+      "after_bytes": 1412,
+      "after_tokens": 339,
+      "event": "arguments",
+      "fragment": " and "
+    },
+    {
+      "after_bytes": 1418,
+      "after_tokens": 340,
+      "event": "arguments",
+      "fragment": "some m"
+    },
+    {
+      "after_bytes": 1422,
+      "after_tokens": 341,
+      "event": "arguments",
+      "fragment": "ore "
+    },
+    {
+      "after_bytes": 1425,
+      "after_tokens": 342,
+      "event": "arguments",
+      "fragment": "wor"
+    },
+    {
+      "after_bytes": 1429,
+      "after_tokens": 343,
+      "event": "arguments",
+      "fragment": "ds t"
+    },
+    {
+      "after_bytes": 1432,
+      "after_tokens": 344,
+      "event": "arguments",
+      "fragment": "o f"
+    },
+    {
+      "after_bytes": 1437,
+      "after_tokens": 345,
+      "event": "arguments",
+      "fragment": "ill i"
+    },
+    {
+      "after_bytes": 1443,
+      "after_tokens": 346,
+      "event": "arguments",
+      "fragment": "t\\nLine"
+    },
+    {
+      "after_bytes": 1447,
+      "after_tokens": 347,
+      "event": "arguments",
+      "fragment": " 21:"
+    },
+    {
+      "after_bytes": 1450,
+      "after_tokens": 348,
+      "event": "arguments",
+      "fragment": " \\\"q"
+    },
+    {
+      "after_bytes": 1454,
+      "after_tokens": 349,
+      "event": "arguments",
+      "fragment": "uote"
+    },
+    {
+      "after_bytes": 1457,
+      "after_tokens": 350,
+      "event": "arguments",
+      "fragment": "d\\\" "
+    },
+    {
+      "after_bytes": 1462,
+      "after_tokens": 351,
+      "event": "arguments",
+      "fragment": "\\\\ bac"
+    },
+    {
+      "after_bytes": 1468,
+      "after_tokens": 352,
+      "event": "arguments",
+      "fragment": "k, caf"
+    },
+    {
+      "after_bytes": 1472,
+      "after_tokens": 353,
+      "event": "arguments",
+      "fragment": "é, "
+    },
+    {
+      "after_bytes": 1475,
+      "after_tokens": 354,
+      "event": "arguments",
+      "fragment": "and"
+    },
+    {
+      "after_bytes": 1479,
+      "after_tokens": 355,
+      "event": "arguments",
+      "fragment": " som"
+    },
+    {
+      "after_bytes": 1482,
+      "after_tokens": 356,
+      "event": "arguments",
+      "fragment": "e m"
+    },
+    {
+      "after_bytes": 1487,
+      "after_tokens": 357,
+      "event": "arguments",
+      "fragment": "ore w"
+    },
+    {
+      "after_bytes": 1493,
+      "after_tokens": 358,
+      "event": "arguments",
+      "fragment": "ords t"
+    },
+    {
+      "after_bytes": 1497,
+      "after_tokens": 359,
+      "event": "arguments",
+      "fragment": "o fi"
+    },
+    {
+      "after_bytes": 1500,
+      "after_tokens": 360,
+      "event": "arguments",
+      "fragment": "ll "
+    },
+    {
+      "after_bytes": 1504,
+      "after_tokens": 361,
+      "event": "arguments",
+      "fragment": "it\\nL"
+    },
+    {
+      "after_bytes": 1507,
+      "after_tokens": 362,
+      "event": "arguments",
+      "fragment": "ine"
+    },
+    {
+      "after_bytes": 1512,
+      "after_tokens": 363,
+      "event": "arguments",
+      "fragment": " 22: "
+    },
+    {
+      "after_bytes": 1518,
+      "after_tokens": 364,
+      "event": "arguments",
+      "fragment": "\\\"quote"
+    },
+    {
+      "after_bytes": 1522,
+      "after_tokens": 365,
+      "event": "arguments",
+      "fragment": "d\\\" \\\\"
+    },
+    {
+      "after_bytes": 1525,
+      "after_tokens": 366,
+      "event": "arguments",
+      "fragment": " ba"
+    },
+    {
+      "after_bytes": 1529,
+      "after_tokens": 367,
+      "event": "arguments",
+      "fragment": "ck, "
+    },
+    {
+      "after_bytes": 1532,
+      "after_tokens": 368,
+      "event": "arguments",
+      "fragment": "caf"
+    },
+    {
+      "after_bytes": 1537,
+      "after_tokens": 369,
+      "event": "arguments",
+      "fragment": "é, a"
+    },
+    {
+      "after_bytes": 1543,
+      "after_tokens": 370,
+      "event": "arguments",
+      "fragment": "nd som"
+    },
+    {
+      "after_bytes": 1547,
+      "after_tokens": 371,
+      "event": "arguments",
+      "fragment": "e mo"
+    },
+    {
+      "after_bytes": 1550,
+      "after_tokens": 372,
+      "event": "arguments",
+      "fragment": "re "
+    },
+    {
+      "after_bytes": 1554,
+      "after_tokens": 373,
+      "event": "arguments",
+      "fragment": "word"
+    },
+    {
+      "after_bytes": 1557,
+      "after_tokens": 374,
+      "event": "arguments",
+      "fragment": "s t"
+    },
+    {
+      "after_bytes": 1562,
+      "after_tokens": 375,
+      "event": "arguments",
+      "fragment": "o fil"
+    },
+    {
+      "after_bytes": 1568,
+      "after_tokens": 376,
+      "event": "arguments",
+      "fragment": "l it\\nL"
+    },
+    {
+      "after_bytes": 1572,
+      "after_tokens": 377,
+      "event": "arguments",
+      "fragment": "ine "
+    },
+    {
+      "after_bytes": 1575,
+      "after_tokens": 378,
+      "event": "arguments",
+      "fragment": "23:"
+    },
+    {
+      "after_bytes": 1579,
+      "after_tokens": 379,
+      "event": "arguments",
+      "fragment": " \\\"qu"
+    },
+    {
+      "after_bytes": 1582,
+      "after_tokens": 380,
+      "event": "arguments",
+      "fragment": "ote"
+    },
+    {
+      "after_bytes": 1587,
+      "after_tokens": 381,
+      "event": "arguments",
+      "fragment": "d\\\" \\\\ "
+    },
+    {
+      "after_bytes": 1593,
+      "after_tokens": 382,
+      "event": "arguments",
+      "fragment": "back, "
+    },
+    {
+      "after_bytes": 1597,
+      "after_tokens": 383,
+      "event": "arguments",
+      "fragment": "caf"
+    },
+    {
+      "after_bytes": 1600,
+      "after_tokens": 384,
+      "event": "arguments",
+      "fragment": "é, "
+    },
+    {
+      "after_bytes": 1604,
+      "after_tokens": 385,
+      "event": "arguments",
+      "fragment": "and "
+    },
+    {
+      "after_bytes": 1607,
+      "after_tokens": 386,
+      "event": "arguments",
+      "fragment": "som"
+    },
+    {
+      "after_bytes": 1612,
+      "after_tokens": 387,
+      "event": "arguments",
+      "fragment": "e mor"
+    },
+    {
+      "after_bytes": 1618,
+      "after_tokens": 388,
+      "event": "arguments",
+      "fragment": "e word"
+    },
+    {
+      "after_bytes": 1622,
+      "after_tokens": 389,
+      "event": "arguments",
+      "fragment": "s to"
+    },
+    {
+      "after_bytes": 1625,
+      "after_tokens": 390,
+      "event": "arguments",
+      "fragment": " fi"
+    },
+    {
+      "after_bytes": 1629,
+      "after_tokens": 391,
+      "event": "arguments",
+      "fragment": "ll i"
+    },
+    {
+      "after_bytes": 1632,
+      "after_tokens": 392,
+      "event": "arguments",
+      "fragment": "t\\nL"
+    },
+    {
+      "after_bytes": 1637,
+      "after_tokens": 393,
+      "event": "arguments",
+      "fragment": "ine 2"
+    },
+    {
+      "after_bytes": 1643,
+      "after_tokens": 394,
+      "event": "arguments",
+      "fragment": "4: \\\"qu"
+    },
+    {
+      "after_bytes": 1647,
+      "after_tokens": 395,
+      "event": "arguments",
+      "fragment": "oted"
+    },
+    {
+      "after_bytes": 1650,
+      "after_tokens": 396,
+      "event": "arguments",
+      "fragment": "\\\" \\\\"
+    },
+    {
+      "after_bytes": 1654,
+      "after_tokens": 397,
+      "event": "arguments",
+      "fragment": " bac"
+    },
+    {
+      "after_bytes": 1657,
+      "after_tokens": 398,
+      "event": "arguments",
+      "fragment": "k, "
+    },
+    {
+      "after_bytes": 1662,
+      "after_tokens": 399,
+      "event": "arguments",
+      "fragment": "café"
+    },
+    {
+      "after_bytes": 1668,
+      "after_tokens": 400,
+      "event": "arguments",
+      "fragment": ", and "
+    },
+    {
+      "after_bytes": 1672,
+      "after_tokens": 401,
+      "event": "arguments",
+      "fragment": "some"
+    },
+    {
+      "after_bytes": 1675,
+      "after_tokens": 402,
+      "event": "arguments",
+      "fragment": " mo"
+    },
+    {
+      "after_bytes": 1679,
+      "after_tokens": 403,
+      "event": "arguments",
+      "fragment": "re w"
+    },
+    {
+      "after_bytes": 1682,
+      "after_tokens": 404,
+      "event": "arguments",
+      "fragment": "ord"
+    },
+    {
+      "after_bytes": 1687,
+      "after_tokens": 405,
+      "event": "arguments",
+      "fragment": "s to "
+    },
+    {
+      "after_bytes": 1693,
+      "after_tokens": 406,
+      "event": "arguments",
+      "fragment": "fill i"
+    },
+    {
+      "after_bytes": 1697,
+      "after_tokens": 407,
+      "event": "arguments",
+      "fragment": "t"
+    },
+    {
+      "after_bytes": 1712,
+      "after_tokens": 411,
+      "event": "arguments",
+      "fragment": "\""
+    },
+    {
+      "after_bytes": 1722,
+      "after_tokens": 413,
+      "event": "arguments",
+      "fragment": "}"
+    },
+    {
+      "after_bytes": 1722,
+      "after_tokens": 413,
+      "event": "complete"
+    }
+  ],
+  "tool": "files"
+}

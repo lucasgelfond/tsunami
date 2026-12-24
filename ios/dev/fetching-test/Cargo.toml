@@ -1,0 +1,15 @@
+# Runs engine/bridge/src/fetching.rs on a Mac: cargo run --manifest-path dev/fetching-test/Cargo.toml
+[package]
+name = "fetching-test"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[features]
+debug-api = []
+
+[dependencies]
+reqwest = { version = "*", default-features = false }
+tokio = { version = "1", features = ["net", "rt-multi-thread", "macros", "time", "io-util", "fs"] }
+
+[workspace]

@@ -1,0 +1,86 @@
+{
+  "storage" : "model.espresso.weights",
+  "analyses" : {
+
+  },
+  "properties" : {
+
+  },
+  "format_version" : 200,
+  "metadata_in_weights" : [
+
+  ],
+  "layers" : [
+    {
+      "nB" : 512,
+      "top" : "h0",
+      "has_biases" : 0,
+      "name" : "fc0",
+      "nC" : 512,
+      "weights" : {
+
+      },
+      "type" : "inner_product",
+      "has_relu" : 0,
+      "bottom" : "x",
+      "debug_info" : "fc0",
+      "has_tanh" : 0,
+      "blob_weights_f16" : 1,
+      "has_prelu" : 0
+    },
+    {
+      "nB" : 512,
+      "top" : "h1",
+      "has_biases" : 0,
+      "name" : "fc1",
+      "nC" : 512,
+      "weights" : {
+
+      },
+      "type" : "inner_product",
+      "has_relu" : 0,
+      "bottom" : "h0",
+      "debug_info" : "fc1",
+      "has_tanh" : 0,
+      "blob_weights_f16" : 3,
+      "has_prelu" : 0
+    },
+    {
+      "nB" : 512,
+      "top" : "h2",
+      "has_biases" : 0,
+      "name" : "fc2",
+      "nC" : 512,
+      "weights" : {
+
+      },
+      "type" : "inner_product",
+      "has_relu" : 0,
+      "bottom" : "h1",
+      "debug_info" : "fc2",
+      "has_tanh" : 0,
+      "blob_weights_f16" : 5,
+      "has_prelu" : 0
+    },
+    {
+      "has_prelu" : 0,
+      "top" : "y",
+      "has_biases" : 0,
+      "blob_weights_f16" : 7,
+      "nC" : 512,
+      "weights" : {
+
+      },
+      "type" : "inner_product",
+      "has_relu" : 0,
+      "attributes" : {
+        "is_output" : 1
+      },
+      "bottom" : "h2",
+      "debug_info" : "fc3",
+      "has_tanh" : 0,
+      "name" : "fc3",
+      "nB" : 512
+    }
+  ]
+}

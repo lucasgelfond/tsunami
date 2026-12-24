@@ -1,0 +1,12 @@
+{
+  "$schema": "https://raw.githubusercontent.com/cloudflare/workers-sdk/main/packages/wrangler/config-schema.json",
+  "name": "magnitude-ios-models",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-06",
+  "r2_buckets": [
+    {
+      "binding": "MODELS",
+      "bucket_name": "magnitude-ios-models"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  // tsunami.lucasgelfond.online: the app's page, its privacy policy and its support page.
+  "name": "tsunami",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public" },
+  "routes": [{ "pattern": "tsunami.lucasgelfond.online", "custom_domain": true }]
+}

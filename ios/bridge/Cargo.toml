@@ -1,0 +1,37 @@
+[package]
+name = "tsunami-ios-bridge"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+
+[lib]
+name = "tsunami_ios_bridge"
+crate-type = ["staticlib"]
+
+[dependencies]
+tsunami-ios = { path = "../../crates/tsunami-ios" }
+axum = { version = "0.8.9", features = ["ws"] }
+futures-util = "0.3.31"
+magnitude-artifacts = { path = "../../vendor/magnitude/inference/engine/artifacts" }
+magnitude-engine = { path = "../../vendor/magnitude/inference/engine" }
+magnitude-executor = { path = "../../vendor/magnitude/inference/engine/executor" }
+magnitude-service-contracts = { path = "../../vendor/magnitude/inference/service/contracts" }
+magnitude-service-models = { path = "../../vendor/magnitude/inference/service/models" }
+magnitude-serving = { path = "../../vendor/magnitude/inference/engine/serving" }
+magnitude-state = { path = "../../vendor/magnitude/inference/engine/state" }
+reqwest = { version = "0.13.4", default-features = false, features = ["json", "rustls"] }
+libc = "0.2.180"
+seismic = { path = "../../vendor/magnitude/inference/seismic/api" }
+seismic-io = { path = "../../vendor/magnitude/inference/seismic/io" }
+seismic-threads-tokio = { path = "../../vendor/magnitude/inference/seismic/threads-tokio" }
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.151"
+tokio = { version = "1.49.0", features = ["rt", "rt-multi-thread", "sync", "macros", "time", "net"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.22", features = ["env-filter", "fmt"] }
+
+[features]
+# The local network, the debug routes and their launch variables: development builds only.
+debug-api = []
+
+[workspace]

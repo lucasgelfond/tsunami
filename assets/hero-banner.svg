@@ -1,9 +1,82 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 476.2 136.0" width="476" height="136" role="img" aria-label="tsunami">
   <rect width="476.2" height="136.0" rx="26" fill="#1d4ed8"/>
-  <g transform="translate(42.0 28.0) scale(0.625000)" fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M 12 73 C 33 73, 42 24, 70 24 C 91 24, 102 42, 94 59 C 90 65, 85 67, 81 65"/>
-    <path d="M 79 44 C 62 43, 54 61, 66 74 C 76 85, 95 84, 112 73"/>
-    <path d="M 24 96 C 42 86, 58 88, 71 97 C 83 105, 96 105, 107 98"/>
+  <g transform="translate(42.0 28.0) scale(0.625000)" fill="#ffffff">
+    <circle cx="68.03" cy="27.77" r="2.70"/>
+    <circle cx="76.08" cy="27.77" r="2.70"/>
+    <circle cx="84.13" cy="27.77" r="2.70"/>
+    <circle cx="92.18" cy="27.77" r="2.70"/>
+    <circle cx="51.92" cy="35.82" r="2.70"/>
+    <circle cx="59.97" cy="35.82" r="2.70"/>
+    <circle cx="68.03" cy="35.82" r="2.70"/>
+    <circle cx="76.08" cy="35.82" r="2.70"/>
+    <circle cx="84.13" cy="35.82" r="2.70"/>
+    <circle cx="92.18" cy="35.82" r="2.70"/>
+    <circle cx="100.23" cy="35.82" r="2.70"/>
+    <circle cx="43.87" cy="43.87" r="2.70"/>
+    <circle cx="51.92" cy="43.87" r="2.70"/>
+    <circle cx="59.97" cy="43.87" r="2.70"/>
+    <circle cx="68.03" cy="43.87" r="2.70"/>
+    <circle cx="92.18" cy="43.87" r="2.70"/>
+    <circle cx="100.23" cy="43.87" r="2.70"/>
+    <circle cx="108.28" cy="43.87" r="2.70"/>
+    <circle cx="35.82" cy="51.92" r="2.70"/>
+    <circle cx="43.87" cy="51.92" r="2.70"/>
+    <circle cx="51.92" cy="51.92" r="2.70"/>
+    <circle cx="59.97" cy="51.92" r="2.70"/>
+    <circle cx="100.23" cy="51.92" r="2.70"/>
+    <circle cx="108.28" cy="51.92" r="2.70"/>
+    <circle cx="35.82" cy="59.97" r="2.70"/>
+    <circle cx="43.87" cy="59.97" r="2.70"/>
+    <circle cx="51.92" cy="59.97" r="2.70"/>
+    <circle cx="92.18" cy="59.97" r="2.70"/>
+    <circle cx="100.23" cy="59.97" r="2.70"/>
+    <circle cx="27.77" cy="68.03" r="2.70"/>
+    <circle cx="35.82" cy="68.03" r="2.70"/>
+    <circle cx="43.87" cy="68.03" r="2.70"/>
+    <circle cx="51.92" cy="68.03" r="2.70"/>
+    <circle cx="19.72" cy="76.08" r="2.70"/>
+    <circle cx="27.77" cy="76.08" r="2.70"/>
+    <circle cx="35.82" cy="76.08" r="2.70"/>
+    <circle cx="43.87" cy="76.08" r="2.70"/>
+    <circle cx="51.92" cy="76.08" r="2.70"/>
+    <circle cx="59.97" cy="76.08" r="2.70"/>
+    <circle cx="11.66" cy="84.13" r="2.70"/>
+    <circle cx="19.72" cy="84.13" r="2.70"/>
+    <circle cx="27.77" cy="84.13" r="2.70"/>
+    <circle cx="35.82" cy="84.13" r="2.70"/>
+    <circle cx="43.87" cy="84.13" r="2.70"/>
+    <circle cx="51.92" cy="84.13" r="2.70"/>
+    <circle cx="59.97" cy="84.13" r="2.70"/>
+    <circle cx="68.03" cy="84.13" r="2.70"/>
+    <circle cx="76.08" cy="84.13" r="2.70"/>
+    <circle cx="108.28" cy="84.13" r="2.70"/>
+    <circle cx="116.34" cy="84.13" r="2.70"/>
+    <circle cx="11.66" cy="92.18" r="2.70"/>
+    <circle cx="19.72" cy="92.18" r="2.70"/>
+    <circle cx="27.77" cy="92.18" r="2.70"/>
+    <circle cx="35.82" cy="92.18" r="2.70"/>
+    <circle cx="43.87" cy="92.18" r="2.70"/>
+    <circle cx="51.92" cy="92.18" r="2.70"/>
+    <circle cx="59.97" cy="92.18" r="2.70"/>
+    <circle cx="68.03" cy="92.18" r="2.70"/>
+    <circle cx="76.08" cy="92.18" r="2.70"/>
+    <circle cx="84.13" cy="92.18" r="2.70"/>
+    <circle cx="92.18" cy="92.18" r="2.70"/>
+    <circle cx="100.23" cy="92.18" r="2.70"/>
+    <circle cx="108.28" cy="92.18" r="2.70"/>
+    <circle cx="116.34" cy="92.18" r="2.70"/>
+    <circle cx="19.72" cy="100.23" r="2.70"/>
+    <circle cx="27.77" cy="100.23" r="2.70"/>
+    <circle cx="35.82" cy="100.23" r="2.70"/>
+    <circle cx="43.87" cy="100.23" r="2.70"/>
+    <circle cx="51.92" cy="100.23" r="2.70"/>
+    <circle cx="59.97" cy="100.23" r="2.70"/>
+    <circle cx="68.03" cy="100.23" r="2.70"/>
+    <circle cx="76.08" cy="100.23" r="2.70"/>
+    <circle cx="84.13" cy="100.23" r="2.70"/>
+    <circle cx="92.18" cy="100.23" r="2.70"/>
+    <circle cx="100.23" cy="100.23" r="2.70"/>
+    <circle cx="108.28" cy="100.23" r="2.70"/>
   </g>
   <g fill="#ffffff">
     <path d="M340 0Q260 0 221.0 42.0Q182 84 182 149V401H42V516H133Q166 516 180.0 529.0Q194 542 194 577V698H330V516H531V401H330V115H531V0Z" transform="translate(150.000 90.336) scale(0.064000 -0.064000)"/>

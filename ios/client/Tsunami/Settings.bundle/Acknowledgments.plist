@@ -1,0 +1,3041 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PreferenceSpecifiers</key>
+	<array>
+		<dict>
+			<key>Title</key>
+			<string>Built with</string>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-001-magnitude</string>
+			<key>Title</key>
+			<string>Magnitude</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-002-llama-cpp-and-ggml</string>
+			<key>Title</key>
+			<string>llama.cpp and ggml</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-003-freebsd-libm</string>
+			<key>Title</key>
+			<string>FreeBSD libm</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-004-lobe-icons</string>
+			<key>Title</key>
+			<string>lobe-icons</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-005-rust-standard-library</string>
+			<key>Title</key>
+			<string>Rust standard library</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>Title</key>
+			<string>Rust crates</string>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-007-adler2-2-0-1</string>
+			<key>Title</key>
+			<string>adler2 2.0.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-008-ahash-0-8-12</string>
+			<key>Title</key>
+			<string>ahash 0.8.12</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-009-aho-corasick-1-1-5</string>
+			<key>Title</key>
+			<string>aho-corasick 1.1.5</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-010-allocator-api2-0-2-21</string>
+			<key>Title</key>
+			<string>allocator-api2 0.2.21</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-011-anstream-1-0-0</string>
+			<key>Title</key>
+			<string>anstream 1.0.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-012-anstyle-1-0-14</string>
+			<key>Title</key>
+			<string>anstyle 1.0.14</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-013-anstyle-parse-1-0-0</string>
+			<key>Title</key>
+			<string>anstyle-parse 1.0.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-014-anstyle-query-1-1-5</string>
+			<key>Title</key>
+			<string>anstyle-query 1.1.5</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-015-anyhow-1-0-104</string>
+			<key>Title</key>
+			<string>anyhow 1.0.104</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-016-approx-0-5-1</string>
+			<key>Title</key>
+			<string>approx 0.5.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-017-arbitrary-1-4-2</string>
+			<key>Title</key>
+			<string>arbitrary 1.4.2</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-018-arrayvec-0-7-8</string>
+			<key>Title</key>
+			<string>arrayvec 0.7.8</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-019-ash-0-38-0-1-3-281</string>
+			<key>Title</key>
+			<string>ash 0.38.0+1.3.281</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-020-atomic-waker-1-1-2</string>
+			<key>Title</key>
+			<string>atomic-waker 1.1.2</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-021-aws-lc-rs-1-18-1</string>
+			<key>Title</key>
+			<string>aws-lc-rs 1.18.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-022-aws-lc-sys-0-45-0</string>
+			<key>Title</key>
+			<string>aws-lc-sys 0.45.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-023-axum-0-8-9</string>
+			<key>Title</key>
+			<string>axum 0.8.9</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-024-axum-core-0-5-6</string>
+			<key>Title</key>
+			<string>axum-core 0.5.6</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-025-base64-0-13-1</string>
+			<key>Title</key>
+			<string>base64 0.13.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-026-base64-0-22-1</string>
+			<key>Title</key>
+			<string>base64 0.22.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-027-base64-0-23-1</string>
+			<key>Title</key>
+			<string>base64 0.23.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-028-bit-set-0-8-0</string>
+			<key>Title</key>
+			<string>bit-set 0.8.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-029-bit-vec-0-8-0</string>
+			<key>Title</key>
+			<string>bit-vec 0.8.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-030-bitflags-2-13-2</string>
+			<key>Title</key>
+			<string>bitflags 2.13.2</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-031-blake3-1-8-7</string>
+			<key>Title</key>
+			<string>blake3 1.8.7</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-032-block-buffer-0-10-4</string>
+			<key>Title</key>
+			<string>block-buffer 0.10.4</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-033-block-buffer-0-12-1</string>
+			<key>Title</key>
+			<string>block-buffer 0.12.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-034-block2-0-6-2</string>
+			<key>Title</key>
+			<string>block2 0.6.2</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-035-bon-3-10-1</string>
+			<key>Title</key>
+			<string>bon 3.10.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-036-borrow-or-share-0-2-4</string>
+			<key>Title</key>
+			<string>borrow-or-share 0.2.4</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-037-bstr-1-13-1</string>
+			<key>Title</key>
+			<string>bstr 1.13.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-038-bumpalo-3-20-3</string>
+			<key>Title</key>
+			<string>bumpalo 3.20.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-039-bytecount-0-6-9</string>
+			<key>Title</key>
+			<string>bytecount 0.6.9</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-040-bytemuck-1-25-2</string>
+			<key>Title</key>
+			<string>bytemuck 1.25.2</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-041-byteorder-lite-0-1-0</string>
+			<key>Title</key>
+			<string>byteorder-lite 0.1.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-042-bytes-1-12-1</string>
+			<key>Title</key>
+			<string>bytes 1.12.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-043-castaway-0-2-4</string>
+			<key>Title</key>
+			<string>castaway 0.2.4</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-044-cfg-if-1-0-5</string>
+			<key>Title</key>
+			<string>cfg-if 1.0.5</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-045-chacha20-0-10-2</string>
+			<key>Title</key>
+			<string>chacha20 0.10.2</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-046-chrono-0-4-45</string>
+			<key>Title</key>
+			<string>chrono 0.4.45</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-047-clap-4-6-7</string>
+			<key>Title</key>
+			<string>clap 4.6.7</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-048-clap-builder-4-6-7</string>
+			<key>Title</key>
+			<string>clap_builder 4.6.7</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-049-clap-lex-1-1-1</string>
+			<key>Title</key>
+			<string>clap_lex 1.1.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-050-cobs-0-3-0</string>
+			<key>Title</key>
+			<string>cobs 0.3.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-051-colorchoice-1-0-5</string>
+			<key>Title</key>
+			<string>colorchoice 1.0.5</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-052-colored-3-1-1</string>
+			<key>Title</key>
+			<string>colored 3.1.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-053-combine-4-6-7</string>
+			<key>Title</key>
+			<string>combine 4.6.7</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-054-compact-str-0-9-1</string>
+			<key>Title</key>
+			<string>compact_str 0.9.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-055-const-hex-1-19-1</string>
+			<key>Title</key>
+			<string>const-hex 1.19.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-056-const-oid-0-10-2</string>
+			<key>Title</key>
+			<string>const-oid 0.10.2</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-057-const-str-1-1-0</string>
+			<key>Title</key>
+			<string>const-str 1.1.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-058-const-panic-0-2-17</string>
+			<key>Title</key>
+			<string>const_panic 0.2.17</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-059-constant-time-eq-0-4-2</string>
+			<key>Title</key>
+			<string>constant_time_eq 0.4.2</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-060-core-foundation-0-10-1</string>
+			<key>Title</key>
+			<string>core-foundation 0.10.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-061-core-foundation-sys-0-8-7</string>
+			<key>Title</key>
+			<string>core-foundation-sys 0.8.7</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-062-countio-0-3-0</string>
+			<key>Title</key>
+			<string>countio 0.3.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-063-cpufeatures-0-2-17</string>
+			<key>Title</key>
+			<string>cpufeatures 0.2.17</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-064-cpufeatures-0-3-1</string>
+			<key>Title</key>
+			<string>cpufeatures 0.3.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-065-cranelift-assembler-x64-0-125-4</string>
+			<key>Title</key>
+			<string>cranelift-assembler-x64 0.125.4</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-066-cranelift-bforest-0-125-4</string>
+			<key>Title</key>
+			<string>cranelift-bforest 0.125.4</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-067-cranelift-bitset-0-125-4</string>
+			<key>Title</key>
+			<string>cranelift-bitset 0.125.4</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-068-cranelift-codegen-0-125-4</string>
+			<key>Title</key>
+			<string>cranelift-codegen 0.125.4</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-069-cranelift-codegen-shared-0-125-4</string>
+			<key>Title</key>
+			<string>cranelift-codegen-shared 0.125.4</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-070-cranelift-control-0-125-4</string>
+			<key>Title</key>
+			<string>cranelift-control 0.125.4</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-071-cranelift-entity-0-125-4</string>
+			<key>Title</key>
+			<string>cranelift-entity 0.125.4</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-072-cranelift-frontend-0-125-4</string>
+			<key>Title</key>
+			<string>cranelift-frontend 0.125.4</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-073-cranelift-module-0-125-4</string>
+			<key>Title</key>
+			<string>cranelift-module 0.125.4</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-074-cranelift-native-0-125-4</string>
+			<key>Title</key>
+			<string>cranelift-native 0.125.4</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-075-cranelift-reader-0-125-4</string>
+			<key>Title</key>
+			<string>cranelift-reader 0.125.4</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-076-crc32fast-1-5-2</string>
+			<key>Title</key>
+			<string>crc32fast 1.5.2</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-077-crossbeam-channel-0-5-17</string>
+			<key>Title</key>
+			<string>crossbeam-channel 0.5.17</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-078-crossbeam-deque-0-8-8</string>
+			<key>Title</key>
+			<string>crossbeam-deque 0.8.8</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-079-crossbeam-epoch-0-9-21</string>
+			<key>Title</key>
+			<string>crossbeam-epoch 0.9.21</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-080-crossbeam-utils-0-8-23</string>
+			<key>Title</key>
+			<string>crossbeam-utils 0.8.23</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-081-crypto-common-0-1-7</string>
+			<key>Title</key>
+			<string>crypto-common 0.1.7</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-082-crypto-common-0-2-2</string>
+			<key>Title</key>
+			<string>crypto-common 0.2.2</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-083-ctor-1-0-13</string>
+			<key>Title</key>
+			<string>ctor 1.0.13</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-084-dary-heap-0-3-9</string>
+			<key>Title</key>
+			<string>dary_heap 0.3.9</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-085-data-encoding-2-11-0</string>
+			<key>Title</key>
+			<string>data-encoding 2.11.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-086-deranged-0-5-8</string>
+			<key>Title</key>
+			<string>deranged 0.5.8</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-087-derive-builder-0-20-2</string>
+			<key>Title</key>
+			<string>derive_builder 0.20.2</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-088-derivre-0-3-12</string>
+			<key>Title</key>
+			<string>derivre 0.3.12</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-089-digest-0-10-7</string>
+			<key>Title</key>
+			<string>digest 0.10.7</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-090-digest-0-11-3</string>
+			<key>Title</key>
+			<string>digest 0.11.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-091-dirs-6-0-0</string>
+			<key>Title</key>
+			<string>dirs 6.0.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-092-dirs-sys-0-5-0</string>
+			<key>Title</key>
+			<string>dirs-sys 0.5.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-093-dispatch2-0-3-1</string>
+			<key>Title</key>
+			<string>dispatch2 0.3.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-094-dunce-1-0-5</string>
+			<key>Title</key>
+			<string>dunce 1.0.5</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-095-either-1-18-0</string>
+			<key>Title</key>
+			<string>either 1.18.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-096-email-address-0-2-9</string>
+			<key>Title</key>
+			<string>email_address 0.2.9</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-097-embedded-io-0-4-0</string>
+			<key>Title</key>
+			<string>embedded-io 0.4.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-098-embedded-io-0-6-1</string>
+			<key>Title</key>
+			<string>embedded-io 0.6.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-099-encoding-rs-0-8-42</string>
+			<key>Title</key>
+			<string>encoding_rs 0.8.42</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-100-equivalent-1-0-2</string>
+			<key>Title</key>
+			<string>equivalent 1.0.2</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-101-errno-0-3-14</string>
+			<key>Title</key>
+			<string>errno 0.3.14</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-102-esaxx-rs-0-1-10</string>
+			<key>Title</key>
+			<string>esaxx-rs 0.1.10</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-103-fallible-iterator-0-3-0</string>
+			<key>Title</key>
+			<string>fallible-iterator 0.3.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-104-fancy-regex-0-14-0</string>
+			<key>Title</key>
+			<string>fancy-regex 0.14.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-105-fancy-regex-0-19-2</string>
+			<key>Title</key>
+			<string>fancy-regex 0.19.2</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-106-fastrand-2-5-0</string>
+			<key>Title</key>
+			<string>fastrand 2.5.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-107-fdeflate-0-3-7</string>
+			<key>Title</key>
+			<string>fdeflate 0.3.7</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-108-flate2-1-1-10</string>
+			<key>Title</key>
+			<string>flate2 1.1.10</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-109-fluent-uri-0-4-1</string>
+			<key>Title</key>
+			<string>fluent-uri 0.4.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-110-fnv-1-0-7</string>
+			<key>Title</key>
+			<string>fnv 1.0.7</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-111-foldhash-0-2-0</string>
+			<key>Title</key>
+			<string>foldhash 0.2.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-112-form-urlencoded-1-2-3</string>
+			<key>Title</key>
+			<string>form_urlencoded 1.2.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-113-fraction-0-17-0</string>
+			<key>Title</key>
+			<string>fraction 0.17.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-114-futures-0-3-34</string>
+			<key>Title</key>
+			<string>futures 0.3.34</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-115-futures-channel-0-3-34</string>
+			<key>Title</key>
+			<string>futures-channel 0.3.34</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-116-futures-core-0-3-34</string>
+			<key>Title</key>
+			<string>futures-core 0.3.34</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-117-futures-executor-0-3-34</string>
+			<key>Title</key>
+			<string>futures-executor 0.3.34</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-118-futures-io-0-3-34</string>
+			<key>Title</key>
+			<string>futures-io 0.3.34</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-119-futures-sink-0-3-34</string>
+			<key>Title</key>
+			<string>futures-sink 0.3.34</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-120-futures-task-0-3-34</string>
+			<key>Title</key>
+			<string>futures-task 0.3.34</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-121-futures-util-0-3-34</string>
+			<key>Title</key>
+			<string>futures-util 0.3.34</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-122-gearhash-0-1-4</string>
+			<key>Title</key>
+			<string>gearhash 0.1.4</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-123-generic-array-0-14-7</string>
+			<key>Title</key>
+			<string>generic-array 0.14.7</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-124-getrandom-0-2-17</string>
+			<key>Title</key>
+			<string>getrandom 0.2.17</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-125-getrandom-0-3-4</string>
+			<key>Title</key>
+			<string>getrandom 0.3.4</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-126-getrandom-0-4-3</string>
+			<key>Title</key>
+			<string>getrandom 0.4.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-127-gimli-0-32-3</string>
+			<key>Title</key>
+			<string>gimli 0.32.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-128-git-version-0-3-9</string>
+			<key>Title</key>
+			<string>git-version 0.3.9</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-129-globset-0-4-20</string>
+			<key>Title</key>
+			<string>globset 0.4.20</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-130-glslang-0-8-1</string>
+			<key>Title</key>
+			<string>glslang 0.8.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-131-glslang-sys-0-8-1-275822a</string>
+			<key>Title</key>
+			<string>glslang-sys 0.8.1+275822a</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-132-h2-0-4-19</string>
+			<key>Title</key>
+			<string>h2 0.4.19</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-133-hashbrown-0-15-5</string>
+			<key>Title</key>
+			<string>hashbrown 0.15.5</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-134-hashbrown-0-17-1</string>
+			<key>Title</key>
+			<string>hashbrown 0.17.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-135-heapify-0-2-0</string>
+			<key>Title</key>
+			<string>heapify 0.2.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-136-hf-hub-1-0-0</string>
+			<key>Title</key>
+			<string>hf-hub 1.0.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-137-hf-xet-1-6-0</string>
+			<key>Title</key>
+			<string>hf-xet 1.6.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-138-http-1-5-0</string>
+			<key>Title</key>
+			<string>http 1.5.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-139-http-body-1-1-0</string>
+			<key>Title</key>
+			<string>http-body 1.1.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-140-http-body-util-0-1-5</string>
+			<key>Title</key>
+			<string>http-body-util 0.1.5</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-141-httparse-1-10-1</string>
+			<key>Title</key>
+			<string>httparse 1.10.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-142-httpdate-1-0-3</string>
+			<key>Title</key>
+			<string>httpdate 1.0.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-143-humantime-2-4-0</string>
+			<key>Title</key>
+			<string>humantime 2.4.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-144-hybrid-array-0-4-15</string>
+			<key>Title</key>
+			<string>hybrid-array 0.4.15</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-145-hyper-1-8-1</string>
+			<key>Title</key>
+			<string>hyper 1.8.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-146-hyper-rustls-0-27-10</string>
+			<key>Title</key>
+			<string>hyper-rustls 0.27.10</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-147-hyper-util-0-1-20</string>
+			<key>Title</key>
+			<string>hyper-util 0.1.20</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-148-iana-time-zone-0-1-65</string>
+			<key>Title</key>
+			<string>iana-time-zone 0.1.65</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-149-icu-collections-2-3-0</string>
+			<key>Title</key>
+			<string>icu_collections 2.3.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-150-icu-locale-core-2-3-0</string>
+			<key>Title</key>
+			<string>icu_locale_core 2.3.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-151-icu-normalizer-2-3-0</string>
+			<key>Title</key>
+			<string>icu_normalizer 2.3.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-152-icu-normalizer-data-2-3-0</string>
+			<key>Title</key>
+			<string>icu_normalizer_data 2.3.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-153-icu-properties-2-3-0</string>
+			<key>Title</key>
+			<string>icu_properties 2.3.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-154-icu-properties-data-2-3-0</string>
+			<key>Title</key>
+			<string>icu_properties_data 2.3.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-155-icu-provider-2-3-1</string>
+			<key>Title</key>
+			<string>icu_provider 2.3.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-156-idna-1-1-0</string>
+			<key>Title</key>
+			<string>idna 1.1.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-157-idna-adapter-1-2-2</string>
+			<key>Title</key>
+			<string>idna_adapter 1.2.2</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-158-image-0-25-8</string>
+			<key>Title</key>
+			<string>image 0.25.8</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-159-image-webp-0-2-4</string>
+			<key>Title</key>
+			<string>image-webp 0.2.4</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-160-indexmap-2-14-2</string>
+			<key>Title</key>
+			<string>indexmap 2.14.2</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-161-ipnet-2-12-2</string>
+			<key>Title</key>
+			<string>ipnet 2.12.2</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-162-is-terminal-polyfill-1-70-2</string>
+			<key>Title</key>
+			<string>is_terminal_polyfill 1.70.2</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-163-itertools-0-14-0</string>
+			<key>Title</key>
+			<string>itertools 0.14.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-164-itoa-1-0-18</string>
+			<key>Title</key>
+			<string>itoa 1.0.18</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-165-jni-0-22-4</string>
+			<key>Title</key>
+			<string>jni 0.22.4</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-166-jni-sys-0-4-1</string>
+			<key>Title</key>
+			<string>jni-sys 0.4.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-167-jsonschema-0-58-2</string>
+			<key>Title</key>
+			<string>jsonschema 0.58.2</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-168-jsonschema-regex-0-58-3</string>
+			<key>Title</key>
+			<string>jsonschema-regex 0.58.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-169-jsonschema-value-0-58-3</string>
+			<key>Title</key>
+			<string>jsonschema-value 0.58.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-170-konst-0-4-3</string>
+			<key>Title</key>
+			<string>konst 0.4.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-171-kqueue-1-2-1</string>
+			<key>Title</key>
+			<string>kqueue 1.2.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-172-kqueue-sys-1-1-2</string>
+			<key>Title</key>
+			<string>kqueue-sys 1.1.2</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-173-lazy-static-1-5-0</string>
+			<key>Title</key>
+			<string>lazy_static 1.5.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-174-libc-0-2-189</string>
+			<key>Title</key>
+			<string>libc 0.2.189</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-175-libloading-0-8-9</string>
+			<key>Title</key>
+			<string>libloading 0.8.9</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-176-libm-0-2-16</string>
+			<key>Title</key>
+			<string>libm 0.2.16</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-177-link-section-0-19-3</string>
+			<key>Title</key>
+			<string>link-section 0.19.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-178-litemap-0-8-3</string>
+			<key>Title</key>
+			<string>litemap 0.8.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-179-llguidance-1-8-0</string>
+			<key>Title</key>
+			<string>llguidance 1.8.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-180-lock-api-0-4-14</string>
+			<key>Title</key>
+			<string>lock_api 0.4.14</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-181-log-0-4-34</string>
+			<key>Title</key>
+			<string>log 0.4.34</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-182-lru-slab-0-1-3</string>
+			<key>Title</key>
+			<string>lru-slab 0.1.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-183-lz4-flex-0-13-1</string>
+			<key>Title</key>
+			<string>lz4_flex 0.13.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-184-macro-rules-attribute-0-2-3</string>
+			<key>Title</key>
+			<string>macro_rules_attribute 0.2.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-185-matchers-0-2-0</string>
+			<key>Title</key>
+			<string>matchers 0.2.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-186-matchit-0-8-4</string>
+			<key>Title</key>
+			<string>matchit 0.8.4</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-187-memchr-2-8-3</string>
+			<key>Title</key>
+			<string>memchr 2.8.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-188-micromap-0-3-0</string>
+			<key>Title</key>
+			<string>micromap 0.3.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-189-mime-0-3-17</string>
+			<key>Title</key>
+			<string>mime 0.3.17</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-190-mime-guess-2-0-5</string>
+			<key>Title</key>
+			<string>mime_guess 2.0.5</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-191-minimal-lexical-0-2-1</string>
+			<key>Title</key>
+			<string>minimal-lexical 0.2.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-192-miniz-oxide-0-8-9</string>
+			<key>Title</key>
+			<string>miniz_oxide 0.8.9</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-193-miniz-oxide-0-9-1</string>
+			<key>Title</key>
+			<string>miniz_oxide 0.9.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-194-mio-1-2-3</string>
+			<key>Title</key>
+			<string>mio 1.2.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-195-monostate-0-1-18</string>
+			<key>Title</key>
+			<string>monostate 0.1.18</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-196-more-asserts-0-3-1</string>
+			<key>Title</key>
+			<string>more-asserts 0.3.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-197-moxcms-0-7-11</string>
+			<key>Title</key>
+			<string>moxcms 0.7.11</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-198-nom-7-1-3</string>
+			<key>Title</key>
+			<string>nom 7.1.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-199-notify-8-2-0</string>
+			<key>Title</key>
+			<string>notify 8.2.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-200-notify-types-2-1-0</string>
+			<key>Title</key>
+			<string>notify-types 2.1.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-201-nu-ansi-term-0-50-3</string>
+			<key>Title</key>
+			<string>nu-ansi-term 0.50.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-202-num-0-4-3</string>
+			<key>Title</key>
+			<string>num 0.4.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-203-num-bigint-0-4-8</string>
+			<key>Title</key>
+			<string>num-bigint 0.4.8</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-204-num-cmp-0-1-0</string>
+			<key>Title</key>
+			<string>num-cmp 0.1.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-205-num-complex-0-4-6</string>
+			<key>Title</key>
+			<string>num-complex 0.4.6</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-206-num-conv-0-2-2</string>
+			<key>Title</key>
+			<string>num-conv 0.2.2</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-207-num-integer-0-1-47</string>
+			<key>Title</key>
+			<string>num-integer 0.1.47</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-208-num-iter-0-1-46</string>
+			<key>Title</key>
+			<string>num-iter 0.1.46</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-209-num-rational-0-4-2</string>
+			<key>Title</key>
+			<string>num-rational 0.4.2</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-210-num-traits-0-2-19</string>
+			<key>Title</key>
+			<string>num-traits 0.2.19</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-211-objc2-0-6-4</string>
+			<key>Title</key>
+			<string>objc2 0.6.4</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-212-objc2-core-foundation-0-3-2</string>
+			<key>Title</key>
+			<string>objc2-core-foundation 0.3.2</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-213-objc2-encode-4-1-0</string>
+			<key>Title</key>
+			<string>objc2-encode 4.1.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-214-objc2-exception-helper-0-1-1</string>
+			<key>Title</key>
+			<string>objc2-exception-helper 0.1.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-215-objc2-foundation-0-3-2</string>
+			<key>Title</key>
+			<string>objc2-foundation 0.3.2</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-216-objc2-io-kit-0-3-2</string>
+			<key>Title</key>
+			<string>objc2-io-kit 0.3.2</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-217-objc2-metal-0-3-2</string>
+			<key>Title</key>
+			<string>objc2-metal 0.3.2</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-218-objc2-system-configuration-0-3-2</string>
+			<key>Title</key>
+			<string>objc2-system-configuration 0.3.2</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-219-once-cell-1-21-4</string>
+			<key>Title</key>
+			<string>once_cell 1.21.4</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-220-oneshot-0-1-13</string>
+			<key>Title</key>
+			<string>oneshot 0.1.13</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-221-onig-6-5-3</string>
+			<key>Title</key>
+			<string>onig 6.5.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-222-onig-sys-69-9-3</string>
+			<key>Title</key>
+			<string>onig_sys 69.9.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-223-opentelemetry-0-33-0</string>
+			<key>Title</key>
+			<string>opentelemetry 0.33.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-224-opentelemetry-http-0-33-0</string>
+			<key>Title</key>
+			<string>opentelemetry-http 0.33.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-225-opentelemetry-otlp-0-33-0</string>
+			<key>Title</key>
+			<string>opentelemetry-otlp 0.33.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-226-opentelemetry-proto-0-33-0</string>
+			<key>Title</key>
+			<string>opentelemetry-proto 0.33.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-227-opentelemetry-sdk-0-33-0</string>
+			<key>Title</key>
+			<string>opentelemetry_sdk 0.33.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-228-option-ext-0-2-0</string>
+			<key>Title</key>
+			<string>option-ext 0.2.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-229-os-str-bytes-6-6-1</string>
+			<key>Title</key>
+			<string>os_str_bytes 6.6.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-230-outref-0-5-2</string>
+			<key>Title</key>
+			<string>outref 0.5.2</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-231-parking-lot-0-12-5</string>
+			<key>Title</key>
+			<string>parking_lot 0.12.5</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-232-parking-lot-core-0-9-12</string>
+			<key>Title</key>
+			<string>parking_lot_core 0.9.12</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-233-pathdiff-0-2-3</string>
+			<key>Title</key>
+			<string>pathdiff 0.2.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-234-percent-encoding-2-3-2</string>
+			<key>Title</key>
+			<string>percent-encoding 2.3.2</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-235-pin-project-1-1-13</string>
+			<key>Title</key>
+			<string>pin-project 1.1.13</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-236-pin-project-lite-0-2-17</string>
+			<key>Title</key>
+			<string>pin-project-lite 0.2.17</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-237-pin-utils-0-1-0</string>
+			<key>Title</key>
+			<string>pin-utils 0.1.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-238-png-0-18-1</string>
+			<key>Title</key>
+			<string>png 0.18.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-239-postcard-1-1-3</string>
+			<key>Title</key>
+			<string>postcard 1.1.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-240-potential-utf-0-1-6</string>
+			<key>Title</key>
+			<string>potential_utf 0.1.6</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-241-powerfmt-0-2-0</string>
+			<key>Title</key>
+			<string>powerfmt 0.2.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-242-ppv-lite86-0-2-21</string>
+			<key>Title</key>
+			<string>ppv-lite86 0.2.21</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-243-proptest-1-11-0</string>
+			<key>Title</key>
+			<string>proptest 1.11.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-244-prost-0-14-4</string>
+			<key>Title</key>
+			<string>prost 0.14.4</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-245-pxfm-0-1-30</string>
+			<key>Title</key>
+			<string>pxfm 0.1.30</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-246-quick-error-2-0-1</string>
+			<key>Title</key>
+			<string>quick-error 2.0.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-247-quinn-0-11-12</string>
+			<key>Title</key>
+			<string>quinn 0.11.12</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-248-quinn-proto-0-11-19</string>
+			<key>Title</key>
+			<string>quinn-proto 0.11.19</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-249-quinn-udp-0-5-16</string>
+			<key>Title</key>
+			<string>quinn-udp 0.5.16</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-250-rand-0-10-3</string>
+			<key>Title</key>
+			<string>rand 0.10.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-251-rand-0-9-5</string>
+			<key>Title</key>
+			<string>rand 0.9.5</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-252-rand-chacha-0-9-0</string>
+			<key>Title</key>
+			<string>rand_chacha 0.9.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-253-rand-core-0-10-1</string>
+			<key>Title</key>
+			<string>rand_core 0.10.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-254-rand-core-0-9-5</string>
+			<key>Title</key>
+			<string>rand_core 0.9.5</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-255-rand-pcg-0-10-2</string>
+			<key>Title</key>
+			<string>rand_pcg 0.10.2</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-256-rand-xorshift-0-4-0</string>
+			<key>Title</key>
+			<string>rand_xorshift 0.4.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-257-rayon-1-12-0</string>
+			<key>Title</key>
+			<string>rayon 1.12.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-258-rayon-cond-0-4-0</string>
+			<key>Title</key>
+			<string>rayon-cond 0.4.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-259-rayon-core-1-13-0</string>
+			<key>Title</key>
+			<string>rayon-core 1.13.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-260-redb-3-1-3</string>
+			<key>Title</key>
+			<string>redb 3.1.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-261-ref-cast-1-0-27</string>
+			<key>Title</key>
+			<string>ref-cast 1.0.27</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-262-referencing-0-58-3</string>
+			<key>Title</key>
+			<string>referencing 0.58.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-263-regalloc2-0-13-5</string>
+			<key>Title</key>
+			<string>regalloc2 0.13.5</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-264-regex-1-13-1</string>
+			<key>Title</key>
+			<string>regex 1.13.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-265-regex-automata-0-4-18</string>
+			<key>Title</key>
+			<string>regex-automata 0.4.18</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-266-regex-syntax-0-8-11</string>
+			<key>Title</key>
+			<string>regex-syntax 0.8.11</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-267-reqwest-0-13-5</string>
+			<key>Title</key>
+			<string>reqwest 0.13.5</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-268-reqwest-middleware-0-5-2</string>
+			<key>Title</key>
+			<string>reqwest-middleware 0.5.2</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-269-ring-0-17-14</string>
+			<key>Title</key>
+			<string>ring 0.17.14</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-270-rustc-hash-2-1-3</string>
+			<key>Title</key>
+			<string>rustc-hash 2.1.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-271-rustix-1-1-6</string>
+			<key>Title</key>
+			<string>rustix 1.1.6</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-272-rustls-0-23-46</string>
+			<key>Title</key>
+			<string>rustls 0.23.46</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-273-rustls-pki-types-1-15-1</string>
+			<key>Title</key>
+			<string>rustls-pki-types 1.15.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-274-rustls-platform-verifier-0-7-1</string>
+			<key>Title</key>
+			<string>rustls-platform-verifier 0.7.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-275-rustls-webpki-0-103-16</string>
+			<key>Title</key>
+			<string>rustls-webpki 0.103.16</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-276-ryu-1-0-23</string>
+			<key>Title</key>
+			<string>ryu 1.0.23</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-277-safe-transmute-0-11-3</string>
+			<key>Title</key>
+			<string>safe-transmute 0.11.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-278-same-file-1-0-6</string>
+			<key>Title</key>
+			<string>same-file 1.0.6</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-279-scopeguard-1-2-0</string>
+			<key>Title</key>
+			<string>scopeguard 1.2.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-280-security-framework-3-7-0</string>
+			<key>Title</key>
+			<string>security-framework 3.7.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-281-security-framework-sys-2-17-0</string>
+			<key>Title</key>
+			<string>security-framework-sys 2.17.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-282-self-cell-1-3-0</string>
+			<key>Title</key>
+			<string>self_cell 1.3.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-283-serde-1-0-229</string>
+			<key>Title</key>
+			<string>serde 1.0.229</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-284-serde-core-1-0-229</string>
+			<key>Title</key>
+			<string>serde_core 1.0.229</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-285-serde-json-1-0-151</string>
+			<key>Title</key>
+			<string>serde_json 1.0.151</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-286-serde-path-to-error-0-1-20</string>
+			<key>Title</key>
+			<string>serde_path_to_error 0.1.20</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-287-serde-urlencoded-0-7-1</string>
+			<key>Title</key>
+			<string>serde_urlencoded 0.7.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-288-sha1-0-10-6</string>
+			<key>Title</key>
+			<string>sha1 0.10.6</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-289-sha2-0-10-9</string>
+			<key>Title</key>
+			<string>sha2 0.10.9</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-290-sha2-0-11-0</string>
+			<key>Title</key>
+			<string>sha2 0.11.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-291-sharded-slab-0-1-7</string>
+			<key>Title</key>
+			<string>sharded-slab 0.1.7</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-292-shellexpand-3-1-2</string>
+			<key>Title</key>
+			<string>shellexpand 3.1.2</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-293-signal-hook-registry-1-4-8</string>
+			<key>Title</key>
+			<string>signal-hook-registry 1.4.8</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-294-simd-adler32-0-3-10</string>
+			<key>Title</key>
+			<string>simd-adler32 0.3.10</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-295-simd-cesu8-1-2-0</string>
+			<key>Title</key>
+			<string>simd_cesu8 1.2.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-296-simdutf8-0-1-5</string>
+			<key>Title</key>
+			<string>simdutf8 0.1.5</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-297-slab-0-4-12</string>
+			<key>Title</key>
+			<string>slab 0.4.12</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-298-smallvec-1-16-1</string>
+			<key>Title</key>
+			<string>smallvec 1.16.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-299-smartstring-1-0-1</string>
+			<key>Title</key>
+			<string>smartstring 1.0.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-300-socket2-0-6-5</string>
+			<key>Title</key>
+			<string>socket2 0.6.5</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-301-spirv-tools-0-13-3</string>
+			<key>Title</key>
+			<string>spirv-tools 0.13.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-302-spirv-tools-sys-0-13-3</string>
+			<key>Title</key>
+			<string>spirv-tools-sys 0.13.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-303-spm-precompiled-0-1-4</string>
+			<key>Title</key>
+			<string>spm_precompiled 0.1.4</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-304-stable-deref-trait-1-2-1</string>
+			<key>Title</key>
+			<string>stable_deref_trait 1.2.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-305-static-assertions-1-1-0</string>
+			<key>Title</key>
+			<string>static_assertions 1.1.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-306-statrs-0-18-0</string>
+			<key>Title</key>
+			<string>statrs 0.18.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-307-strsim-0-11-1</string>
+			<key>Title</key>
+			<string>strsim 0.11.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-308-strum-0-28-0</string>
+			<key>Title</key>
+			<string>strum 0.28.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-309-subtle-2-6-1</string>
+			<key>Title</key>
+			<string>subtle 2.6.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-310-symlink-0-1-0</string>
+			<key>Title</key>
+			<string>symlink 0.1.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-311-sync-wrapper-1-0-2</string>
+			<key>Title</key>
+			<string>sync_wrapper 1.0.2</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-312-sysinfo-0-38-4</string>
+			<key>Title</key>
+			<string>sysinfo 0.38.4</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-313-target-lexicon-0-13-5</string>
+			<key>Title</key>
+			<string>target-lexicon 0.13.5</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-314-tempfile-3-27-0</string>
+			<key>Title</key>
+			<string>tempfile 3.27.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-315-thiserror-2-0-20</string>
+			<key>Title</key>
+			<string>thiserror 2.0.20</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-316-thread-local-1-1-10</string>
+			<key>Title</key>
+			<string>thread_local 1.1.10</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-317-time-0-3-55</string>
+			<key>Title</key>
+			<string>time 0.3.55</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-318-time-core-0-1-9</string>
+			<key>Title</key>
+			<string>time-core 0.1.9</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-319-tinystr-0-8-4</string>
+			<key>Title</key>
+			<string>tinystr 0.8.4</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-320-tinyvec-1-13-3</string>
+			<key>Title</key>
+			<string>tinyvec 1.13.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-321-tokenizers-0-22-2</string>
+			<key>Title</key>
+			<string>tokenizers 0.22.2</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-322-tokio-1-53-3</string>
+			<key>Title</key>
+			<string>tokio 1.53.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-323-tokio-retry-0-3-2</string>
+			<key>Title</key>
+			<string>tokio-retry 0.3.2</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-324-tokio-rustls-0-26-5</string>
+			<key>Title</key>
+			<string>tokio-rustls 0.26.5</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-325-tokio-stream-0-1-18</string>
+			<key>Title</key>
+			<string>tokio-stream 0.1.18</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-326-tokio-tungstenite-0-29-0</string>
+			<key>Title</key>
+			<string>tokio-tungstenite 0.29.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-327-tokio-util-0-7-19</string>
+			<key>Title</key>
+			<string>tokio-util 0.7.19</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-328-toktrie-1-8-0</string>
+			<key>Title</key>
+			<string>toktrie 1.8.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-329-tower-0-5-3</string>
+			<key>Title</key>
+			<string>tower 0.5.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-330-tower-http-0-6-11</string>
+			<key>Title</key>
+			<string>tower-http 0.6.11</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-331-tower-layer-0-3-3</string>
+			<key>Title</key>
+			<string>tower-layer 0.3.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-332-tower-service-0-3-3</string>
+			<key>Title</key>
+			<string>tower-service 0.3.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-333-tracing-0-1-44</string>
+			<key>Title</key>
+			<string>tracing 0.1.44</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-334-tracing-appender-0-2-5</string>
+			<key>Title</key>
+			<string>tracing-appender 0.2.5</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-335-tracing-core-0-1-36</string>
+			<key>Title</key>
+			<string>tracing-core 0.1.36</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-336-tracing-log-0-2-0</string>
+			<key>Title</key>
+			<string>tracing-log 0.2.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-337-tracing-serde-0-2-0</string>
+			<key>Title</key>
+			<string>tracing-serde 0.2.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-338-tracing-subscriber-0-3-23</string>
+			<key>Title</key>
+			<string>tracing-subscriber 0.3.23</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-339-try-lock-0-2-5</string>
+			<key>Title</key>
+			<string>try-lock 0.2.5</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-340-tungstenite-0-29-0</string>
+			<key>Title</key>
+			<string>tungstenite 0.29.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-341-twox-hash-2-1-4</string>
+			<key>Title</key>
+			<string>twox-hash 2.1.4</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-342-typenum-1-20-1</string>
+			<key>Title</key>
+			<string>typenum 1.20.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-343-typewit-1-15-2</string>
+			<key>Title</key>
+			<string>typewit 1.15.2</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-344-unarray-0-1-4</string>
+			<key>Title</key>
+			<string>unarray 0.1.4</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-345-unicase-2-9-0</string>
+			<key>Title</key>
+			<string>unicase 2.9.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-346-unicode-general-category-1-1-0</string>
+			<key>Title</key>
+			<string>unicode-general-category 1.1.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-347-unicode-normalization-0-1-25</string>
+			<key>Title</key>
+			<string>unicode-normalization 0.1.25</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-348-unicode-normalization-alignments-0-1-12</string>
+			<key>Title</key>
+			<string>unicode-normalization-alignments 0.1.12</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-349-unicode-segmentation-1-13-3</string>
+			<key>Title</key>
+			<string>unicode-segmentation 1.13.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-350-unicode-categories-0-1-1</string>
+			<key>Title</key>
+			<string>unicode_categories 0.1.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-351-untrusted-0-9-0</string>
+			<key>Title</key>
+			<string>untrusted 0.9.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-352-url-2-5-9</string>
+			<key>Title</key>
+			<string>url 2.5.9</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-353-urlencoding-2-1-3</string>
+			<key>Title</key>
+			<string>urlencoding 2.1.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-354-utf8-iter-1-0-4</string>
+			<key>Title</key>
+			<string>utf8_iter 1.0.4</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-355-utf8parse-0-2-2</string>
+			<key>Title</key>
+			<string>utf8parse 0.2.2</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-356-utoipa-5-5-0</string>
+			<key>Title</key>
+			<string>utoipa 5.5.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-357-uuid-1-26-1</string>
+			<key>Title</key>
+			<string>uuid 1.26.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-358-uuid-simd-0-8-0</string>
+			<key>Title</key>
+			<string>uuid-simd 0.8.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-359-vsimd-0-8-0</string>
+			<key>Title</key>
+			<string>vsimd 0.8.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-360-walkdir-2-5-0</string>
+			<key>Title</key>
+			<string>walkdir 2.5.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-361-want-0-3-1</string>
+			<key>Title</key>
+			<string>want 0.3.1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-362-wasmtime-internal-math-38-0-4</string>
+			<key>Title</key>
+			<string>wasmtime-internal-math 38.0.4</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-363-whoami-2-1-3</string>
+			<key>Title</key>
+			<string>whoami 2.1.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-364-writeable-0-6-4</string>
+			<key>Title</key>
+			<string>writeable 0.6.4</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-365-xet-client-1-6-0</string>
+			<key>Title</key>
+			<string>xet-client 1.6.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-366-xet-core-structures-1-6-0</string>
+			<key>Title</key>
+			<string>xet-core-structures 1.6.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-367-xet-data-1-6-0</string>
+			<key>Title</key>
+			<string>xet-data 1.6.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-368-xet-runtime-1-6-0</string>
+			<key>Title</key>
+			<string>xet-runtime 1.6.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-369-yoke-0-8-3</string>
+			<key>Title</key>
+			<string>yoke 0.8.3</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-370-zerocopy-0-8-57</string>
+			<key>Title</key>
+			<string>zerocopy 0.8.57</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-371-zerofrom-0-1-8</string>
+			<key>Title</key>
+			<string>zerofrom 0.1.8</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-372-zeroize-1-9-0</string>
+			<key>Title</key>
+			<string>zeroize 1.9.0</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-373-zerotrie-0-2-5</string>
+			<key>Title</key>
+			<string>zerotrie 0.2.5</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-374-zerovec-0-11-8</string>
+			<key>Title</key>
+			<string>zerovec 0.11.8</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-375-zlib-rs-0-6-8</string>
+			<key>Title</key>
+			<string>zlib-rs 0.6.8</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-376-zmij-1-0-23</string>
+			<key>Title</key>
+			<string>zmij 1.0.23</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-377-zune-core-0-4-12</string>
+			<key>Title</key>
+			<string>zune-core 0.4.12</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>ack-378-zune-jpeg-0-4-21</string>
+			<key>Title</key>
+			<string>zune-jpeg 0.4.21</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+	</array>
+	<key>StringsTable</key>
+	<string>Root</string>
+	<key>Title</key>
+	<string>Acknowledgments</string>
+</dict>
+</plist>
