@@ -3,6 +3,7 @@
 // Usage:
 //   node web/bench-video.mjs                     # default: model=lfm3, 4 prompts
 //   node web/bench-video.mjs --model=lfm3 --max-tokens=112
+//   node web/bench-video.mjs --model=lfm3 --streams=2 --composite-only   # re-edit the last recording
 //
 // Runs sequentially (zero GPU/RAM contention):
 //   1. ONNXRuntime (WebGPU main model, no drafter)
@@ -29,11 +30,12 @@ function parseArg(name, fallback) {
 
 const MODEL = parseArg('model', 'lfm3');
 const STREAMS = Math.max(1, Math.min(2, Number(parseArg('streams', '1'))));
-const OUT_WIDTH = Number(parseArg('width', '0')); // 0 = full native 1802px
+const OUT_WIDTH = Number(parseArg('width', '0')); // 0 = full native 1440px
 const DEFAULT_MAX_TOKENS = MODEL === 'nanbeige' ? 120 : (STREAMS === 2 ? 220 : 260);
 const MAX_TOKENS = Number(parseArg('max-tokens', String(DEFAULT_MAX_TOKENS)));
 const DEFAULT_NUM_PROMPTS = STREAMS === 2 ? 4 : (MODEL === 'nanbeige' ? 4 : 8);
 const NUM_PROMPTS = Number(parseArg('prompts', String(DEFAULT_NUM_PROMPTS)));
+const COMPOSITE_ONLY = process.argv.includes('--composite-only');
 const PORT = Number(parseArg('port', '8795'));
 const DEFAULT_OUT = STREAMS === 2
   ? `web/demo/${MODEL}-2stream-3way-comparison.mp4`
@@ -43,9 +45,9 @@ const OUT_JSON = OUT_MP4.replace(/\.mp4$/i, '.json');
 const WORK_DIR = `/tmp/tsunami-bench-video-${MODEL}${STREAMS === 2 ? '-2stream' : ''}`;
 const PROFILE_BASE = `/tmp/tsunami-pw-video-profile`;
 
-const PANEL_W = 600;
-const PANEL_H = 900;
-const HEADER_H = 74;
+const PANEL_W = 480;
+const PANEL_H = 992;
+const HEADER_H = 88;
 
 const CHROME_PATH = fs.existsSync('/Applications/Google Chrome Canary.app/Contents/MacOS/Google Chrome Canary')
   ? '/Applications/Google Chrome Canary.app/Contents/MacOS/Google Chrome Canary'
@@ -70,7 +72,7 @@ const MODEL_TITLES = {
   qwen3: 'Qwen 3 4B',
 };
 
-fs.rmSync(WORK_DIR, { recursive: true, force: true });
+if (!COMPOSITE_ONLY) fs.rmSync(WORK_DIR, { recursive: true, force: true });
 fs.mkdirSync(WORK_DIR, { recursive: true });
 
 function seedWebNnProfile(profileDir) {
@@ -107,47 +109,63 @@ async function launchPanelContext(engine) {
   });
 }
 
+const clipPath = (engine) => path.join(WORK_DIR, `clip-${engine}.mp4`);
+
 function runFfmpeg(args) {
   execFileSync('ffmpeg', ['-y', ...args], { stdio: 'inherit' });
+}
+
+// Average GPU utilization over 10 s must be at or below this before an engine is recorded.
+const MAX_IDLE_GPU_PCT = 15;
+
+function gpuUtilizationPct() {
+  const out = execFileSync('ioreg', ['-r', '-c', 'IOAccelerator', '-d', '1'], { encoding: 'utf8' });
+  return Number(/"Device Utilization %"=(\d+)/.exec(out)[1]);
+}
+
+async function waitForIdleGpu() {
+  for (;;) {
+    let sum = 0;
+    for (let i = 0; i < 10; i++) {
+      await new Promise((r) => setTimeout(r, 1000));
+      sum += gpuUtilizationPct();
+    }
+    const avg = sum / 10;
+    console.log(`GPU utilization ${avg.toFixed(0)}%${avg > MAX_IDLE_GPU_PCT ? ', waiting' : ''}`);
+    if (avg <= MAX_IDLE_GPU_PCT) return avg;
+  }
 }
 
 async function renderHeaderBanner(titleText, outPng) {
   const ctx = await chromium.launchPersistentContext(`${PROFILE_BASE}-hdr`, {
     executablePath: CHROME_PATH,
     headless: true,
-    viewport: { width: PANEL_W * 3 + 2, height: HEADER_H },
+    viewport: { width: PANEL_W * 3, height: HEADER_H },
     deviceScaleFactor: 1,
   });
   try {
     const page = ctx.pages()[0] || await ctx.newPage();
+    const icon = fs.readFileSync(path.join(__dirname, 'demo/assets/icon-dark.svg'), 'utf8');
     await page.setContent(`<!doctype html>
-      <html>
-      <head>
-        <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet" />
-        <style>
-          * { box-sizing: border-box; margin: 0; padding: 0; }
-          body {
-            position: relative;
-            width: ${PANEL_W * 3 + 2}px;
-            height: ${HEADER_H}px;
-            background: #111112;
-            color: #ececef;
-            font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 0 24px;
-            border-bottom: 1px solid #3a3a42;
-          }
-          h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.025em; text-align: center; }
-          span { position: absolute; right: 24px; font-size: 14px; color: #a0a0aa; }
-        </style>
-      </head>
-      <body>
-        <h1>${titleText}</h1>
-        <span>${STREAMS === 2 ? '2 concurrent streams · real-time 1×' : 'real-time 1×'}</span>
-      </body>
-      </html>`, { waitUntil: 'networkidle' });
+      <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,600&display=swap" rel="stylesheet" />
+      <style>
+        * { box-sizing: border-box; margin: 0; }
+        body {
+          display: flex;
+          align-items: center;
+          gap: 14px;
+          height: ${HEADER_H}px;
+          padding: 0 32px;
+          background: #0c0c0c;
+          border-bottom: 1px solid #ffffff1a;
+          color: #f7f7f8;
+          font-family: Inter, sans-serif;
+          -webkit-font-smoothing: antialiased;
+        }
+        svg { width: 42px; height: 42px; }
+        h1 { font-size: 31px; font-weight: 600; letter-spacing: -0.025em; }
+      </style>
+      ${icon}<h1>${titleText}</h1>`, { waitUntil: 'networkidle' });
     await page.evaluate(() => document.fonts?.ready);
     await page.screenshot({ path: outPng });
   } finally {
@@ -155,7 +173,56 @@ async function renderHeaderBanner(titleText, outPng) {
   }
 }
 
-async function recordEngine(engine, { baseTps = 0, prevTps = 0 } = {}) {
+const exactTps = (run) => run.totalTokens / run.totalDecodeMs;
+
+// Panels are recorded without comparisons. Each one is rendered here from the page's own
+// markup, then overlaid once both of its engines have finished.
+async function renderComparisons([ort, webgpu, webnn]) {
+  const comparisons = [
+    { id: 'webgpu-base', run: webgpu, ref: ort, column: 1 },
+    { id: 'webnn-base', run: webnn, ref: ort, column: 2 },
+    { id: 'webnn-prev', run: webnn, ref: webgpu, column: 2 },
+  ];
+  const ctx = await chromium.launchPersistentContext(`${PROFILE_BASE}-hdr`, {
+    executablePath: CHROME_PATH,
+    headless: true,
+    viewport: { width: PANEL_W, height: PANEL_H },
+    deviceScaleFactor: 1,
+  });
+  try {
+    const page = ctx.pages()[0] || await ctx.newPage();
+    const overlays = [];
+    for (const { id, run, ref, column } of comparisons) {
+      const pct = (exactTps(run) / exactTps(ref) - 1) * 100;
+      await page.goto(`http://localhost:${PORT}/web/demo/index.html?model=${MODEL}&engine=${run.engine}&panel=1&streams=${STREAMS}`, { waitUntil: 'networkidle' });
+      await page.evaluate(({ id, text }) => {
+        document.getElementById(`pct-${id}`).textContent = text;
+        document.getElementById(`delta-${id}`).classList.add('ready');
+        return document.fonts.ready;
+      }, { id, text: `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%` });
+      const box = await page.locator(`#delta-${id}`).boundingBox();
+      // yuv420p overlays need even offsets.
+      const x = Math.floor(box.x / 2) * 2;
+      const y = Math.floor(box.y / 2) * 2;
+      const png = path.join(WORK_DIR, `delta-${id}.png`);
+      await page.screenshot({
+        path: png,
+        clip: { x, y, width: Math.ceil(box.x + box.width - x), height: Math.ceil(box.y + box.height - y) },
+      });
+      overlays.push({
+        png,
+        x: column * PANEL_W + x,
+        y: HEADER_H + y,
+        showAt: Math.max(run.durationSec, ref.durationSec),
+      });
+    }
+    return overlays;
+  } finally {
+    await ctx.close();
+  }
+}
+
+async function recordEngine(engine) {
   console.log(`\n=== [${engine}] Launching Chrome Canary via Playwright ===`);
   const frameDir = path.join(WORK_DIR, `frames-${engine}`);
   fs.mkdirSync(frameDir, { recursive: true });
@@ -169,11 +236,7 @@ async function recordEngine(engine, { baseTps = 0, prevTps = 0 } = {}) {
   });
   page.on('pageerror', (err) => console.error(`[${engine} pageerror]`, err.message));
 
-  const extraParams = [
-    baseTps > 0 ? `base_tps=${baseTps}` : '',
-    prevTps > 0 ? `prev_tps=${prevTps}` : '',
-  ].filter(Boolean).join('&');
-  const url = `http://localhost:${PORT}/web/demo/index.html?model=${MODEL}&engine=${engine}&panel=1&autoload=1&max_tokens=${MAX_TOKENS}&streams=${STREAMS}&blur=1.1${extraParams ? '&' + extraParams : ''}`;
+  const url = `http://localhost:${PORT}/web/demo/index.html?model=${MODEL}&engine=${engine}&panel=1&autoload=1&max_tokens=${MAX_TOKENS}&streams=${STREAMS}&blur=0.9`;
   await page.goto(url, { waitUntil: 'domcontentloaded' });
 
   // Wait for fonts + model load + warmup to finish BEFORE recording starts!
@@ -185,7 +248,7 @@ async function recordEngine(engine, { baseTps = 0, prevTps = 0 } = {}) {
   const loadErr = await page.evaluate(() => window.__tsunamiAppError || null);
   if (loadErr) throw new Error(`[${engine}] model load failed: ${loadErr}`);
   await page.evaluate(() => document.fonts?.ready);
-  await page.waitForTimeout(350);
+  const idleGpuPct = await waitForIdleGpu();
 
   // Start exact wall-clock PNG screencast right as Prompt 1 starts!
   const cdp = await ctx.newCDPSession(page);
@@ -258,7 +321,7 @@ async function recordEngine(engine, { baseTps = 0, prevTps = 0 } = {}) {
   const concatPath = path.join(WORK_DIR, `concat-${engine}.txt`);
   fs.writeFileSync(concatPath, concatLines.join('\n') + '\n');
 
-  const clipMp4 = path.join(WORK_DIR, `clip-${engine}.mp4`);
+  const clipMp4 = clipPath(engine);
   runFfmpeg([
     '-f', 'concat', '-safe', '0', '-i', concatPath,
     '-vf', `fps=${FPS},scale=${PANEL_W}:${PANEL_H}:flags=lanczos,format=yuv420p`,
@@ -268,7 +331,7 @@ async function recordEngine(engine, { baseTps = 0, prevTps = 0 } = {}) {
 
   const durationSec = +(endTs / 1000).toFixed(2);
   console.log(`[${engine}] Done: ${result.overallTokPerSec} tok/s (${result.totalTokens} toks, wall ${durationSec}s, ${frames.length} frames)`);
-  return { engine, clipMp4, durationSec, ...result };
+  return { engine, clipMp4, durationSec, idleGpuPct, ...result };
 }
 
 // Start local Tsunami dev server
@@ -282,37 +345,33 @@ try {
   const headerPng = path.join(WORK_DIR, 'header.png');
   await renderHeaderBanner(MODEL_TITLES[MODEL] || MODEL, headerPng);
 
-  const runs = [];
-  const ortRun = await recordEngine('ort');
-  runs.push(ortRun);
-  const gpuRun = await recordEngine('webgpu', { baseTps: ortRun.overallTokPerSec });
-  runs.push(gpuRun);
-  const aneRun = await recordEngine('webnn', { baseTps: ortRun.overallTokPerSec, prevTps: gpuRun.overallTokPerSec });
-  runs.push(aneRun);
+  const runs = COMPOSITE_ONLY
+    ? JSON.parse(fs.readFileSync(OUT_JSON, 'utf8')).runs.map((r) => ({ ...r, clipMp4: clipPath(r.engine) }))
+    : [await recordEngine('ort'), await recordEngine('webgpu'), await recordEngine('webnn')];
+  const overlays = await renderComparisons(runs);
 
   const maxDur = Math.max(...runs.map((r) => r.durationSec));
-  const targetDur = maxDur + 2.5; // Hold final frame 2.5s after slowest finishes
+  const targetDur = maxDur + 4; // Hold the finished comparison for 4s
 
   const pads = runs.map((r) => Math.max(0, targetDur - r.durationSec).toFixed(2));
   const filter = [
     `[0:v]tpad=stop_mode=clone:stop_duration=${pads[0]},trim=duration=${targetDur.toFixed(2)},setpts=PTS-STARTPTS[v0]`,
     `[1:v]tpad=stop_mode=clone:stop_duration=${pads[1]},trim=duration=${targetDur.toFixed(2)},setpts=PTS-STARTPTS[v1]`,
     `[2:v]tpad=stop_mode=clone:stop_duration=${pads[2]},trim=duration=${targetDur.toFixed(2)},setpts=PTS-STARTPTS[v2]`,
-    `color=c=#26262a:s=1x${PANEL_H}:r=30:d=${targetDur.toFixed(2)}[div1]`,
-    `color=c=#26262a:s=1x${PANEL_H}:r=30:d=${targetDur.toFixed(2)}[div2]`,
-    `[v0][div1][v1][div2][v2]hstack=inputs=5[body]`,
+    `[v0][v1][v2]hstack=inputs=3[body]`,
     `[3:v]fps=30,trim=duration=${targetDur.toFixed(2)},setpts=PTS-STARTPTS[hdr]`,
-    OUT_WIDTH > 0
-      ? `[hdr][body]vstack=inputs=2,scale=${OUT_WIDTH}:-2:flags=lanczos,format=yuv420p[out]`
-      : `[hdr][body]vstack=inputs=2,format=yuv420p[out]`,
+    `[hdr][body]vstack=inputs=2[o0]`,
+    ...overlays.map(({ x, y, showAt }, i) => `[o${i}][${4 + i}:v]overlay=${x}:${y}:enable='gte(t,${showAt})'[o${i + 1}]`),
+    `[o${overlays.length}]${OUT_WIDTH > 0 ? `scale=${OUT_WIDTH}:-2:flags=lanczos,` : ''}format=yuv420p[out]`,
   ].join(';');
 
-  console.log(`\n=== Compositing 3-way side-by-side MP4 (${targetDur.toFixed(1)}s${OUT_WIDTH > 0 ? `, width=${OUT_WIDTH}` : ', full 1802x974'}) -> ${OUT_MP4} ===`);
+  console.log(`\n=== Compositing 3-way side-by-side MP4 (${targetDur.toFixed(1)}s${OUT_WIDTH > 0 ? `, width=${OUT_WIDTH}` : ', full 1440x1080'}) -> ${OUT_MP4} ===`);
   runFfmpeg([
     '-i', runs[0].clipMp4,
     '-i', runs[1].clipMp4,
     '-i', runs[2].clipMp4,
     '-loop', '1', '-i', headerPng,
+    ...overlays.flatMap(({ png }) => ['-i', png]),
     '-filter_complex', filter,
     '-map', '[out]',
     '-c:v', 'libx264', '-crf', '16', '-preset', 'medium', '-movflags', '+faststart',
@@ -325,7 +384,7 @@ try {
     title: MODEL_TITLES[MODEL] || MODEL,
     maxTokensPerPrompt: MAX_TOKENS,
     prompts: PROMPTS,
-    videoPath: OUT_MP4,
+    videoPath: path.relative(__dirname, OUT_MP4),
     videoDurationSec: +targetDur.toFixed(2),
     runs: runs.map(({ clipMp4, ...rest }) => rest),
   };
