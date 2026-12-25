@@ -1,0 +1,90 @@
+--- a/inference/engine/generation/src/external.rs
++++ b/inference/engine/generation/src/external.rs
+@@ -520,5 +520,65 @@
+             MethodChoice::External { proposals: 3 }
+         );
+         assert!(!generation.supports_prefix_checkpoints());
++    }
++
++    /// Measured costs under which few rows are the best rate once drafting is
++    /// taken to be free. Its time is not, so the proposal is verified whole.
++    #[test]
++    fn verifies_every_token_an_external_drafter_proposes() {
++        let proposals = 15;
++        let drafter = Arc::new(MockDrafter {
++            wants_features: false,
++        });
++        let generation = Generation::new_with_method(
++            vec![TokenId(10), TokenId(11)],
++            InputLayout::new(2, vec![]).unwrap(),
++            Options {
++                max_tokens: 64,
++                output_capacity: 64,
++                context_limit: 128,
++                vocabulary: 100,
++                stop_tokens: BTreeSet::new(),
++                suppressed_tokens: BTreeSet::new(),
++                sampling: Sampling::Greedy,
++                shaping: Shaping {
++                    temperature: 0.0,
++                    ..Default::default()
++                },
++                seed: 0,
++                forced_quantum: 0,
++                method: MethodChoice::External {
++                    proposals: proposals as u8,
++                },
++                end_of_generation: crate::EndOfGeneration::Stop,
++                reasoning_budget: None,
++            },
++            None,
++            Arc::new(ExternalDraftMethod::new(drafter, proposals).unwrap()),
++        )
++        .unwrap();
++        let verify_seconds: Vec<f64> = (0..=proposals).map(|rows| 0.010 + 0.002 * rows as f64).collect();
++        generation.observe_streamed_prior(Some(crate::StreamedVerifyPrior {
++            regime_epoch: 1,
++            compute_seconds: verify_seconds.clone(),
++            verify_seconds,
++            accepts: vec![Some(0.5); proposals],
++            stand: Some(0.5),
++            ..Default::default()
++        }));
++
++        let pass = |remaining| {
++            let id = crate::PassId {
++                request: magnitude_executor::RequestId(1),
++                generation: 0,
++                pass: 0,
++            };
++            generation
++                .seal_verify_pass(id, proposals, 1 + proposals, remaining)
++                .unwrap()
++        };
++
++        assert_eq!(pass(63).verify, proposals);
++        assert_eq!(pass(4).verify, 4, "no more than the output has room for");
+     }
+ }
+--- a/inference/engine/generation/src/lib.rs
++++ b/inference/engine/generation/src/lib.rs
+@@ -1272,12 +1272,18 @@
+                 .streamed_prior
+                 .is_some();
+         let max_front = if fronts_target { actual_generated } else { 0 };
++        // An external drafter's time is not known here: it chooses how many
++        // to propose, and each of them is verified.
++        let fewest = match self.method_factory.capability() {
++            MethodChoice::External { .. } => actual_generated.min(remaining_after_exact),
++            _ => 0,
++        };
+         DecodePassScorer::seal_unchained_plan_on_widths(
+             pass_id,
+             actual_generated,
+             0.0,
+             reserved_capacity,
+-            0..=actual_generated,
++            fewest..=actual_generated,
+             max_front,
+             &acceptance,
+             HorizonLimits {
