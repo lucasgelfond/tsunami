@@ -1,7 +1,7 @@
 //! Backend-only iOS (`aarch64-apple-ios`) inference target for Tsunami.
 //!
 //! Combines Magnitude's iOS Metal + SSD MoE streaming engine (via Tsunami's
-//! `patches/magnitude/0006..0009`) with [`tsunami_ane`] (App Store-safe
+//! `patches/0006..0009`) with [`tsunami_ane`] (App Store-safe
 //! public Core ML / ANE execution) and [`external_drafter`] (`ExternalDrafter`
 //! bridge). Contains no UI or HTTP server — iOS apps link this backend
 //! directly from their own bridge layer.

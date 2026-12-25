@@ -1,7 +1,7 @@
 # Shared by dev/demo.sh and dev/screenshots.sh. Sourced, not run.
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
-shared="${TSUNAMI_SHARED_ROOT:-/Users/lucasgelfond/Projects/ios-moe}"   # the main checkout, only read (ANEProbe model)
+shared="${TSUNAMI_SHARED_ROOT:-$root}"   # shared checkout for sim lock and ANEProbe model
 # --sim has its own lane, so no lock with other work is needed: its own simulator and its own engine port.
 sim_name="${DEMO_SIM:-iPhone 18 Pro Max}"
 # The App Store build is the Tsunami-AppStore scheme (configuration Debug-AppStore: the makers' original models, and DemoMode).

@@ -1,4 +1,4 @@
-// Browser + Node loader and TypeScript wrapper for `crates/tsunami-magnitude-wasm`.
+// Browser + Node loader and TypeScript wrapper for `crates/wasm`.
 //
 // Exposes Magnitude's real Rust crates compiled to WebAssembly:
 //   - `magnitude-artifacts` (in-memory GGUF header & tensor directory reader)

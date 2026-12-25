@@ -2,7 +2,7 @@
 //
 // Target GGUF models and GGUF DFlash drafts are recognized by Magnitude's REAL
 // Rust crates (`magnitude-family-registry` + `magnitude-family-dflash`) compiled
-// to WebAssembly (`crates/tsunami-magnitude-wasm`). Zero hand-rolled model
+// to WebAssembly (`crates/wasm`). Zero hand-rolled model
 // family heuristics are duplicated in TypeScript!
 //
 // Only HuggingFace `.safetensors` DFlash2 checkpoints (which HF distributes
@@ -366,7 +366,7 @@ export function adaptMagnitudeDecoder(inspected: MagnitudeInspectedDecoder): Dec
 
 /**
  * Recognizes ANY GGUF decoder using Magnitude's real `magnitude-family-registry`
- * compiled to WebAssembly (`crates/tsunami-magnitude-wasm`).
+ * compiled to WebAssembly (`crates/wasm`).
  */
 export async function recognizeDecoder(gguf: GgufArtifact | Uint8Array): Promise<DecoderContract> {
   const inspected = await inspectDecoderWithMagnitude(gguf);

@@ -14,9 +14,9 @@ export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Develope
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 dd="$root/.build/dd-review-test"; out="$root/.build/review-recording"
 bundle=online.lucasgelfond.ristretto.review
-team="${DEVELOPMENT_TEAM:-V9NJV7HGHW}"
+team="${DEVELOPMENT_TEAM:-}"
 lib="${ENGINE_LIB:-$root/.build/store-engine/aarch64-apple-ios/release}"
-udid="${UDID:-00008140-0012746E0CD2801C}"
+udid="${UDID:-$(xcrun devicectl list devices 2>/dev/null | awk '/physical/ && $0 !~ /unavailable/ {for (i=1;i<=NF;i++) if ($i ~ /^[0-9A-F]{8}-[0-9A-F]{16}$/) print $i}' | head -1)}"
 mkdir -p "$out"
 
 build() {
