@@ -1,4 +1,4 @@
-"""Writes an LFM 3 DFlash2 drafter (.safetensors) as the .gguf the engine reads, laid out as LiquidAI's own.
+"""Writes an LFM 3 DFlash2 drafter (.safetensors) as the .gguf the engine reads, laid out as LiquidAI's own, which it does not take.
 
     .venv/bin/python gguf_draft.py <drafter.safetensors> <target.gguf> <out.gguf>
 """
@@ -43,6 +43,8 @@ if __name__ == "__main__":
         put(key, value)
     out.add_float32("dflash.rope.freq_base", d.theta)
     out.add_float32("dflash.attention.layer_norm_rms_epsilon", 1e-5)
+    # Every token of a block sees all of it. The engine asks for this; LiquidAI's own file does not say it.
+    out.add_bool("dflash.attention.causal", False)
     out.add_array("dflash.target_layers", [3, 7, 11, 19, 23])
     for field in GGUFReader(sys.argv[2]).fields.values():
         if field.name.startswith("tokenizer.") and "chat_template" not in field.name:

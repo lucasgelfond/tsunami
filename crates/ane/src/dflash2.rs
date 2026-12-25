@@ -156,11 +156,6 @@ impl DFlash2 {
         History { k: vec![0; size], v: vec![0; size], held: 0, position: 0 }
     }
 
-    /// The most rows worth reading of a long prompt.
-    pub fn window(&self) -> usize {
-        self.places
-    }
-
     fn turns(&self, start: usize) -> (Vec<u16>, Vec<u16>) {
         (start..start + self.block)
             .flat_map(|at| (0..self.head / 2).map(move |i| at as f64 * f64::from(self.theta).powf(-2.0 * i as f64 / self.head as f64)))
@@ -180,7 +175,13 @@ impl DFlash2 {
 
     /// Reads the target's rows (after `fc`) and proposes the tokens after `anchor`, the one that follows them.
     pub fn draft(&self, history: &mut History, rows: &[f32], anchor: u32, count: usize) -> Result<Vec<u32>, String> {
-        let mut chunks = rows.chunks(self.hidden * self.block).peekable();
+        // Only what the window can hold is read.
+        let over = (rows.len() / self.hidden).saturating_sub(self.places - self.block);
+        if over > 0 {
+            history.held = 0;
+            history.position += over;
+        }
+        let mut chunks = rows[over * self.hidden..].chunks(self.hidden * self.block).peekable();
         while let Some(chunk) = chunks.next() {
             let answer = self.step(history, chunk, anchor)?;
             if chunks.peek().is_none() {

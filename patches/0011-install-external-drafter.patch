@@ -1,0 +1,107 @@
+--- a/inference/engine/generation/src/external.rs
++++ b/inference/engine/generation/src/external.rs
+@@ -18,8 +18,21 @@
+     Demand, FeatureReader, FeatureRef, FeatureRows, FeatureSpan, Operation, Outcome, RequestId,
+     SelectSpec, TokenId,
+ };
+-use std::sync::Arc;
++use std::sync::{Arc, Mutex};
+ 
++static INSTALLED: Mutex<Option<Arc<dyn ExternalDrafter>>> = Mutex::new(None);
++
++/// Draft with `drafter` in every separate-draft load from here on, or with
++/// the package's own draft again. The load still captures and fuses the
++/// target layers its draft names; only the drafting happens elsewhere.
++pub fn install_external_drafter(drafter: Option<Arc<dyn ExternalDrafter>>) {
++    *INSTALLED.lock().unwrap() = drafter;
++}
++
++pub fn installed_external_drafter() -> Option<Arc<dyn ExternalDrafter>> {
++    INSTALLED.lock().unwrap().clone()
++}
++
+ /// Pluggable speculative drafter running outside `magnitude-executor`.
+ pub trait ExternalDrafter: Send + Sync {
+     /// Stable identifier embedded into the method's identity string.
+--- a/inference/engine/generation/src/lib.rs
++++ b/inference/engine/generation/src/lib.rs
+@@ -33,7 +33,7 @@
+ pub use draft_transition::{
+     CATCH_UP_ROWS, DraftHeadCall, DraftHistory, DraftRoundState, DraftTargetTransition,
+ };
+-pub use external::{ExternalDraftMethod, ExternalDraftSession, ExternalDrafter};
++pub use external::{install_external_drafter, installed_external_drafter, ExternalDraftMethod, ExternalDraftSession, ExternalDrafter};
+ pub use magnitude_artifacts::{BoundaryRule, InputLayout, InputSpan, PromptCoordinates};
+ pub use magnitude_executor::{
+     Demand, FeatureReader, FeatureRef, FrontGrant, LaunchDuration, Operation, Priming, RequestId, Sampling,
+--- a/inference/engine/chat/src/generation.rs
++++ b/inference/engine/chat/src/generation.rs
+@@ -16,6 +16,8 @@
+     /// A separate draft (DFlash, DSpark) drafting `proposals` tokens per
+     /// block, greedy and sampled alike.
+     DFlash { proposals: u8 },
++    /// A drafter outside the executor (`ExternalDrafter`).
++    External { proposals: u8 },
+ }
+ 
+ impl MethodPolicy {
+@@ -55,6 +57,11 @@
+                 }
+                 Ok(())
+             }
++            (Self::External { proposals }, MethodChoice::External { proposals: prepared })
++                if proposals > 0 && proposals == prepared => Ok(()),
++            (Self::External { .. }, _) => {
++                Err("external policy requires its external generation method".into())
++            }
+             (Self::DFlash { .. }, _) => {
+                 Err("DFlash policy requires a prepared DFlash generation method".into())
+             }
+@@ -74,6 +81,7 @@
+                 },
+             },
+             Self::DFlash { proposals } => MethodChoice::DFlash { proposals },
++            Self::External { proposals } => MethodChoice::External { proposals },
+         }
+     }
+ }
+--- a/inference/engine/src/options.rs
++++ b/inference/engine/src/options.rs
+@@ -11,7 +11,7 @@
+     platform::{DeviceRequest, ReleaseRate},
+ };
+ use magnitude_family_contracts::{DraftVariant, HeadHistory, ModelDefinition, ModelFamily};
+-use magnitude_generation::{DFlash, Method, Mtp, Plain};
++use magnitude_generation::{DFlash, ExternalDraftMethod, Method, Mtp, Plain, installed_external_drafter};
+ pub use magnitude_generation::{DraftBudget, DraftPolicy};
+ 
+ use crate::census::AllocationCensus;
+@@ -242,7 +242,7 @@
+         }
+     }
+ 
+-    pub const fn policy(self) -> MethodPolicy {
++    pub fn policy(self) -> MethodPolicy {
+         match self {
+             Self::Plain => MethodPolicy::Plain,
+             Self::Mtp {
+@@ -253,6 +253,9 @@
+                 greedy_proposals,
+                 sampled_proposals,
+             },
++            Self::DFlash { proposals } if installed_external_drafter().is_some() => {
++                MethodPolicy::External { proposals }
++            }
+             Self::DFlash { proposals } => MethodPolicy::DFlash { proposals },
+         }
+     }
+@@ -408,6 +411,9 @@
+             }
+             (ResolvedMethod::DFlash { .. }, policy) => {
+                 let proposals = self.method.proposals();
++                if let Some(drafter) = installed_external_drafter() {
++                    return Ok(Arc::new(ExternalDraftMethod::new(drafter, proposals)?));
++                }
+                 let mut method = DFlash::new(artifact_identity, proposals)?;
+                 if let Some(window) = head_window {
+                     method = method.with_history_window(window);

@@ -6,6 +6,8 @@
 //! bridge). Contains no UI or HTTP server — iOS apps link this backend
 //! directly from their own bridge layer.
 
+#[cfg(target_vendor = "apple")]
+pub mod coreml_drafter;
 pub mod external_drafter;
 
 pub use magnitude_artifacts;

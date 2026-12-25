@@ -16,6 +16,7 @@ set -euo pipefail
 #   0008 — Cross-layer MoE expert SSD prefetch foresight (Prefetch::foresee)
 #   0009 — Measurement keys that stay the same across iOS reboots
 #   0010 — plan_banked on measurements already read, for planning many quants in a row
+#   0011 — a separate-draft load can draft with an installed ExternalDrafter (Core ML on the Neural Engine)
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
