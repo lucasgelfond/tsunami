@@ -21,8 +21,8 @@
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
-app=online.lucasgelfond.tsunami
 config="${CONFIG:-Debug}"; scheme="${SCHEME:-Tsunami}"
+case "$config" in *-AppStore) app=online.lucasgelfond.tsunami ;; *) app=online.lucasgelfond.tsunami.dev ;; esac
 run="${RUN:-$(basename "$root")}"; run="${run//[^A-Za-z0-9_-]/-}"
 build="$root/.build/sim"                 # what is built: shared by the runs of this worktree
 work="$root/.build/sim-$run"             # what a run writes: its logs, result bundle, stand-in and certificate

@@ -9,8 +9,8 @@ scheme="${DEMO_SCHEME:-Tsunami}"; config="${DEMO_CONFIG:-Debug}"
 export DEMO_PORT="${DEMO_PORT:-18431}"
 work="$root/.build/sim"; mkdir -p "$work"
 case "$config" in
-  *-AppStore) app=online.lucasgelfond.ristretto ;;
-  *) app=online.lucasgelfond.tsunami ;;
+  *-AppStore) app=online.lucasgelfond.tsunami ;;
+  *) app=online.lucasgelfond.tsunami.dev ;;
 esac
 
 sim_udid() { xcrun simctl list devices available | grep -F "    $sim_name (" | sed -n 's/.*(\([0-9A-F-]\{36\}\)).*/\1/p' | head -1; }

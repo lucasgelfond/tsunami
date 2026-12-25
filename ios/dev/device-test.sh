@@ -16,7 +16,7 @@ set -euo pipefail
 METHOD="${1:-mtp}"
 MODEL_FILE="${2:-Qwen4-35B-A3B-Uncensored-AD-IQ2_XS.gguf}"
 DRAFT_FILE="${DRAFT_FILE:-Qwen4-35B-A3B-DFlash2-BF16.gguf}"
-BUNDLE="online.lucasgelfond.tsunami"
+BUNDLE="online.lucasgelfond.tsunami.dev"
 PORT=18421
 # PHONE_HOST=<ip>: reach the app over Wi-Fi (launches it with TSUNAMI_LAN=1) instead of a USB forward.
 HOST="${PHONE_HOST:-127.0.0.1}"

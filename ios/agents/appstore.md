@@ -2,12 +2,15 @@
 
 Source for the iOS app lives in `tsunami/ios/`; site, privacy policy, and support live in `tsunami/ios/site/` and are deployed to **https://tsunami.lucasgelfond.online**.
 
-## Bundle ID decision
+## Bundle IDs
 
-Apple does not allow changing the Bundle ID of an existing App Store Connect record once a build has been uploaded (`6846916554` already had Ristretto 1.0.0 build `261215.0811` uploaded under `online.lucasgelfond.ristretto`):
+| Build | Bundle ID | Name on the phone |
+|---|---|---|
+| App Store (`*-AppStore`) | `online.lucasgelfond.tsunami` | Tsunami |
+| Personal (`Debug`, `Release`) | `online.lucasgelfond.tsunami.dev` | Tsunami Dev |
+| App Review recording (`dev/review.sh`) | `online.lucasgelfond.tsunami.review` | Tsunami |
 
-- **New app record (`online.lucasgelfond.tsunami`)**: create a new App Store Connect app for `online.lucasgelfond.tsunami`, copy over the App Privacy ("Data Not Collected") and 16+ Age Rating answers, upload the new `Tsunami` build + fresh screenshots, and withdraw/remove the old Ristretto record.
-- **Reuse existing app record (`6846916554`)**: keep `APP_BUNDLE_ID=online.lucasgelfond.ristretto` for `Release-AppStore` (invisible to users), rename the App Store Connect listing to **Tsunami**, update Marketing/Support/Privacy URLs to `tsunami.lucasgelfond.online`, and upload the new build + fresh screenshots.
+Apple does not allow changing the bundle ID of an App Store Connect record once a build has been uploaded. The old record (`6846916554`, `online.lucasgelfond.ristretto`, last build `261224.1413`) is to be withdrawn from review and replaced by a new record for `online.lucasgelfond.tsunami`: copy over the App Privacy ("Data Not Collected") and 16+ Age Rating answers, listing and screenshots, then upload a new build.
 
 ## Build & pre-submission checklist
 
@@ -23,7 +26,8 @@ Apple does not allow changing the Bundle ID of an existing App Store Connect rec
   - Support URL: `https://tsunami.lucasgelfond.online/support/`
   - Privacy Policy URL: `https://tsunami.lucasgelfond.online/privacy/`
 - [x] Build store engine (`TSUNAMI_STORE=1 ./build-engine.sh`) before archiving
-- [x] Archive `Tsunami-AppStore` (`Release-AppStore`, build `261224.1413`) and upload to App Store Connect (`6846916554`)
+- [ ] Withdraw the old record (`6846916554`) from review and create the new one for `online.lucasgelfond.tsunami`
+- [ ] Archive `Tsunami-AppStore` (`Release-AppStore`) and upload it to the new record
 - [x] Capture fresh 6.9" (`1320×2868`) Tsunami screenshots (`appstore/screenshots/01..10`) and on-device App Review demo video (`.build/review-recording/review.mp4`)
 
 ## Listing copy (Tsunami)

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The App Review recording (SPEC.md, "App Review recording"): a device XCUITest plays the typical flow on the USB-connected
-# iPhone, in the recording app (online.lucasgelfond.ristretto.review, App Store configuration), while the Mac records the
+# iPhone, in the recording app (online.lucasgelfond.tsunami.review, App Store configuration), while the Mac records the
 # phone's screen. Nobody taps. The recording app is uninstalled and installed again right before, so it starts fresh;
 # the person's own app and chats are never touched.
 #
@@ -13,7 +13,7 @@ set -euo pipefail
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 dd="$root/.build/dd-review-test"; out="$root/.build/review-recording"
-bundle=online.lucasgelfond.ristretto.review
+bundle=online.lucasgelfond.tsunami.review
 team="${DEVELOPMENT_TEAM:-}"
 lib="${ENGINE_LIB:-$root/.build/store-engine/aarch64-apple-ios/release}"
 udid="${UDID:-$(xcrun devicectl list devices 2>/dev/null | awk '/physical/ && $0 !~ /unavailable/ {for (i=1;i<=NF;i++) if ($i ~ /^[0-9A-F]{8}-[0-9A-F]{16}$/) print $i}' | head -1)}"

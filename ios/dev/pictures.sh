@@ -20,7 +20,7 @@
 #      Wi-Fi once (Xcode > Window > Devices and Simulators > Connect via network), then unplug it. Strong Wi-Fi and signal. The
 #      test itself refuses a picture while the phone charges, is under 90 % or is in Low Power Mode (nothing is edited).
 #   3. Settings > Privacy & Security > Developer Mode on; Settings > Developer > Enable UI Automation on; this Mac trusted.
-#   4. In the App Store build (it has the same bundle id, so it replaces the personal build and keeps its data): the original
+#   4. In the App Store build (its own bundle id: it sits beside the personal build, Tsunami Dev, and shares no data with it): the original
 #      Qwen 4 35B A3B and LFM 3 1.7B downloaded (Inkling 2 Mini too, if its download is allowed), and a profile of the
 #      chat model with GPU tuning done (Tune it once). The personal build's models have other file names and do not count.
 #   5. The Tsunami-AppStore scheme builds here with the real engine: ../magnitude-inference/.../libtsunami_ios_bridge.a exists

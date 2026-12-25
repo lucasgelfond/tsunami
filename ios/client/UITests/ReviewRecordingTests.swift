@@ -5,7 +5,7 @@ import XCTest
 /// launch of a fresh install, played by the test while dev/review.sh records the screen. Only run on demand:
 /// it needs the phone, the network and a real download, and takes the better part of an hour.
 ///
-/// It runs against the App Store build with the bundle id online.lucasgelfond.ristretto.review, with the real engine.
+/// It runs against the App Store build with the bundle id online.lucasgelfond.tsunami.review, with the real engine.
 /// Every wait ends on what the screen shows (nothing sleeps for a download or a reply); a wait that takes longer than
 /// its deadline fails the test with what it was waiting for. The lines it prints (REVIEW-...) are read by dev/review.sh.
 final class ReviewRecordingTests: XCTestCase {

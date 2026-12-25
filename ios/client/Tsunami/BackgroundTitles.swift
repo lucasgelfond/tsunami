@@ -12,7 +12,7 @@ import UIKit
 ///   `ContentView` skips its preload when iOS woke the app in the background (`inBackground`).
 @MainActor
 enum BackgroundTitles {
-    nonisolated static let identifier = (Bundle.main.bundleIdentifier ?? "online.lucasgelfond.ristretto") + ".chat-titles"
+    nonisolated static let identifier = (Bundle.main.bundleIdentifier ?? "online.lucasgelfond.tsunami") + ".chat-titles"
 
     /// iOS started the app without anyone opening it, as it does for a background task.
     static var inBackground: Bool { UIApplication.shared.applicationState == .background }
