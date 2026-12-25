@@ -121,6 +121,7 @@ struct ContentView: View {
             loadsWhenSeen = BackgroundTitles.inBackground
             let mayLoad = !loadsWhenSeen && ModelDeaths.mayLoad()
             engine.bootServer()
+            speeds.quants.start()
 
             // A finished download is ready to use, unless another model already is.
             downloads.onFinished = { fileName in
@@ -218,7 +219,10 @@ struct ContentView: View {
             // its model: end the reply first, keeping what it has said.
             let away = leftAt.map { Int(Date().timeIntervalSince($0)) }
             fputs("tsunami-swift: scene \(phase)\(phase == .active && away != nil ? " after \(away!) s in the background" : "")\n", stderr)
-            if phase == .active { leftAt = nil }
+            if phase == .active {
+                leftAt = nil
+                speeds.quants.start()
+            }
             // The first sign of leaving, while the GPU is still the app's: a reply ends in order now, not when it is too late.
             if old == .active, phase == .inactive { chatStore.mayLeave() }
             if phase == .background {
@@ -239,7 +243,10 @@ struct ContentView: View {
                 chatStore.returnedToFront(engine: engine)
             }
         }
-        .onChange(of: downloads.revision) { _, _ in menu.refresh() }
+        .onChange(of: downloads.revision) { _, _ in
+            menu.refresh()
+            speeds.quants.start()
+        }
         .onChange(of: chatStore.activeSessionId) { _, _ in chatStore.chatOpened(engine: engine) }
         .onChange(of: engine.state) { _, state in
             if state == "error" || state == "stuck", !engine.labBusy { chatStore.errorBanner = engine.loadFailure }

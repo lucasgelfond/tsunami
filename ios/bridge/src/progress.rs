@@ -1072,13 +1072,26 @@ pub fn invalidate_planning_caches() {
 
 struct CachedAssessmentBase {
     cache_dir: PathBuf,
-    storage: PathBuf,
+    /// Measurements belong to a volume, not to a folder: every quant's header has a folder of its own.
+    volume: Option<u64>,
     epoch: u64,
     structure: magnitude_engine::assessment::AssessmentStructure,
     measurements: magnitude_engine::assessment::Measurements,
 }
 
 static ASSESSMENT_BASE_CACHE: Mutex<VecDeque<CachedAssessmentBase>> = Mutex::new(VecDeque::new());
+
+fn volume_of(storage: &Path) -> Option<u64> {
+    use std::os::unix::fs::MetadataExt;
+    std::fs::metadata(storage).ok().map(|m| m.dev())
+}
+
+/// What `read` takes from the cached base of `storage`'s volume, where there is one.
+fn cached_base<T>(cache_dir: &Path, storage: &Path, read: impl FnOnce(&CachedAssessmentBase) -> T) -> Option<T> {
+    let (epoch, volume) = (measurements_epoch(), volume_of(storage)?);
+    let guard = ASSESSMENT_BASE_CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    guard.iter().rev().find(|e| e.epoch == epoch && e.cache_dir == cache_dir && e.volume == Some(volume)).map(read)
+}
 
 /// Discover (or reuse) the device topology, selected device, and stored measurement records
 /// for `(cache_dir, storage)` so repeated plans do not re-probe Metal and re-read disk records.
@@ -1094,9 +1107,8 @@ fn assessment_base(
 
     let epoch = measurements_epoch();
     {
-        let guard = ASSESSMENT_BASE_CACHE.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(hit) = guard.iter().rev().find(|e| e.epoch == epoch && e.cache_dir == cache_dir && e.storage == storage) {
-            let mut structure = AssessmentStructure {
+        let hit = cached_base(cache_dir, storage, |hit| {
+            let structure = AssessmentStructure {
                 topology: Arc::clone(&hit.structure.topology),
                 status: hit.structure.status.clone(),
                 device: hit.structure.device,
@@ -1104,14 +1116,15 @@ fn assessment_base(
                 selected: hit.structure.selected.clone(),
                 devices: hit.structure.devices.clone(),
                 release: hit.structure.release,
-                policy,
+                policy: policy.clone(),
                 service: hit.structure.service.clone(),
                 served_context,
             };
-            structure.served_context = served_context;
-            let measurements = hit.measurements.clone();
+            (structure, hit.measurements.clone())
+        });
+        if let Some(hit) = hit {
             laps.lap("cached base")?;
-            return Ok((structure, measurements));
+            return Ok(hit);
         }
     }
 
@@ -1144,13 +1157,14 @@ fn assessment_base(
     };
     {
         let mut guard = ASSESSMENT_BASE_CACHE.lock().unwrap_or_else(|e| e.into_inner());
-        guard.retain(|e| !(e.epoch == epoch && e.cache_dir == cache_dir && e.storage == storage));
+        let volume = volume_of(storage);
+        guard.retain(|e| !(e.epoch == epoch && e.cache_dir == cache_dir && e.volume == volume));
         if guard.len() >= 4 {
             guard.pop_front();
         }
         guard.push_back(CachedAssessmentBase {
             cache_dir: cache_dir.to_path_buf(),
-            storage: storage.to_path_buf(),
+            volume,
             epoch,
             structure: cached_structure,
             measurements: measurements.clone(),
@@ -1169,16 +1183,7 @@ pub fn prepare_loader_resident(
     use magnitude_engine::planning;
     let mut laps = Laps::begin();
     let storage = manifest.store();
-    let epoch = measurements_epoch();
-    let cached_selected = {
-        let guard = ASSESSMENT_BASE_CACHE.lock().unwrap_or_else(|e| e.into_inner());
-        guard
-            .iter()
-            .rev()
-            .find(|e| e.epoch == epoch && e.cache_dir == cache_dir && e.storage == storage)
-            .map(|e| e.structure.selected.clone())
-    };
-    let selected = match cached_selected {
+    let selected = match cached_base(cache_dir, storage, |e| e.structure.selected.clone()) {
         Some(selected) => selected,
         None => {
             let catalog = seismic::Devices::discover(&[storage.to_path_buf()]).map_err(|e| e.to_string())?;
@@ -1206,7 +1211,12 @@ pub fn loader_need_banked(
     if let Some(ram) = budget.unified_host_ram.as_mut() {
         ram.available = ram.available.min(limit);
     }
-    let banked = planning::plan_banked::<magnitude_executor::AssessmentMemoryCharge>(manifest, selected, resident, None, &budget);
+    type Charge = magnitude_executor::AssessmentMemoryCharge;
+    let measured = manifest.kernel_cache.as_deref().and_then(|kernels| cached_base(kernels, manifest.store(), |e| e.measurements.clone()));
+    let banked = match &measured {
+        Some(measured) => planning::plan_banked_measured::<Charge>(manifest, selected, resident, None, &budget, measured),
+        None => planning::plan_banked::<Charge>(manifest, selected, resident, None, &budget),
+    };
     laps.lap("banked plan")?;
     match banked {
         Ok((planned, _)) => {

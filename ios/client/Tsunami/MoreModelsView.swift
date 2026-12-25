@@ -108,7 +108,7 @@ struct MoreModelsView: View {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(name).scaled(16, .medium).foregroundStyle(Theme.text)
                         if engine.isBringing(quant), inUse {
-                            Text("Loading…").scaled(13).foregroundStyle(Theme.muted)
+                            Text(engine.loadProgress.map { "Loading \(Int($0 * 100))%" } ?? "Loading…").scaled(13).monospacedDigit().foregroundStyle(Theme.muted)
                         } else if !group.isHere {
                             Text(downloads.stage(of: quant) == nil ? "Not downloaded" : state(of: quant)).scaled(13).monospacedDigit().foregroundStyle(Theme.muted).minimumScaleFactor(0.85)
                         }
@@ -132,7 +132,11 @@ struct MoreModelsView: View {
         }
         .padding(.leading, 42)
         .overlay(alignment: .leading) {
-            if inUse { GlyphIcon(.tick, size: 18, line: 2.4).foregroundStyle(Theme.text).padding(.leading, 7).accessibilityHidden(true) }
+            if inUse, engine.isBringing(quant) {
+                Spinner().padding(.leading, 7).accessibilityHidden(true)
+            } else if inUse {
+                GlyphIcon(.tick, size: 18, line: 2.4).foregroundStyle(Theme.text).padding(.leading, 7).accessibilityHidden(true)
+            }
         }
         .contentShape(Rectangle())
         .onTapGesture { editing = .init(model: quant, profile: saved) }

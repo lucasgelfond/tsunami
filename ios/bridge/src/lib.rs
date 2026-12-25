@@ -1365,6 +1365,15 @@ struct ModelSource {
     files: Vec<PathBuf>,
 }
 
+#[derive(Deserialize)]
+struct EstimateRequest {
+    #[serde(flatten)]
+    source: ModelSource,
+    /// Someone waits for it: the quant on the profile page's controls.
+    #[serde(default)]
+    urgent: bool,
+}
+
 /// A model's headers where the planner can read them. A remote one's are sparse files of
 /// the model's full size, deleted when this is dropped.
 struct Planned {
@@ -1427,9 +1436,9 @@ async fn api_header(State(state): State<Arc<AppState>>, Json(req): Json<ModelSou
 /// The decode speed Magnitude predicts for a model on this phone at the setting an
 /// `auto` load picks, from its header alone: nothing is downloaded or loaded. On a phone
 /// with no measurements yet, the machine's are taken first, unless a model is in use.
-async fn api_estimate(State(state): State<Arc<AppState>>, Json(req): Json<ModelSource>) -> Response {
+async fn api_estimate(State(state): State<Arc<AppState>>, Json(req): Json<EstimateRequest>) -> Response {
     let fail = |status: StatusCode, msg: String| (status, Json(json!({ "error": msg }))).into_response();
-    let _one = state.estimating.lock().await;
+    let EstimateRequest { source: req, urgent } = req;
     let began = std::time::Instant::now();
     let name = req.path.iter().chain(&req.files).next().map(|f| f.display().to_string()).unwrap_or_default();
     let source = match state.open_source(req).await {
@@ -1437,11 +1446,15 @@ async fn api_estimate(State(state): State<Arc<AppState>>, Json(req): Json<ModelS
         Err(err) => return fail(StatusCode::BAD_GATEWAY, err),
     };
     let header_seconds = began.elapsed().as_secs_f64();
+    // One plan at a time, but headers arrive side by side.
+    let _one = state.estimating.lock().await;
     let cache_dir = state.cache_dir.clone();
     let in_use = state.status.read().is_ok_and(|s| s.state == "loading" || s.state == "ready");
     let planned = tokio::task::spawn_blocking(move || {
-        // Below the interface and a reply: the answer can wait a moment.
-        let _quiet = Quiet::begin();
+        // Below the interface and a reply, unless someone looks at a page that waits for it.
+        let _qos = if urgent { ThreadQos::user_initiated() } else { ThreadQos::utility() };
+        let _fg = urgent.then(plans::ForegroundPlan::begin);
+        let behind = if urgent { plans::Behind::Work } else { plans::Behind::Everything };
         let model = &source.model;
         // The plan an automatic load of this model will use: kept for it.
         let request = plans::PlanRequest {
@@ -1453,7 +1466,7 @@ async fn api_estimate(State(state): State<Arc<AppState>>, Json(req): Json<ModelS
             weight_cap_bytes: None,
         };
         let key = plans::PlanKey::of(&request, &cache_dir);
-        let plan = || plans::stored(&cache_dir, &key).map_or_else(|| plans::plan(&cache_dir, &request, &key, plans::Behind::Everything), Ok);
+        let plan = || plans::stored(&cache_dir, &key).map_or_else(|| plans::plan(&cache_dir, &request, &key, behind), Ok);
         let mut chosen = plan()?;
         if chosen.fits && chosen.decode_tokens_per_second.is_none() && !in_use {
             let resolved = resolve_engine(model, None, ModelMethod::Plain, None, true, Some(4096), &cache_dir, None, None)?;
@@ -1855,6 +1868,8 @@ pub extern "C" fn tsunami_start_server(
 
     progress::init_tracing();
     let _ = std::fs::remove_dir_all(cache_dir.join("hugging-face"));
+    // Where every model's plans were together.
+    let _ = std::fs::remove_file(cache_dir.join("tsunami-plans.json"));
     eprintln!("tsunami: starting HTTP server thread (port {port})");
     let spawned = seismic::threads::spawn("tsunami-http", move || {
         let runtime = match seismic_threads_tokio::runtime() {

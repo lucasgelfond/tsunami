@@ -25,7 +25,10 @@ final class SpeedEstimates: ObservableObject {
     ]
 
     private let engine: EngineController
-    private var waiting: [(variant: ModelVariant, commit: String?)] = []
+    private var waiting: [(variant: ModelVariant, commit: String?, urgent: Bool)] = []
+    /// The plans of the other quants of the models on the phone.
+    private(set) lazy var quants = QuantPlanner(engine: engine, speeds: self)
+    var planner: String { UserDefaults.standard.string(forKey: Self.plannerKey) ?? "none" }
     private var worker: Task<Void, Never>?
     private static let key = "tsunami_speed_estimates"
     private static let failedKey = "tsunami_failed_estimates"
@@ -65,7 +68,7 @@ final class SpeedEstimates: ObservableObject {
 
     /// One model's estimate now, for the first launch; none if its header is not here within
     /// 15 s of asking, and then it is worked out later.
-    func settle(_ variant: ModelVariant) async -> Estimate? {
+    func settle(_ variant: ModelVariant, urgent: Bool = false) async -> Estimate? {
         if let known = estimates[variant.id] { return known }
         if let header = headers[variant.id] {
             let left = 15 - Date().timeIntervalSince(headersAsked ?? Date())
@@ -81,7 +84,7 @@ final class SpeedEstimates: ObservableObject {
             }
             guard here else { return nil }
         }
-        request(variant, commit: nil)
+        request(variant, commit: nil, urgent: urgent)
         while running.contains(variant.id), !Task.isCancelled { try? await Task.sleep(for: .milliseconds(200)) }
         return estimates[variant.id]
     }
@@ -109,6 +112,7 @@ final class SpeedEstimates: ObservableObject {
                     UserDefaults.standard.removeObject(forKey: Self.failedKey)
                     estimates = [:]
                     failed = []
+                    quants.forgetTables()
                 }
                 return
             }
@@ -116,10 +120,16 @@ final class SpeedEstimates: ObservableObject {
         }
     }
 
-    func request(_ variant: ModelVariant, commit: String?) {
-        guard running.insert(variant.id).inserted else { return }
+    /// `urgent`: someone looks at a page that waits for it, so it goes before the others.
+    func request(_ variant: ModelVariant, commit: String?, urgent: Bool = false) {
+        guard running.insert(variant.id).inserted else {
+            if urgent, let at = waiting.firstIndex(where: { $0.variant.id == variant.id }) {
+                waiting.insert((variant, waiting.remove(at: at).commit, true), at: 0)
+            }
+            return
+        }
         failed.remove(variant.id)
-        waiting.append((variant, commit))
+        waiting.insert((variant, commit, urgent), at: urgent ? 0 : waiting.count)
         if worker == nil { worker = Task { await work() } }
     }
 
@@ -133,12 +143,14 @@ final class SpeedEstimates: ObservableObject {
                 try? await Task.sleep(for: .milliseconds(300))
                 continue
             }
-            let (variant, commit) = waiting.removeFirst()
+            // Headers arrive in any order: of the quants planned in the background, the nearest goes next.
+            let ranks = waiting.map { $0.urgent ? -1 : quants.rank(of: $0.variant) }
+            let (variant, commit, urgent) = waiting.remove(at: ranks.firstIndex(of: ranks.min()!)!)
             do {
                 if lacksProfileSpeed(variant), let profile = engine.defaultProfile(of: variant) {
                     _ = await engine.plan(of: variant, context: profile.contextTokens, kv: KVPrecision(rawValue: profile.kvCodec) ?? .k8v4, weightCap: profile.weightCapBytes)
                 }
-                if estimates[variant.id] == nil { keep(try await estimate(variant, commit: commit), of: variant) }
+                if estimates[variant.id] == nil { keep(try await estimate(variant, commit: commit, urgent: urgent), of: variant) }
             } catch {
                 fputs("tsunami-swift: estimate of \(variant.id) failed: \(error.localizedDescription)\n", stderr)
                 failed.insert(variant.id)
@@ -161,12 +173,12 @@ final class SpeedEstimates: ObservableObject {
         UserDefaults.standard.set(try? JSONEncoder().encode(known), forKey: Self.key)
     }
 
-    private func estimate(_ variant: ModelVariant, commit: String?) async throws -> Estimate {
+    private func estimate(_ variant: ModelVariant, commit: String?, urgent: Bool) async throws -> Estimate {
         var req = URLRequest(url: EngineController.baseURL.appendingPathComponent("api/model/estimate"))
         req.httpMethod = "POST"
         req.timeoutInterval = 300
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.httpBody = try JSONSerialization.data(withJSONObject: try await variant.planningSource(commit: commit))
+        req.httpBody = try JSONSerialization.data(withJSONObject: try await variant.planningSource(commit: commit).merging(["urgent": urgent]) { $1 })
         let (data, response) = try await URLSession.engine.data(for: req)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else {
             throw NSError(domain: "TsunamiEstimate", code: 1, userInfo: [

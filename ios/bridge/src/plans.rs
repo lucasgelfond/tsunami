@@ -109,34 +109,37 @@ impl PlanKey {
 }
 
 static FILE: Mutex<()> = Mutex::new(());
-const KEPT: usize = 200;
 
-fn path(cache_dir: &Path) -> PathBuf {
-    cache_dir.join("tsunami-plans.json")
+/// One file a model, so that no model's plans push out another's and none is read for another.
+fn path(cache_dir: &Path, model: &str) -> PathBuf {
+    let name: String = model.chars().map(|c| if c.is_ascii_alphanumeric() || "._-".contains(c) { c } else { '_' }).collect();
+    cache_dir.join("tsunami-plans").join(name + ".json")
 }
 
-fn read(cache_dir: &Path) -> Vec<Stored> {
-    std::fs::read(path(cache_dir)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+fn read(cache_dir: &Path, model: &str) -> Vec<Stored> {
+    std::fs::read(path(cache_dir, model)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
 }
 
-fn change(cache_dir: &Path, change: impl FnOnce(&mut Vec<Stored>)) {
+fn change(cache_dir: &Path, model: &str, change: impl FnOnce(&mut Vec<Stored>)) {
     let _one = FILE.lock().unwrap_or_else(|e| e.into_inner());
-    let mut all = read(cache_dir);
+    let mut all = read(cache_dir, model);
     change(&mut all);
     // Plans of other planning code can never be asked for again.
     all.retain(|s| s.key.planner == PLANNER);
-    let extra = all.len().saturating_sub(KEPT);
-    all.drain(..extra);
-    let partial = path(cache_dir).with_extension("part");
+    let path = path(cache_dir, model);
+    if let Some(folder) = path.parent() {
+        let _ = std::fs::create_dir_all(folder);
+    }
+    let partial = path.with_extension("part");
     if let Ok(bytes) = serde_json::to_vec(&all) {
         if std::fs::write(&partial, bytes).is_ok() {
-            let _ = std::fs::rename(&partial, path(cache_dir));
+            let _ = std::fs::rename(&partial, &path);
         }
     }
 }
 
 pub fn stored(cache_dir: &Path, key: &PlanKey) -> Option<LoadPlan> {
-    read(cache_dir).into_iter().rev().find(|s| s.key == *key).map(|s| s.plan)
+    read(cache_dir, &key.file).into_iter().rev().find(|s| s.key == *key).map(|s| s.plan)
 }
 
 /// Keep `plan`, also one that does not fit. One without a speed is not kept: its
@@ -145,19 +148,19 @@ pub fn store(cache_dir: &Path, key: &PlanKey, plan: &LoadPlan) {
     if plan.fits && plan.decode_tokens_per_second.is_none() {
         return;
     }
-    change(cache_dir, |all| {
+    change(cache_dir, &key.file, |all| {
         all.retain(|s| s.key != *key);
         all.push(Stored { key: key.clone(), plan: plan.clone() });
     });
 }
 
 pub fn forget(cache_dir: &Path, key: &PlanKey) {
-    change(cache_dir, |all| all.retain(|s| s.key != *key));
+    change(cache_dir, &key.file, |all| all.retain(|s| s.key != *key));
 }
 
 /// Stored plans of the same model that need less memory than `than`, the largest first.
 pub fn smaller(cache_dir: &Path, key: &PlanKey, than: u64) -> Vec<LoadPlan> {
-    let mut plans: Vec<LoadPlan> = read(cache_dir)
+    let mut plans: Vec<LoadPlan> = read(cache_dir, &key.file)
         .into_iter()
         .filter(|s| s.key.same_model(key) && s.plan.fits && s.plan.required_bytes < than)
         .map(|s| s.plan)
@@ -171,7 +174,7 @@ pub fn smaller(cache_dir: &Path, key: &PlanKey, than: u64) -> Vec<LoadPlan> {
 pub fn of_model(cache_dir: &Path, key: &PlanKey) -> (Vec<LoadPlan>, Option<LoadPlan>) {
     let mut automatic = None;
     let mut plans = Vec::new();
-    for stored in read(cache_dir).into_iter().filter(|s| s.key.same_model(key)) {
+    for stored in read(cache_dir, &key.file).into_iter().filter(|s| s.key.same_model(key)) {
         if stored.key.context_tokens.is_none() {
             automatic = Some(stored.plan.clone());
         }
@@ -637,6 +640,33 @@ pub fn busy_for(pause: Duration) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_plan_of_every_model_is_kept() {
+        let folder = std::env::temp_dir().join(format!("tsunami-plans-{}", std::process::id()));
+        let key = |model: usize, context: u32| PlanKey {
+            file: format!("model {model}/Q4.gguf"),
+            bytes: 1,
+            context_tokens: Some(context),
+            kv_codec: None,
+            weight_cap_bytes: None,
+            method: "Plain".into(),
+            drafter: false,
+            projector: false,
+            planner: PLANNER.into(),
+            budget: 1,
+        };
+        for model in 0..12 {
+            for context in 1..=25 {
+                store(&folder, &key(model, context), &LoadPlan { context_tokens: context, ..LoadPlan::default() });
+            }
+        }
+        for model in 0..12 {
+            assert_eq!(of_model(&folder, &key(model, 1)).0.len(), 25);
+            assert_eq!(stored(&folder, &key(model, 7)).map(|p| p.context_tokens), Some(7));
+        }
+        let _ = std::fs::remove_dir_all(&folder);
+    }
 
     #[test]
     fn cancel_on_drop_cancels_scope() {

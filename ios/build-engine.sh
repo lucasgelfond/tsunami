@@ -17,7 +17,7 @@ fi
 
 # What plans are kept under: they are made again when the planning code changes, not with
 # every install.
-export TSUNAMI_PLANNER="$(cat "$TSUNAMI_ROOT"/patches/000*.patch "$IOS_DIR"/bridge/src/plans.rs | shasum -a 256 | cut -c1-16)"
+export TSUNAMI_PLANNER="$(cat "$TSUNAMI_ROOT"/patches/00*.patch "$IOS_DIR"/bridge/src/plans.rs | shasum -a 256 | cut -c1-16)"
 # TSUNAMI_DEV=1: rebuild only what changed. Slower code, minutes instead of half an hour.
 [[ "${TSUNAMI_DEV:-}" == 1 ]] && export CARGO_INCREMENTAL=1
 

@@ -51,7 +51,7 @@ struct TsunamiApp: App {
                 if quant.id.hasPrefix("hf:") { quant.downloadFiles.forEach { try? FileManager.default.removeItem(at: ModelCatalog.localURL(for: $0.fileName)) } }
             }
             UserDefaults.standard.removeObject(forKey: "tsunami_default_quants")
-            try? FileManager.default.removeItem(at: ProfileSettings.keptTables)
+            try? FileManager.default.removeItem(at: QuantPlanner.store)
         }
         // Simulator: TSUNAMI_FORGET_TUNING=1 makes every model one this phone has not tuned.
         if ProcessInfo.processInfo.environment["TSUNAMI_FORGET_TUNING"] == "1" { TsunamiStore.shared.forgetKernelsTuned() }

@@ -643,7 +643,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send({"ok": True})
         body = json.loads(raw)
         if path == "/sim/reset":
-            global LOAD_SECONDS, UNLOAD_SECONDS, STOP_SECONDS, CONTEXT, UNTUNED
+            global LOAD_SECONDS, PLAN_SECONDS, UNLOAD_SECONDS, STOP_SECONDS, CONTEXT, UNTUNED
+            PLAN_SECONDS = float(body.get("plan_seconds", 0.2))
             TUNED.clear()
             PLANNED.clear()
             UNTUNED = int(body.get("untuned", 12))

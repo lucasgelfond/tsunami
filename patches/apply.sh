@@ -14,6 +14,8 @@ set -euo pipefail
 #          CUDA/Vulkan strip, QoS, timeline/GPU telemetry, and iOS background cut_off/continuation
 #   0007 — Parametric affine KV cache codecs (K8/K4/K2 x V8/V4/V2) in Metal attention kernels
 #   0008 — Cross-layer MoE expert SSD prefetch foresight (Prefetch::foresee)
+#   0009 — Measurement keys that stay the same across iOS reboots
+#   0010 — plan_banked on measurements already read, for planning many quants in a row
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -36,7 +38,7 @@ git -C "$TARGET_DIR" checkout --force "$BASE_REV" 2>/dev/null || true
 git -C "$TARGET_DIR" reset --hard HEAD
 git -C "$TARGET_DIR" clean -fd -- .changeset inference/engine/generation/src/external.rs 2>/dev/null || true
 
-for patch in "$SCRIPT_DIR"/000*.patch; do
+for patch in "$SCRIPT_DIR"/00*.patch; do
   name="$(basename "$patch")"
   echo "Applying $name..."
   if git -C "$TARGET_DIR" apply --check "$patch" 2>/dev/null; then

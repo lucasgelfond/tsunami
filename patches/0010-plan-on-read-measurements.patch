@@ -1,0 +1,30 @@
+diff --git a/inference/engine/src/planning.rs b/inference/engine/src/planning.rs
+index 856ea52..758d437 100644
+--- a/inference/engine/src/planning.rs
++++ b/inference/engine/src/planning.rs
+@@ -504,10 +504,23 @@ pub fn plan_banked<C: HeldCharge>(
+             manifest.store(),
+         ),
+     };
++    plan_banked_measured(manifest, selected, resident, form, budget, &measurements)
++}
++
++/// [`plan_banked`] on `measurements` already read ([`crate::assessment::stored_measurements`]):
++/// reading them takes longer than the plan, and they are the same for every model on one volume.
++pub fn plan_banked_measured<C: HeldCharge>(
++    manifest: &ExecutionManifest,
++    selected: &SelectedDevice,
++    resident: ExecutionPlanDraft,
++    form: Option<PlanForm>,
++    budget: &MemoryBudget,
++    measurements: &Measurements,
++) -> Result<(ChargedDraft<C>, PlanForm), ExecutionPlanningError> {
+     if let Measurements::Pending(pending) = measurements {
+-        return Err(ExecutionPlanningError::Plan(PlanError::Pending(pending)));
++        return Err(ExecutionPlanningError::Plan(PlanError::Pending(pending.clone())));
+     }
+-    plan_banked_with_measurements(manifest, selected, resident, form, budget, &measurements)
++    plan_banked_with_measurements(manifest, selected, resident, form, budget, measurements)
+ }
+ 
+ fn plan_banked_with_measurements<C: HeldCharge>(

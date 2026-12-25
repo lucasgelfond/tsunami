@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 /// What every setting of a model would take and give on this phone, worked out at once from
@@ -152,6 +153,8 @@ struct SettingsTable: Sendable {
         let context = fits(context, kv) ? context : contexts.last { $0 <= context && fits($0, kv) } ?? contexts.first { fits($0, kv) } ?? context
         return (context, experts > 0 ? min(max(slots, fewest), mostExperts(context, kv) ?? fewest) : slots)
     }
+    /// The engine has planned this very setting.
+    func isKnown(_ context: Int, _ kv: KVPrecision, slots: Int) -> Bool { exact[Self.name(context, kv, slots)] != nil }
     func isRefused(_ context: Int, _ kv: KVPrecision, slots: Int) -> Bool { refused.contains(Self.name(context, kv, slots)) }
 
     func speed(_ slots: Int) -> Double? {
@@ -177,17 +180,25 @@ final class ProfileSettings: ObservableObject {
     private let speeds: SpeedEstimates
     private let downloads: DownloadManager
 
+    /// Makes and keeps the plans of all the quants; this page's first.
+    private let planner: QuantPlanner
+    private var plannerChanges: AnyCancellable?
     /// What each quant's settings take, from when its header has been planned.
-    @Published private var tables: [String: SettingsTable] = [:]
+    private var tables: [String: SettingsTable] {
+        get { planner.tables }
+        set { planner.tables = newValue }
+    }
     private(set) var table: SettingsTable? {
         get { tables[model.id] }
         set { tables[model.id] = newValue }
     }
-    @Published private(set) var failed = false
+    @Published private(set) var failed = false { didSet { holdOthers() } }
+    /// The figures of the quant on the controls are on their way.
+    var isBlank: Bool { table == nil && !failed }
     /// Every quant of the model, smallest first: those known here, then all that its repository has.
-    @Published private(set) var quants: [ModelVariant] = []
-    /// The quants are being planned one after another, to go from one to the next at once.
-    @Published private(set) var isPlanningQuants = false
+    var quants: [ModelVariant] { planner.quants(of: model) }
+    /// The other quants are being planned, to go from one to the next at once.
+    var isPlanningQuants: Bool { quants.count > 1 && planner.isWorking(on: model.repository) }
     @Published private(set) var key = 8
     @Published private(set) var value = 4
     @Published private(set) var context = 65536
@@ -200,7 +211,7 @@ final class ProfileSettings: ObservableObject {
     @Published private(set) var selected: TsunamiStore.Profile?
     /// A profile not saved yet, by name.
     @Published private(set) var draft: String?
-    @Published private(set) var plan = Plan.working
+    @Published private(set) var plan = Plan.working { didSet { holdOthers() } }
     /// Save was tapped before the plan was ready.
     @Published private(set) var waiting: Saving?
     /// Saved: the page can close.
@@ -212,20 +223,24 @@ final class ProfileSettings: ObservableObject {
     private var wanted = (context: 65536, slots: 0)
     private var planning: Task<Void, Never>?
     private var fitting: Task<Void, Never>?
-    private var exploring: Task<Void, Never>?
 
     init(subject: ProfileEditor.Subject, engine: EngineController, speeds: SpeedEstimates, downloads: DownloadManager) {
         model = subject.model
         self.engine = engine
         self.speeds = speeds
         self.downloads = downloads
+        planner = speeds.quants
         selected = subject.profile
         readRows()
-        quants = known
         if let profile = subject.profile { put(profile) }
         open(isNew: subject.isNew)
-        exploring = Task { await planQuants() }
+        plannerChanges = planner.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        planner.look(at: model)
+        holdOthers()
     }
+
+    /// The setting on the controls is planned before any other quant is begun.
+    private func holdOthers() { planner.isHeld = plan == .working && !failed }
 
     private var known: [ModelVariant] {
         ModelCatalog.variants.filter { $0.repository == model.repository }.sorted { $0.approxBytes < $1.approxBytes }
@@ -244,7 +259,7 @@ final class ProfileSettings: ObservableObject {
         failed = false
         let quant = model
         fitting = Task {
-            let read = await makeTable(of: quant)
+            let read = await planner.makeTable(of: quant, urgent: true)
             guard !Task.isCancelled else { return }
             tables[quant.id] = read
             // Another one was picked meanwhile: this is only kept.
@@ -309,6 +324,7 @@ final class ProfileSettings: ObservableObject {
         let asked = wanted
         change {
             model = quant
+            planner.look(at: quant)
             if model.draft == nil { drafterChoice = "none" }
             (context, slots) = asked
             settle()
@@ -360,6 +376,7 @@ final class ProfileSettings: ObservableObject {
         waiting = nil
         selected = profile
         model = quant
+        planner.look(at: quant)
         if let profile {
             put(profile)
         } else if let automatic = table?.automatic {
@@ -465,52 +482,6 @@ final class ProfileSettings: ObservableObject {
 
     // MARK: the engine's plans
 
-    /// The plans already made for `quant`, and the table they give; none where it was never planned.
-    private func readTable(of quant: ModelVariant) async -> SettingsTable? {
-        guard let source = try? await quant.planningSource() else { return nil }
-        var req = URLRequest(url: EngineController.baseURL.appendingPathComponent("api/model/table"))
-        req.httpMethod = "POST"
-        req.timeoutInterval = 300
-        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.httpBody = try? JSONSerialization.data(withJSONObject: source)
-        let request = req
-        // One read from Hugging Face is kept: reading it again would fetch its header again.
-        let kept = ModelCatalog.isDownloaded(quant) ? nil : Self.keptTable(of: quant)
-        let table = await Task.detached(priority: .userInitiated) { () -> SettingsTable? in
-            guard let (data, _) = try? await URLSession.engine.data(for: request), let table = Self.table(data) else { return nil }
-            if let kept { try? data.write(to: kept) }
-            return table
-        }.value
-        if let table, let base = table.automatic {
-            speeds.keep(.init(fits: table.fits(base.context, base.kv), context_tokens: base.context, decode_tokens_per_second: table.automaticSpeed, streamed: table.experts > 0, unsupported: nil), of: quant)
-        }
-        return table
-    }
-
-    private nonisolated static func table(_ data: Data) -> SettingsTable? {
-        (try? JSONDecoder().decode(SettingsTable.Answer.self, from: data)).flatMap { SettingsTable($0) }
-    }
-
-    /// Where the table of a quant that is not on the phone is kept, for this build of the app.
-    static let keptTables = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("quant-tables-\(AppBuild.id)", isDirectory: true)
-    private static func keptTable(of quant: ModelVariant) -> URL {
-        try? FileManager.default.createDirectory(at: keptTables, withIntermediateDirectories: true)
-        return keptTables.appendingPathComponent(quant.fileName + ".json")
-    }
-
-    /// The table of `quant`, planning it first where it never was.
-    private func makeTable(of quant: ModelVariant) async -> SettingsTable? {
-        if let made = tables[quant.id] { return made }
-        if !ModelCatalog.isDownloaded(quant), let data = try? Data(contentsOf: Self.keptTable(of: quant)), let kept = Self.table(data) { return kept }
-        if let read = await readTable(of: quant) { return read }
-        guard !Task.isCancelled, let estimate = await speeds.settle(quant), estimate.unsupported == nil else { return nil }
-        if let read = await readTable(of: quant) { return read }
-        // Its speed was known, but the engine has let go of the plan.
-        guard !Task.isCancelled, await engine.plan(of: quant, context: estimate.context_tokens, kv: .k8v4, weightCap: nil) != nil else { return nil }
-        return await readTable(of: quant)
-    }
-
     /// What the setting on the controls would come to at `quant`: the context it has room for, and the speed.
     func figures(of quant: ModelVariant) -> (context: Int?, speed: Double?) {
         if quant.id == model.id { return (context, speed) }
@@ -520,29 +491,16 @@ final class ProfileSettings: ObservableObject {
     }
 
     /// Whether `quant` is known not to run on this phone.
-    func isTooBig(_ quant: ModelVariant) -> Bool { speeds.estimates[quant.id].map { !$0.fits || $0.unsupported != nil } ?? false }
-    func isPlanned(_ quant: ModelVariant) -> Bool { tables[quant.id] != nil || isTooBig(quant) }
-    var plannedQuants: Int { quants.filter(isPlanned).count }
+    func isTooBig(_ quant: ModelVariant) -> Bool { planner.isTooBig(quant) }
+    var plannedQuants: Int { quants.filter(planner.isPlanned).count }
 
-    /// Every other quant's table, the nearest in size first and one at a time: a quant picked meanwhile goes before them.
-    private func planQuants() async {
-        if let all = try? await HuggingFace.siblings(of: known), !Task.isCancelled {
-            let more = known.filter { own in !all.contains { $0.id == own.id } }
-            quants = (all + more).sorted { $0.approxBytes < $1.approxBytes }
-        }
-        isPlanningQuants = quants.count > 1
-        defer { isPlanningQuants = false }
-        let size = model.approxBytes
-        for quant in quants.sorted(by: { abs($0.approxBytes - size) < abs($1.approxBytes - size) }) {
-            // The setting on the controls comes first.
-            while plan == .working, !failed, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(200)) }
-            guard !Task.isCancelled else { return }
-            if isPlanned(quant) || speeds.failed.contains(quant.id) { continue }
-            let made = await makeTable(of: quant)
-            guard !Task.isCancelled else { return }
-            if tables[quant.id] == nil, let made { tables[quant.id] = made }
-        }
+    /// The next quant in this direction that this phone can run.
+    func nextQuant(_ up: Bool) -> ModelVariant? {
+        guard let at = quants.firstIndex(where: { $0.id == model.id }) else { return nil }
+        let way = up ? Array(quants[(at + 1)...]) : quants[..<at].reversed()
+        return way.first { !isTooBig($0) }
     }
+    func step(quant up: Bool) { if let next = nextQuant(up) { set(quant: next) } }
 
     /// With one context planned the others are guessed steeply: plan another, once.
     private func fitTable() async {
@@ -552,7 +510,7 @@ final class ProfileSettings: ObservableObject {
         let quant = model
         let other = table.contexts.last { $0 <= base.context / 2 } ?? table.contexts.first { $0 > base.context }
         guard let other, await engine.plan(of: quant, context: other, kv: base.kv, weightCap: nil, background: false) != nil else { return }
-        guard !Task.isCancelled, let read = await readTable(of: quant), !Task.isCancelled else { return }
+        guard !Task.isCancelled, let read = await planner.readTable(of: quant), !Task.isCancelled else { return }
         tables[quant.id] = read
         clamp()
     }
@@ -562,7 +520,13 @@ final class ProfileSettings: ObservableObject {
     private func planSoon(after delay: Double) {
         planning?.cancel()
         plan = .working
-        guard table != nil else { return }
+        guard let table else { return }
+        // Planned before, on an earlier visit too: a quant that is not on the phone would need its header again.
+        if !ModelCatalog.isDownloaded(model), table.isKnown(context, kv, slots: slots) {
+            plan = table.isRefused(context, kv, slots: slots) ? .refused : .done
+            if plan == .refused { waiting = nil } else if let waiting { finish(waiting) }
+            return
+        }
         planning = Task {
             try? await Task.sleep(for: .seconds(delay))
             guard !Task.isCancelled else { return }
@@ -571,7 +535,9 @@ final class ProfileSettings: ObservableObject {
             guard !Task.isCancelled else { return }
             // The bar takes the plan's own figures, whether it fits or not.
             if let made {
-                table?.learn(context, kv, slots: slots, fits: made.fits, required: Double(made.required_bytes), weights: Double(made.weights_bytes), context: Double(made.context_bytes))
+                self.table?.learn(context, kv, slots: slots, fits: made.fits, required: Double(made.required_bytes), weights: Double(made.weights_bytes), context: Double(made.context_bytes))
+                // Its kept table takes this plan too.
+                if !ModelCatalog.isDownloaded(model) { Task { _ = await planner.readTable(of: model) } }
             }
             if made?.fits == true {
                 plan = .done
@@ -584,8 +550,8 @@ final class ProfileSettings: ObservableObject {
     }
 
     func close() {
-        exploring?.cancel()
         fitting?.cancel()
         planning?.cancel()
+        planner.lookAway()
     }
 }

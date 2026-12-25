@@ -168,7 +168,11 @@ struct ProfileEditor: View {
             }
             .lineLimit(1)
             .frame(maxWidth: .infinity, alignment: .leading)
-            if let speed { Text("\(speedLabel(speed)) tok/s").scaled(16, .semibold).fixedSize() }
+            if let speed {
+                Text("\(speedLabel(speed)) tok/s").scaled(16, .semibold).fixedSize()
+            } else if on, settings.isBlank {
+                Skeleton(width: 62, height: 16)
+            }
         }
         .frame(height: 62)
         .accessibilityElement(children: .combine)
@@ -246,10 +250,12 @@ struct ProfileEditor: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(speed.map { "\(speedLabel($0)) tok/s" } ?? " ").scaled(30, .semibold).tracking(-0.3).frame(height: 30)
                     .contentTransition(reduceMotion ? .identity : .numericText(value: speed ?? 0))
+                    .overlay(alignment: .leading) { if settings.isBlank { Skeleton(width: 128, height: 26) } }
                 Spacer()
                 Text(parts.isEmpty ? " " : over.map { "\(gb($0)) GB over" } ?? "\(gb(max(budget - reserved - used, 0))) GB free")
                     .scaled(15).foregroundStyle(over == nil ? Theme.muted : Theme.over)
                     .contentTransition(reduceMotion ? .identity : .numericText(value: budget - reserved - used))
+                    .overlay(alignment: .trailing) { if settings.isBlank { Skeleton(width: 84, height: 15) } }
             }
             GeometryReader { proxy in
                 HStack(spacing: 2) {
@@ -282,18 +288,23 @@ struct ProfileEditor: View {
             }
             .frame(height: 40)
             .background(Theme.button)
+            .overlay { if settings.isBlank { Skeleton(width: nil, height: 40, radius: 0) } }
             .clipShape(RoundedRectangle(cornerRadius: 10))
             .padding(.top, 18)
             HStack(spacing: 12) {
-                ForEach(parts) { part in
-                    HStack(spacing: 6) {
-                        Circle().fill(part.color).frame(width: 8, height: 8)
-                        Text(part.name)
+                if settings.isBlank {
+                    ForEach([64, 58, 46, 66], id: \.self) { Skeleton(width: $0, height: 11, radius: 4) }
+                } else {
+                    ForEach(parts) { part in
+                        HStack(spacing: 6) {
+                            Circle().fill(part.color).frame(width: 8, height: 8)
+                            Text(part.name)
+                        }
                     }
-                }
-                HStack(spacing: 6) {
-                    Stripes().stroke(Theme.reserved, lineWidth: 2).frame(width: 8, height: 8).background(Theme.button).clipShape(RoundedRectangle(cornerRadius: 2))
-                    Text("Reserved")
+                    HStack(spacing: 6) {
+                        Stripes().stroke(Theme.reserved, lineWidth: 2).frame(width: 8, height: 8).background(Theme.button).clipShape(RoundedRectangle(cornerRadius: 2))
+                        Text("Reserved")
+                    }
                 }
             }
             .scaled(13)
@@ -303,15 +314,15 @@ struct ProfileEditor: View {
             RowLine().padding(.top, 14)
             HStack {
                 Text("Memory plan").scaled(16)
+                if settings.isPlanningQuants {
+                    Text("(\(settings.plannedQuants) of \(settings.quants.count) quants)").scaled(16).monospacedDigit().foregroundStyle(Theme.muted)
+                        .contentTransition(reduceMotion ? .identity : .numericText(value: Double(settings.plannedQuants)))
+                }
                 Spacer()
                 switch settings.plan {
                 case .working where settings.failed: Text("Couldn’t be planned").scaled(15).foregroundStyle(Theme.muted)
                 case .working: Spinner().accessibilityLabel("Planning")
-                case .done where settings.isPlanningQuants:
-                    HStack(spacing: 8) {
-                        Text("\(settings.plannedQuants) of \(settings.quants.count) quants").scaled(15).monospacedDigit().foregroundStyle(Theme.muted)
-                        Spinner().accessibilityHidden(true)
-                    }
+                case .done where settings.isPlanningQuants: Spinner().accessibilityHidden(true)
                 case .done: GlyphIcon(.tick, size: 20).foregroundStyle(.primary).accessibilityElement().accessibilityLabel("Planned")
                 case .refused: Text("Doesn’t fit").scaled(15).foregroundStyle(Theme.over)
                 }
@@ -347,29 +358,32 @@ struct ProfileEditor: View {
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 20))
     }
 
-    /// The quant, over the column of the figures below it.
+    /// The quant, over the column of the figures below it: − and + go to the next smaller and larger one, its name to all of them.
     private var quant: some View {
         HStack(spacing: 0) {
             Text("Quant").scaled(16)
             Spacer()
+            StepButton(symbol: "−", enabled: settings.nextQuant(false) != nil) { Haptics.tick(); settings.step(quant: false) }.accessibilityLabel("Less: Quant")
             Button { Haptics.tick(); choosingQuant = true } label: {
                 HStack(spacing: 4) {
-                    Text(model.quantLabel).scaled(16, .semibold).lineLimit(1)
+                    Text(model.quantLabel).scaled(16, .semibold).lineLimit(1).minimumScaleFactor(0.7)
                     GlyphIcon(.down, size: 14).foregroundStyle(Theme.muted)
                 }
                 .padding(.horizontal, 8)
-                .frame(width: 116, height: 36)
+                .frame(width: Self.middle, height: 36)
                 .background(Theme.button, in: RoundedRectangle(cornerRadius: 12))
                 .frame(height: 44)
                 .contentShape(Rectangle())
             }
             .buttonStyle(Bare())
             .accessibilityLabel("Quant: \(model.quantLabel)")
-            // Its middle is the middle of the 84 points between − and +.
-            .padding(.trailing, 14)
+            StepButton(symbol: "+", enabled: settings.nextQuant(true) != nil) { Haptics.tick(); settings.step(quant: true) }.accessibilityLabel("More: Quant").padding(.trailing, -14)
         }
         .frame(height: 54)
     }
+
+    /// Between − and +, on every row.
+    private static let middle: CGFloat = 104
 
     private func stepper(_ title: String, _ value: String, _ number: Int, share: String? = nil, less: Bool, more: Bool, step: @escaping (Bool) -> Void) -> some View {
         HStack(spacing: 0) {
@@ -383,7 +397,7 @@ struct ProfileEditor: View {
                 // A share beside a count is grey, in parentheses.
                 if let share { Text(share).font(.system(size: 16).monospacedDigit()).foregroundStyle(Theme.muted) }
             }
-            .frame(minWidth: 84)
+            .frame(minWidth: Self.middle)
             StepButton(symbol: "+", enabled: more) { Haptics.tick(); step(true) }.accessibilityLabel("More: \(title)").padding(.trailing, -14)
         }
         .frame(height: 54)

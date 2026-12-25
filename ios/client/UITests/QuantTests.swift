@@ -36,9 +36,9 @@ final class QuantTests: XCTestCase {
     }
 
     /// Model settings, by taps from the chat, with no profiles saved.
-    private func open(_ more: [String: String] = [:]) {
+    private func open(_ more: [String: String] = [:], planSeconds: Double = 0.2) {
         continueAfterFailure = false
-        _ = call("sim/reset", body: ["load_seconds": 0.3])
+        _ = call("sim/reset", body: ["load_seconds": 0.3, "plan_seconds": planSeconds])
         app = XCUIApplication()
         app.launchArguments = ["-tsunami_selected_model", qwen, "-tsunami_load_deaths", "0", "-tsunami_speed_estimates", "none", "-tsunami_estimates_planner", "1",
                                "-tsunami_chat_speeds", "none", "-tsunami_planned_speeds", "none", "-tsunami_failed_estimates", "()"]
@@ -133,6 +133,49 @@ final class QuantTests: XCTestCase {
         // Up to 64K was asked for: the heaviest has room for 32K.
         XCTAssertTrue(element("quant-Q3_K_XL").staticTexts["32K"].exists)
         XCTAssertTrue(element("quant-IQ1_S").staticTexts["64K"].exists)
+    }
+
+    /// By size the stand-in has IQ1_S, IQ2_XXS, IQ2_S, IQ3_XXS, Q3_K_XL, IQ4_XS and Q8_0, then the phone's own IQ2_XS.
+    func testTheNearestQuantIsPlannedFirstUntilAnotherIsChosen() {
+        open(planSeconds: 3)
+        profile("Default", "IQ2_XS").tap()
+        eventually("the count") { text(containing: "of 9 quants)").exists }
+        shot("planning-others")
+        pick("IQ1_S")
+        shot("skeletons")
+        eventually("every quant planned", timeout: 40) { events("estimate").count == 7 }
+        let planned = events("estimate").compactMap { $0["quant"] as? String }
+        XCTAssertEqual(Set(planned.prefix(3)), ["Q8_0", "IQ4_XS", "Q3_K_XL"], "the three nearest")
+        XCTAssertLessThan(planned.firstIndex(of: "IQ1_S")!, planned.firstIndex(of: "IQ2_XXS")!)
+        XCTAssertEqual(Set(planned).count, 7, "each once")
+        eventually("the count is gone") { !text(containing: "quants)").exists }
+    }
+
+    func testMinusAndPlusGoToTheNextQuantThatFits() {
+        open()
+        openDefault()
+        app.buttons["Less: Quant"].tap()
+        XCTAssertTrue(app.buttons["Quant: Q3_K_XL"].waitForExistence(timeout: 5), "the two that are too big are passed over")
+        shot("next-quant")
+        app.buttons["More: Quant"].tap()
+        XCTAssertTrue(app.buttons["Quant: IQ2_XS"].waitForExistence(timeout: 5))
+    }
+
+    /// Plans are kept on the phone: another start of the app asks the engine for none.
+    func testPlansAreKeptAcrossLaunches() {
+        open()
+        openDefault()
+        app.terminate()
+        let before = events("estimate").count
+        app.launchEnvironment["TSUNAMI_FORGET_PROFILES"] = nil
+        app.launchArguments = ["-tsunami_selected_model", qwen, "-tsunami_load_deaths", "0"]
+        app.launchOnPort()
+        eventually("the second launch load") { loads.count == 2 }
+        openSettings()
+        openDefault()
+        app.buttons["Less: Quant"].tap()
+        XCTAssertTrue(app.buttons["Quant: Q3_K_XL"].waitForExistence(timeout: 5))
+        XCTAssertEqual(events("estimate").count, before)
     }
 
     func testAQuantIsChosenWithoutDownloadingItAndTheButtonsSayWhatTheyDo() {
