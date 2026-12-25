@@ -10,7 +10,7 @@ import coremltools as ct
 import numpy as np
 from coremltools.models.compute_plan import MLComputePlan
 
-from convert import head
+from convert import GIVEN, head
 from dflash2 import Draft, Reference
 
 units = ct.ComputeUnit.CPU_ONLY if "cpu" in sys.argv[4:] else ct.ComputeUnit.CPU_AND_NE
@@ -34,19 +34,20 @@ reference = Reference(d)
 vocabulary = head(sys.argv[2]).astype(np.float32)
 fused = d.read("fc.weight")
 half = np.float16
+MASK = 124893
 k, v = np.zeros((d.layers, d.kv_heads, d.head, S), half), np.zeros((d.layers, d.kv_heads, S, d.head), half)
 seen = np.zeros(S, bool)
 at = 0
 for count in (B, B, 3, 7, 1):
     taps = rng.standard_normal((count, d.taps_width)).astype(np.float32)
-    x = (rng.standard_normal((B, d.hidden)) * 0.05).astype(np.float32)
+    x = vocabulary[[int(rng.integers(1000, 100000))] + [MASK] * (B - 1)]
     padded = np.zeros((B, d.hidden), np.float32)
     padded[:count] = taps @ fused.T
     seen = np.concatenate([seen[B:], np.arange(B) < count])
     mask = np.concatenate([np.where(seen, 0, -1e4), np.zeros(B)]).astype(half)
     turn = lambda start: [t[None, None].astype(half) for t in d.rope(np.arange(start, start + B))]
     (cos_taps, sin_taps), (cos, sin) = turn(at), turn(at + count)
-    feed = dict(context=padded.T[None, :, None].astype(half), cos_taps=cos_taps, sin_taps=sin_taps, x=x.T[None, :, None].astype(half), cos=cos, sin=sin,
+    feed = dict(context=padded.T[None, :, None].astype(half), cos_taps=cos_taps, sin_taps=sin_taps, x=(x * GIVEN).T[None, :, None].astype(half), cos=cos, sin=sin,
                 mask=np.broadcast_to(mask, (1, 1, B, S + B)).copy(), k_in=k, v_in=v)
     out = model.predict(feed)
     k, v = out["k_out"].astype(half), out["v_out"].astype(half)

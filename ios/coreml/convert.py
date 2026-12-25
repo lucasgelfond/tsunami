@@ -20,8 +20,12 @@ from dflash2 import Draft
 F16 = np.float16
 TINY = F16(6.2e-5)
 PART = 16000
-# The running sum passes a half's largest number (241,470 against 65,504). Every layer starts by dividing its scale out, so it is kept at 1/64.
-SUM = F16(1 / 64)
+# The running sum passes a half's largest number (241,470 against 65,504), so it is kept at 1/16. No smaller: the target's embeddings are near 0.01,
+# and what falls under 6e-5 is lost.
+SUM = F16(1 / 16)
+# The caller gives embeddings times this: the Neural Engine is not exact on numbers as small as they are.
+GIVEN = 64
+EPS = 1e-5
 
 
 def head(path):
@@ -42,10 +46,13 @@ def build(d, vocabulary, S):
         weight = np.concatenate([f16(n) for n in names])
         return mb.conv(x=x, weight=weight[:, :, None, None], pad_type="valid")
 
-    def rms(x, name, axis, shape):
-        # Divided by its largest value first, so that no square overflows a half.
-        x = mb.real_div(x=x, y=mb.add(x=mb.reduce_max(x=mb.abs(x=x), axes=[axis], keep_dims=True), y=TINY))
-        mean = mb.reduce_mean(x=mb.mul(x=x, y=x), axes=[axis], keep_dims=True)
+    def rms(x, name, axis, shape, scale=1):
+        # Brought to 8 at most first: no square overflows a half, and the mean stays well above its smallest number even where one value is
+        # forty times the others. `scale` is what `x` is kept at.
+        eighth = mb.mul(x=mb.add(x=mb.reduce_max(x=mb.abs(x=x), axes=[axis], keep_dims=True), y=F16(8 * TINY)), y=F16(1 / 8))
+        x = mb.real_div(x=x, y=eighth)
+        eps = mb.real_div(x=F16(EPS**0.5 * scale), y=eighth)
+        mean = mb.add(x=mb.reduce_mean(x=mb.mul(x=x, y=x), axes=[axis], keep_dims=True), y=mb.mul(x=eps, y=eps))
         return mb.mul(x=mb.mul(x=x, y=mb.pow(x=mb.add(x=mean, y=TINY), y=F16(-0.5))), y=f16(name).reshape(shape))
 
     def heads(x, count, width):
@@ -93,11 +100,11 @@ def build(d, vocabulary, S):
         v_out = mb.concat(values=[mb.slice_by_size(x=v_in, begin=[0, 0, B, 0], size=[L, KV, S - B, D]), mb.concat(values=new_v, axis=0)], axis=2, name="v_out")
         ks, vs = mb.split(x=k_out, num_splits=L, axis=0), mb.split(x=v_out, num_splits=L, axis=0)
 
-        h = mb.mul(x=x, y=SUM)
+        h = mb.mul(x=x, y=F16(SUM / GIVEN))
         for i in range(L):
             p = f"layers.{i}."
             a = p + "self_attn."
-            n = rms(h, p + "input_layernorm.weight", 1, (1, H, 1, 1))
+            n = rms(h if i else x, p + "input_layernorm.weight", 1, (1, H, 1, 1), SUM if i else GIVEN)
             kernel = moving(n, p + "attention_conv")
             qkv = conv(kernel(0, n), a + "q_proj.weight", a + "k_proj.weight", a + "v_proj.weight")
             q, k, v = mb.split(x=qkv, split_sizes=[N * D, KV * D, KV * D], axis=1)
@@ -113,12 +120,12 @@ def build(d, vocabulary, S):
             out = mb.reshape(x=mb.transpose(x=out, perm=[0, 1, 3, 2]), shape=[1, N * D, 1, B])
             h = mb.add(x=h, y=kernel(1, conv(mb.mul(x=out, y=SUM), a + "out_proj.weight")))
 
-            n = rms(h, p + "post_attention_layernorm.weight", 1, (1, H, 1, 1))
+            n = rms(h, p + "post_attention_layernorm.weight", 1, (1, H, 1, 1), SUM)
             kernel = moving(n, p + "mlp_conv")
             gate, up = mb.split(x=conv(kernel(0, n), p + "mlp.w1.weight", p + "mlp.w3.weight"), num_splits=2, axis=1)
             h = mb.add(x=h, y=kernel(1, conv(mb.mul(x=mb.mul(x=mb.silu(x=gate), y=SUM), y=up), p + "mlp.w2.weight")))
 
-        h = mb.slice_by_size(x=rms(h, "norm.weight", 1, (1, H, 1, 1)), begin=[0, 0, 0, 1], size=[1, H, 1, B - 1])
+        h = mb.slice_by_size(x=rms(h, "norm.weight", 1, (1, H, 1, 1), SUM), begin=[0, 0, 0, 1], size=[1, H, 1, B - 1])
         selector = conv(h, "candidate_selector.hidden_projection.weight")
         rows = lambda t, width, name: mb.transpose(x=mb.reshape(x=t, shape=[width, B - 1]), perm=[1, 0], name=name)
         # The Neural Engine takes at most 16,384 channels at once, so the head goes in parts. Picking the best is left to the caller: a topk here
