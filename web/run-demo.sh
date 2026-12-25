@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Launches Tsunami WebGPU + WebNN Core ML ANE Demo in Chrome / Chrome Canary!
 # Usage:
-#   ./web/run-demo.sh                   # 3-way WebGPU / WebNN ANE comparison demo (demo/)
+#   ./web/run-demo.sh                   # 3-way WebGPU / WebNN ANE comparison demo (web/demo/)
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PORT="${PORT:-8787}"
-PAGE="${1:-demo/}"
+PAGE="${1:-web/demo/}"
 PROFILE="/tmp/tsunami-webnn-coreml-profile"
 
 CHROME="/Applications/Google Chrome Canary.app/Contents/MacOS/Google Chrome Canary"

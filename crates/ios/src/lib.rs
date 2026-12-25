@@ -1,10 +1,12 @@
 //! Backend-only iOS (`aarch64-apple-ios`) inference target for Tsunami.
 //!
 //! Combines Magnitude's iOS Metal + SSD MoE streaming engine (via Tsunami's
-//! `patches/magnitude/0006..0008`) with [`tsunami_ane`] (App Store-safe
-//! public Core ML / ANE execution) and [`tsunami_magnitude`] (`ExternalDrafter`
-//! bridge). Contains no UI or HTTP server — iOS apps such as Ristretto link
-//! this backend directly from their own bridge layer.
+//! `patches/magnitude/0006..0009`) with [`tsunami_ane`] (App Store-safe
+//! public Core ML / ANE execution) and [`external_drafter`] (`ExternalDrafter`
+//! bridge). Contains no UI or HTTP server — iOS apps link this backend
+//! directly from their own bridge layer.
+
+pub mod external_drafter;
 
 pub use magnitude_artifacts;
 pub use magnitude_engine;
@@ -14,7 +16,6 @@ pub use magnitude_state;
 pub use seismic;
 pub use seismic_io;
 pub use tsunami_ane;
-pub use tsunami_magnitude;
 
 /// Safe Rust wrappers over iOS jetsam headroom, Metal watchdog telemetry,
 /// scheduler memory-pressure relief, and in-process worker lifecycle counters.

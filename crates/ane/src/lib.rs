@@ -4,7 +4,7 @@
 //! - Default feature `coreml`: links only public `CoreML.framework` + `Foundation.framework`
 //!   on Apple targets (`macOS` + `iOS`, 100% App Store & TestFlight safe).
 //! - With `default-features = false`: zero Apple FFI or native build scripts (compiles
-//!   cleanly on Linux, Windows, and `wasm32`, used by pure-Rust `seismic-compat`).
+//!   cleanly on Linux, Windows, and `wasm32`, used by pure-Rust `backends`).
 //! - Optional feature `ane-native`: macOS-only direct MIL link (`ANE_NATIVE_DIR`).
 
 pub mod coreml;

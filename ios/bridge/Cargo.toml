@@ -9,7 +9,7 @@ name = "tsunami_ios_bridge"
 crate-type = ["staticlib"]
 
 [dependencies]
-tsunami-ios = { path = "../../crates/tsunami-ios" }
+tsunami-ios = { path = "../../crates/ios" }
 axum = { version = "0.8.9", features = ["ws"] }
 futures-util = "0.3.31"
 magnitude-artifacts = { path = "../../vendor/magnitude/inference/engine/artifacts" }

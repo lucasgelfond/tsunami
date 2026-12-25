@@ -234,6 +234,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "backends"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tsunami-ane",
+ "tsunami-core",
+]
+
+[[package]]
 name = "base64"
 version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3930,17 +3940,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "seismic-compat"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "tsunami-ane",
- "tsunami-core",
- "tsunami-webgpu",
-]
-
-[[package]]
 name = "seismic-compiler"
 version = "0.1.0"
 dependencies = [
@@ -5004,14 +5003,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tsunami-cache"
-version = "0.1.0"
-dependencies = [
- "serde",
- "tsunami-core",
-]
-
-[[package]]
 name = "tsunami-core"
 version = "0.1.0"
 dependencies = [
@@ -5019,27 +5010,23 @@ dependencies = [
 ]
 
 [[package]]
-name = "tsunami-gguf"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "tsunami-core",
-]
-
-[[package]]
 name = "tsunami-ios"
 version = "0.1.0"
 dependencies = [
+ "backends",
  "magnitude-artifacts",
  "magnitude-engine",
  "magnitude-executor",
+ "magnitude-family-contracts",
+ "magnitude-generation",
  "magnitude-serving",
  "magnitude-state",
  "seismic",
  "seismic-io",
+ "serde",
+ "serde_json",
  "tsunami-ane",
- "tsunami-magnitude",
+ "tsunami-core",
 ]
 
 [[package]]
@@ -5066,42 +5053,6 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "tsunami-ios",
-]
-
-[[package]]
-name = "tsunami-magnitude"
-version = "0.1.0"
-dependencies = [
- "magnitude-artifacts",
- "magnitude-executor",
- "magnitude-family-contracts",
- "magnitude-generation",
- "seismic-compat",
- "serde",
- "serde_json",
- "tsunami-ane",
- "tsunami-core",
-]
-
-[[package]]
-name = "tsunami-scheduler"
-version = "0.1.0"
-dependencies = [
- "serde",
- "tsunami-core",
-]
-
-[[package]]
-name = "tsunami-webgpu"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "tsunami-cache",
- "tsunami-core",
- "tsunami-gguf",
- "tsunami-scheduler",
- "wasm-bindgen",
 ]
 
 [[package]]

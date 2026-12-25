@@ -9,14 +9,19 @@ name = "tsunami_ios"
 crate-type = ["rlib", "staticlib"]
 
 [dependencies]
-tsunami-ane = { path = "../tsunami-ane" }
-tsunami-magnitude = { path = "../tsunami-magnitude" }
+tsunami-ane = { path = "../ane" }
+tsunami-core = { path = "../core" }
+backends = { path = "../backends" }
 magnitude-artifacts = { path = "../../vendor/magnitude/inference/engine/artifacts" }
 magnitude-engine = { path = "../../vendor/magnitude/inference/engine" }
 magnitude-executor = { path = "../../vendor/magnitude/inference/engine/executor" }
+magnitude-family-contracts = { path = "../../vendor/magnitude/inference/engine/families/contracts" }
+magnitude-generation = { path = "../../vendor/magnitude/inference/engine/generation" }
 magnitude-serving = { path = "../../vendor/magnitude/inference/engine/serving" }
 magnitude-state = { path = "../../vendor/magnitude/inference/engine/state" }
 seismic = { path = "../../vendor/magnitude/inference/seismic/api" }
 seismic-io = { path = "../../vendor/magnitude/inference/seismic/io" }
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.151"
 
 [workspace]

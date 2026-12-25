@@ -36,8 +36,8 @@ const DEFAULT_NUM_PROMPTS = STREAMS === 2 ? 4 : (MODEL === 'nanbeige' ? 4 : 8);
 const NUM_PROMPTS = Number(parseArg('prompts', String(DEFAULT_NUM_PROMPTS)));
 const PORT = Number(parseArg('port', '8795'));
 const DEFAULT_OUT = STREAMS === 2
-  ? `demo/${MODEL}-2stream-3way-comparison.mp4`
-  : `demo/${MODEL}-3way-comparison.mp4`;
+  ? `web/demo/${MODEL}-2stream-3way-comparison.mp4`
+  : `web/demo/${MODEL}-3way-comparison.mp4`;
 const OUT_MP4 = path.resolve(ROOT, parseArg('out', DEFAULT_OUT));
 const OUT_JSON = OUT_MP4.replace(/\.mp4$/i, '.json');
 const WORK_DIR = `/tmp/tsunami-bench-video-${MODEL}${STREAMS === 2 ? '-2stream' : ''}`;
@@ -173,7 +173,7 @@ async function recordEngine(engine, { baseTps = 0, prevTps = 0 } = {}) {
     baseTps > 0 ? `base_tps=${baseTps}` : '',
     prevTps > 0 ? `prev_tps=${prevTps}` : '',
   ].filter(Boolean).join('&');
-  const url = `http://localhost:${PORT}/demo/index.html?model=${MODEL}&engine=${engine}&panel=1&autoload=1&max_tokens=${MAX_TOKENS}&streams=${STREAMS}&blur=1.1${extraParams ? '&' + extraParams : ''}`;
+  const url = `http://localhost:${PORT}/web/demo/index.html?model=${MODEL}&engine=${engine}&panel=1&autoload=1&max_tokens=${MAX_TOKENS}&streams=${STREAMS}&blur=1.1${extraParams ? '&' + extraParams : ''}`;
   await page.goto(url, { waitUntil: 'domcontentloaded' });
 
   // Wait for fonts + model load + warmup to finish BEFORE recording starts!

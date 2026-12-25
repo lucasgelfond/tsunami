@@ -1,15 +1,11 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/tsunami-core",
-    "crates/tsunami-gguf",
-    "crates/tsunami-cache",
-    "crates/tsunami-scheduler",
-    "crates/tsunami-webgpu",
-    "crates/tsunami-ane",
-    "crates/seismic-compat",
+    "crates/core",
+    "crates/ane",
+    "crates/backends",
 ]
-exclude = ["crates/tsunami-magnitude", "crates/tsunami-magnitude-wasm", "crates/tsunami-ios"]
+exclude = ["crates/wasm", "crates/ios"]
 
 [workspace.package]
 version = "0.1.0"

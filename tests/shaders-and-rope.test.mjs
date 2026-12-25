@@ -1,7 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
 import {
   buildRopeInvFreqs,
   WGSL_LINEAR_Q4_0,
@@ -69,13 +67,6 @@ test('All generated WebGPU WGSL shaders pass structural, reserved-keyword, and <
   validateWgslModule('WGSL_MOE_EXPERTS_Q4_0', WGSL_MOE_EXPERTS_Q4_0, ['moe_gate_up_q4_0', 'moe_down_accum_q4_0']);
   validateWgslModule('WGSL_MOE_EXPERTS_Q4_1', WGSL_MOE_EXPERTS_Q4_1, ['moe_gate_up_q4_1', 'moe_down_accum_q4_1']);
   validateWgslModule('WGSL_MOE_EXPERTS_Q8_0', WGSL_MOE_EXPERTS_Q8_0, ['moe_gate_up_q8_0', 'moe_down_accum_q8_0']);
-
-  // Also check all Rust WGSL shaders in crates/tsunami-webgpu/shaders/
-  const shaderDir = path.resolve(import.meta.dirname, '../crates/tsunami-webgpu/shaders');
-  for (const file of fs.readdirSync(shaderDir).filter((f) => f.endsWith('.wgsl'))) {
-    const src = fs.readFileSync(path.join(shaderDir, file), 'utf8');
-    validateWgslModule(`rust/${file}`, src, []);
-  }
 });
 
 test('buildRopeInvFreqs computes exact standard, partial, linear, Llama-3, and YaRN frequencies', () => {

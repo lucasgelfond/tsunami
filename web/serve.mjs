@@ -39,7 +39,7 @@ function loadStrippedTs(file, mtimeMs) {
 http
   .createServer((req, res) => {
     const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
-    const rel = urlPath === '/' ? 'demo/index.html' : urlPath.replace(/^\/+/, '');
+    const rel = urlPath === '/' ? 'web/demo/index.html' : urlPath.replace(/^\/+/, '');
     let file = path.join(root, rel);
     if (file.startsWith(root) && fs.existsSync(file) && fs.statSync(file).isDirectory()) {
       file = path.join(file, 'index.html');

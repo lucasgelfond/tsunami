@@ -12,5 +12,5 @@ coreml = []
 ane-native = []
 
 [dependencies]
-tsunami-core = { path = "../tsunami-core" }
+tsunami-core = { path = "../core" }
 serde.workspace = true
