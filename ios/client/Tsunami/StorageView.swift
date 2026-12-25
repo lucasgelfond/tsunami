@@ -75,19 +75,19 @@ final class StorageModel: ObservableObject {
                 }
                 return there.map { variant in
                     let own = variant.downloadFiles.reduce(Int64(0)) { $0 + StorageDisk.bytes(at: ModelCatalog.localURL(for: $1.fileName)) }
-                    let draft = ownDraft(of: variant, among: there)
+                    let drafters = ownDrafters(of: variant, among: there)
                     return StorageModelRow(id: variant.id, name: variant.displayName, quant: ModelName.quant(in: variant.quantLabel) ?? variant.quantLabel,
-                                           bytes: own + (draft.map { StorageDisk.bytes(at: ModelCatalog.localURL(for: $0.fileName)) } ?? 0),
+                                           bytes: own + drafters.reduce(0) { $0 + $1.bytes },
                                            model: variant.repository, profiles: engine.savedProfiles(of: variant).map(\.name))
                 }
             },
             remove: { row in
                 guard let variant = ModelCatalog.variants.first(where: { $0.id == row.id }) else { return }
                 let there = ModelCatalog.variants.filter { ModelCatalog.isOnPhone($0) }
-                let draft = ownDraft(of: variant, among: there)
+                let drafters = ownDrafters(of: variant, among: there)
                 if engine.loadedVariant?.id == variant.id { engine.unload() }
                 downloads.delete(variant: variant)
-                if let draft { downloads.deleteDraft(draft) }
+                drafters.forEach(downloads.delete)
             },
             free: StorageDisk.freeBytes,
             stateDirectory: StorageDisk.conversationStateDirectory,
@@ -105,11 +105,10 @@ final class StorageModel: ObservableObject {
             }))
     }
 
-    /// A drafter on the phone that no other model there uses goes with its model.
-    private static func ownDraft(of variant: ModelVariant, among there: [ModelVariant]) -> DraftSpec? {
-        guard let draft = variant.draft, ModelCatalog.isDraftDownloaded(draft),
-              !there.contains(where: { $0.id != variant.id && $0.draft?.id == draft.id }) else { return nil }
-        return draft
+    /// The drafters on the phone that no other model there uses go with their model.
+    @MainActor private static func ownDrafters(of variant: ModelVariant, among there: [ModelVariant]) -> [Drafter] {
+        let others = Set(there.filter { $0.id != variant.id }.flatMap { Drafters.known(for: $0).map(\.id) })
+        return Drafters.known(for: variant).filter { $0.isOnPhone && !others.contains($0.id) }
     }
 }
 

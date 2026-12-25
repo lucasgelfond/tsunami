@@ -223,6 +223,45 @@ final class QuantTests: XCTestCase {
         XCTAssertTrue(profile("Default", "IQ2_XS").staticTexts["64K"].exists)
     }
 
+    func testADrafterIsChosenDownloadedAndTimed() {
+        let small = "drafter-tsunami/Qwen4-35B-A3B-DFlash2-GGUF/Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf"
+        let coreML = "drafter-tsunami/Qwen4-35B-A3B-DFlash2-CoreML/drafter.mlpackage"
+        open()
+        openDefault()
+        app.buttons["Drafter: None"].tap()
+        XCTAssertTrue(element(small).waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Neural Engine (CoreML)"].exists)
+        XCTAssertTrue(app.staticTexts["GPU"].exists)
+        XCTAssertTrue(element(coreML).exists)
+        XCTAssertFalse(app.staticTexts["~+40%"].exists, "its maker's figure is not ours")
+        XCTAssertFalse(text(containing: "someone").exists, "another app's Core ML files are not offered")
+        let large = element("drafter-magnitudedev/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-DFlash2-BF16.gguf")
+        XCTAssertFalse(large.isEnabled, "there is no room for it: shown, but off")
+        XCTAssertTrue(element(small).isEnabled)
+        large.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).tap()
+        XCTAssertTrue(element("drafter-none").isSelected, "a tap does not choose it")
+        shot("drafters")
+        element(small).coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["Drafter: DFlash 2 (4-bit, GPU)"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Drafter"].firstMatch.exists)
+        shot("drafter-chosen")
+        XCTAssertTrue(app.buttons["Download and save"].exists)
+
+        app.buttons["Drafter: DFlash 2 (4-bit, GPU)"].tap()
+        let download = element(small).buttons.matching(NSPredicate(format: "label BEGINSWITH 'Download '")).firstMatch
+        XCTAssertTrue(download.waitForExistence(timeout: 5))
+        let clock = app.buttons["Time DFlash 2 (4-bit, GPU)"]
+        XCTAssertFalse(clock.exists, "nothing is downloaded only to time it")
+        download.tap()
+        XCTAssertTrue(clock.waitForExistence(timeout: 20), "on the phone, it can be timed")
+        clock.tap()
+        let measured = element(small).staticTexts.matching(NSPredicate(format: "label MATCHES '\\\\+[0-9]+%'")).firstMatch
+        XCTAssertTrue(measured.waitForExistence(timeout: 60))
+        shot("drafter-timed")
+        let drafted = events("load").map { $0["drafts"] as? Bool ?? false }
+        XCTAssertEqual(Array(drafted.dropFirst().prefix(2)), [false, true], "without it, then with it")
+    }
+
     func testDownloadSavesTheProfileAndLeavesTheDefault() {
         open()
         openDefault()

@@ -269,17 +269,17 @@ final class EngineController: ObservableObject {
     @Published var isWarmingPrefix = false
     @Published var isStreaming = false
     @Published var availableMemoryBytes: UInt64 = 0
-    /// Off by default: the 0.75 GB drafter does not fit beside a 35B MoE in the
-    /// iPhone app's memory with a useful expert cache.
-    @Published var enableDFlash2: Bool = false
+    /// The drafter the next load takes, as a profile keeps it.
+    @Published var drafterChoice = Drafters.none
+    /// The drafter being timed, and one that could not be.
+    @Published var timingDrafter: String?
+    @Published var drafterTimingFailed: String?
     /// Draft with the model's own MTP head when it has one instead of loading the
     /// separate DFlash2 drafter (~0.75 GB resident saved inside the ~6 GB app limit).
     /// Off for now: Magnitude cannot yet build Qwen4's 4-stream MTP head on Metal
     /// ("native head program … attention_project"), and a failed attempt does not
     /// return all of its memory before the plain retry.
     @Published var preferEmbeddedMTP: Bool = false
-    @Published var preferANEDrafter: Bool = true
-    @Published var aneDrafterNote: String = "Uses Core ML ANE when .mlmodelc drafter is present; Metal DFlash2 fallback"
     /// The largest context to serve; the plan serves the largest size up to this that fits.
     @Published var contextTokens: Int = UserDefaults.standard.object(forKey: "tsunami_context_tokens") as? Int ?? (1 << 20) {
         didSet { UserDefaults.standard.set(contextTokens, forKey: "tsunami_context_tokens") }
@@ -359,7 +359,7 @@ final class EngineController: ObservableObject {
             contextTokens: contextTokens,
             expertSlots: expertSlots,
             weightCapBytes: weightCapBytes,
-            drafter: enableDFlash2 ? "dflash2" : (preferEmbeddedMTP && variant.hasEmbeddedMTP ? "mtp" : "none"),
+            drafter: drafterChoice != Drafters.none ? drafterChoice : (preferEmbeddedMTP && variant.hasEmbeddedMTP ? "mtp" : Drafters.none),
             makeDefault: makeDefault
         )
         activeProfileID = id
@@ -372,7 +372,7 @@ final class EngineController: ObservableObject {
         kvPrecision = KVPrecision(rawValue: profile.kvCodec) ?? .k8v4
         expertSlots = profile.expertSlots
         weightCapBytes = profile.weightCapBytes
-        enableDFlash2 = profile.drafter == "dflash2"
+        drafterChoice = profile.drafter
         activeProfileID = profile.id
     }
 
@@ -582,7 +582,7 @@ final class EngineController: ObservableObject {
         kvPrecision = choice.precision
         if choice.drafter != nil {
             preferEmbeddedMTP = choice.drafterName == "mtp"
-            enableDFlash2 = choice.drafterName == "dflash2"
+            drafterChoice = choice.drafterName
         }
         if let slots, let fit = choice.expert_slots, slots < Int(fit),
            let outside = choice.weights_outside_bank_bytes, let per = choice.slot_bytes {
@@ -761,7 +761,6 @@ final class EngineController: ObservableObject {
     @Published var loadStarted: Date?
     @Published var cacheSummary: CacheSummary?
 
-    private let aneDrafter = ANEDrafter()
 
     /// Bumped when a model's profiles change, so views read them again.
     @Published var profilesRevision = 0
@@ -1173,17 +1172,8 @@ final class EngineController: ObservableObject {
         UIApplication.shared.isIdleTimerDisabled = true
 
         let modelPath = ModelCatalog.localURL(for: variant.fileName).path
-        if preferANEDrafter {
-            switch aneDrafter.prepare(for: variant) {
-            case .ready(let note), .unavailable(let note):
-                aneDrafterNote = note
-            }
-        }
         let useEmbeddedMTP = preferEmbeddedMTP && variant.hasEmbeddedMTP && !engineChooses
-        var draftPath: String? = nil
-        if !engineChooses, !useEmbeddedMTP, enableDFlash2, let draft = variant.draft, ModelCatalog.isDraftDownloaded(draft) {
-            draftPath = ModelCatalog.localURL(for: draft.fileName).path
-        }
+        let drafter = engineChooses || useEmbeddedMTP ? nil : Drafters.find(drafterChoice, for: variant).flatMap { $0.isOnPhone ? $0 : nil }
 
         var payload: [String: Any] = [
             "model_id": variant.id,
@@ -1192,13 +1182,14 @@ final class EngineController: ObservableObject {
             "context_tokens": contextTokens,
             "kv_codec": kvPrecision.rawValue,
             "lookahead": true,
-            "method": useEmbeddedMTP ? "mtp" : (enableDFlash2 && !engineChooses ? "auto" : "plain"),
+            "method": useEmbeddedMTP ? "mtp" : (drafter == nil ? "plain" : "auto"),
             "tune_kernels": tuneKernels,
             // The engine then picks the context and KV precision and ignores those above.
             "auto": engineChooses,
         ]
-        if let draftPath {
-            payload["draft_path"] = draftPath
+        if let drafter, let gguf = drafter.gguf {
+            payload["draft_path"] = ModelCatalog.localURL(for: gguf.fileName).path
+            if !drafter.coreMLFiles.isEmpty { payload["coreml_draft"] = drafter.folder.path }
         }
         if seeing, let projector = variant.projector {
             payload["projector_path"] = ModelCatalog.localURL(for: projector.fileName).path

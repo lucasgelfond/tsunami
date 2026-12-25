@@ -41,4 +41,43 @@ final class DrafterLabelTests: XCTestCase {
         let label = DrafterLabel(fileName: "Nanbeige4.3-3B-Q4_K_M.gguf", hardware: .gpu)
         XCTAssertNil(label)
     }
+
+    func testASpeedupMeasuredHereIsAPlainPercentage() {
+        let speedup = DrafterSpeedup(ratio: 1.45, isMeasured: true)
+        let expected = "+45%"
+        XCTAssertEqual(speedup.text, expected)
+    }
+
+    func testASlowdownIsNegative() {
+        let speedup = DrafterSpeedup(ratio: 0.9, isMeasured: true)
+        let expected = "−10%"
+        XCTAssertEqual(speedup.text, expected)
+    }
+
+    func testASpeedupFromAnotherDeviceIsMarkedApproximate() {
+        let speedup = DrafterSpeedup(ratio: 2.7, isMeasured: false)
+        let expected = "~+170%"
+        XCTAssertEqual(speedup.text, expected)
+    }
+
+    func testEstimatesAreCloseToWhatWeTimed() {
+        let model: Int64 = 1_049_615_680
+        let timed: [(kind: String, bits: Int, hardware: DrafterLabel.Hardware, bytes: Int64, ratio: Double)] = [
+            ("DFlash 2", 16, .gpu, 686_000_000, 2.66),
+            ("DFlash 2", 8, .neuralEngine, 644_000_000, 2.23),
+            ("DSpark", 16, .gpu, 663_701_152, 2.25),
+            ("DSpark", 8, .gpu, 356_502_304, 2.31),
+        ]
+        for (kind, bits, hardware, bytes, ratio) in timed {
+            let label = DrafterLabel(kind: kind, bits: bits, hardware: hardware)
+            let estimate = DrafterSpeedup.estimate(label, bytes: bytes, modelBytes: model)
+            XCTAssertEqual(estimate?.ratio ?? 0, ratio, accuracy: 0.1, label.text)
+        }
+    }
+
+    func testAKindWeHaveNotTimedHasNoEstimate() {
+        let label = DrafterLabel(kind: "DFlash", bits: 8, hardware: .gpu)
+        let estimate = DrafterSpeedup.estimate(label, bytes: 400_000_000, modelBytes: 1_000_000_000)
+        XCTAssertNil(estimate)
+    }
 }

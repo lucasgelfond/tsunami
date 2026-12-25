@@ -124,30 +124,50 @@ struct DownloadControl: View {
     var disabled = false
 
     var body: some View {
+        DownloadMark(name: "\(variant.shortTitle), \(variant.gib) GiB", stage: downloads.stage(of: variant), isHere: ModelCatalog.isDownloaded(variant),
+                     waiting: downloads.waitingText, disabled: disabled) {
+            downloads.download(variant: variant)
+        } stop: {
+            downloads.stop(variant: variant)
+        }
+    }
+}
+
+struct DownloadMark: View {
+    let name: String
+    let stage: DownloadManager.Stage?
+    let isHere: Bool
+    /// What it says without a network to start on.
+    let waiting: String
+    var disabled = false
+    let start: () -> Void
+    let stop: () -> Void
+
+    var body: some View {
         Group {
-            switch downloads.stage(of: variant) {
-            case .running(let fraction): stop(fraction, "Downloading, \(Int(fraction * 100))%")
-            case .waiting: stop(0, "Waiting to download")
-            case .noNetwork: stop(0, downloads.waitingText)
+            switch stage {
+            case .running(let fraction): ring(fraction, "Downloading, \(Int(fraction * 100))%")
+            case .waiting: ring(0, "Waiting to download")
+            case .noNetwork: ring(0, waiting)
             case .stopped, nil:
-                if ModelCatalog.isDownloaded(variant) {
+                if isHere {
                     GlyphIcon(.done, size: 21).foregroundStyle(Theme.text).accessibilityElement().accessibilityLabel("Downloaded")
                 } else {
-                    Button { downloads.download(variant: variant) } label: {
+                    Button(action: start) {
                         GlyphIcon(.download, size: 21).foregroundStyle(Theme.text).frame(width: 44, height: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(Bare())
                     .disabled(disabled)
                     .opacity(disabled ? 0.35 : 1)
-                    .accessibilityLabel("Download \(variant.shortTitle), \(variant.gib) GiB")
+                    .accessibilityLabel("Download \(name)")
                 }
             }
         }
         .frame(width: 44, height: 44)
     }
 
-    private func stop(_ fraction: Double, _ state: String) -> some View {
-        Button { downloads.stop(variant: variant) } label: {
+    private func ring(_ fraction: Double, _ state: String) -> some View {
+        Button(action: stop) {
             ZStack {
                 Circle().stroke(Theme.line, lineWidth: 2)
                 Circle().trim(from: 0, to: fraction).stroke(Theme.main, style: StrokeStyle(lineWidth: 2, lineCap: .round)).rotationEffect(.degrees(-90))

@@ -13,9 +13,16 @@ pub struct CoreMlDrafter {
 }
 
 impl CoreMlDrafter {
-    /// `folder` holds `drafter.mlmodelc` and `codebooks.bin`; the embeddings are the target's own.
-    pub fn open(folder: &Path, target: &Path, mask_token: u32, theta: f32) -> Result<Self, String> {
-        let drafter = DFlash2::load(&folder.join("drafter.mlmodelc"), &folder.join("codebooks.bin"), mask_token, theta, embeddings(target)?)?;
+    /// `folder` holds `drafter.mlmodelc`, `codebooks.bin` and `drafter.json`; the embeddings are the target's own.
+    pub fn open(folder: &Path, target: &Path) -> Result<Self, String> {
+        #[derive(serde::Deserialize)]
+        struct Settings {
+            mask_token: u32,
+            rope_theta: f32,
+        }
+        let settings = std::fs::read(folder.join("drafter.json")).map_err(|e| format!("drafter.json: {e}"))?;
+        let Settings { mask_token, rope_theta } = serde_json::from_slice(&settings).map_err(|e| format!("drafter.json: {e}"))?;
+        let drafter = DFlash2::load(&folder.join("drafter.mlmodelc"), &folder.join("codebooks.bin"), mask_token, rope_theta, embeddings(target)?)?;
         Ok(Self { identity: format!("coreml:{}", folder.display()), drafter: Arc::new(drafter) })
     }
 }

@@ -44,13 +44,14 @@ struct TsunamiApp: App {
         for name in (ProcessInfo.processInfo.environment["TSUNAMI_REMOVE_FILES"] ?? "").split(separator: ",") {
             try? FileManager.default.removeItem(at: ModelCatalog.localURL(for: String(name)))
         }
-        // Simulator: TSUNAMI_FORGET_PROFILES=1 starts with no profiles or kept plans, and with none of the models that search or a quant list added.
+        // Simulator: TSUNAMI_FORGET_PROFILES=1 starts with no profiles, drafters or kept plans, and with none of the models that search or a quant list added.
         if ProcessInfo.processInfo.environment["TSUNAMI_FORGET_PROFILES"] == "1" {
             for quant in ModelCatalog.variants {
                 for profile in TsunamiStore.shared.profiles(modelFileID: EngineController.modelFileID(quant)) { TsunamiStore.shared.deleteProfile(profile.id) }
                 if quant.id.hasPrefix("hf:") { quant.downloadFiles.forEach { try? FileManager.default.removeItem(at: ModelCatalog.localURL(for: $0.fileName)) } }
             }
             UserDefaults.standard.removeObject(forKey: "tsunami_default_quants")
+            Drafters.forget()
             try? FileManager.default.removeItem(at: QuantPlanner.store)
         }
         // Simulator: TSUNAMI_FORGET_TUNING=1 makes every model one this phone has not tuned.

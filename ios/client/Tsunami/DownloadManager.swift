@@ -202,6 +202,59 @@ final class DownloadManager: NSObject, ObservableObject {
         revision += 1
     }
 
+    // MARK: drafters
+
+    /// Those Core ML is compiling, by their ids.
+    @Published private var compiling: Set<String> = []
+    /// Called with a drafter that is ready to use.
+    var onDrafterReady: ((Drafter) -> Void)?
+
+    func download(_ drafter: Drafter) {
+        Drafters.keep(drafter)
+        let missing = drafter.missingFiles
+        guard !missing.isEmpty else { return compile(drafter) }
+        for file in missing { startFile(fileName: file.fileName, primaryURL: file.url, fallbackURL: nil, expectedBytes: file.bytes, sourceLabel: "Hugging Face") }
+    }
+
+    func stop(_ drafter: Drafter) { drafter.files.forEach { pause(fileName: $0.fileName) } }
+
+    func stage(of drafter: Drafter) -> Stage? {
+        if compiling.contains(drafter.id) { return .running(1) }
+        let active = drafter.files.compactMap { activeDownloads[$0.fileName] }
+        guard !active.isEmpty else { return nil }
+        if drafter.files.contains(where: { isWaitingForNetwork($0.fileName) }) { return .noNetwork }
+        let toCome = drafter.missingFiles.reduce(Int64(0)) { $0 + $1.bytes - (activeDownloads[$1.fileName]?.bytesWritten ?? 0) }
+        let fraction = 1 - Double(max(toCome, 0)) / Double(max(drafter.bytes, 1))
+        return active.allSatisfy(\.isPaused) ? .stopped(fraction) : .running(fraction)
+    }
+
+    func error(of drafter: Drafter) -> String? { errors[drafter.id] ?? drafter.files.lazy.compactMap { self.errors[$0.fileName] }.first }
+
+    func delete(_ drafter: Drafter) {
+        for file in drafter.files {
+            cancel(fileName: file.fileName)
+            try? FileManager.default.removeItem(at: ModelCatalog.localURL(for: file.fileName))
+        }
+        try? FileManager.default.removeItem(at: drafter.folder)
+        revision += 1
+    }
+
+    private func compile(_ drafter: Drafter) {
+        guard !compiling.contains(drafter.id) else { return }
+        compiling.insert(drafter.id)
+        errors[drafter.id] = nil
+        Task {
+            do { try await drafter.compile() } catch { errors[drafter.id] = "Couldn’t prepare it for this iPhone" }
+            compiling.remove(drafter.id)
+            revision += 1
+            if drafter.isOnPhone { onDrafterReady?(drafter) }
+        }
+    }
+
+    private func settleDrafters(after fileName: String) {
+        for drafter in Drafters.saved where drafter.files.contains(where: { $0.fileName == fileName }) && drafter.missingFiles.isEmpty { compile(drafter) }
+    }
+
     func downloadDraft(_ draft: DraftSpec) {
         guard !ModelCatalog.isDraftDownloaded(draft) else { return }
         startFile(
@@ -392,6 +445,7 @@ extension DownloadManager: URLSessionDownloadDelegate {
                 self.updateIdleTimer()
                 self.onFinished?(fileName)
                 self.settleQueue(after: fileName)
+                self.settleDrafters(after: fileName)
             }
         } catch {
             Task { @MainActor in

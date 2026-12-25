@@ -205,6 +205,9 @@ struct LoadRequest {
     model_name: Option<String>,
     model_path: String,
     draft_path: Option<String>,
+    /// The same drafter compiled for Core ML, in a folder with its `drafter.json` and
+    /// `codebooks.bin`: it then drafts on the Neural Engine in place of `draft_path`'s.
+    coreml_draft: Option<PathBuf>,
     /// The model's vision projector: with it the load takes pictures, and holds fewer
     /// experts for the memory it needs.
     projector_path: Option<PathBuf>,
@@ -450,6 +453,8 @@ async fn api_load(
         _ => req.draft_path.map(PathBuf::from).filter(|p| p.exists()),
     };
 
+    let coreml_draft = req.coreml_draft.filter(|_| draft_path.is_some());
+
     state.set_status(|s| {
         s.state = "loading".into();
         s.model_id = Some(model_id.clone());
@@ -636,9 +641,23 @@ async fn api_load(
             }
         }
 
+        let mut on_neural_engine = false;
         let result: Result<LoadedModel, String> = if let Some(failure) = plan_failure.clone() {
             Err(failure)
         } else {
+        let drafter = coreml_draft.as_deref().map(|folder| tsunami_ios::coreml_drafter::CoreMlDrafter::open(folder, &model_path)).transpose();
+        let drafter = match drafter {
+            Ok(drafter) => drafter,
+            Err(err) => {
+                progress::log_line(format!("[draft] Core ML drafter not used, drafting on the GPU: {err}"));
+                None
+            }
+        };
+        if drafter.is_some() {
+            on_neural_engine = true;
+            lap("Core ML drafter ready");
+        }
+        tsunami_ios::install_external_drafter(drafter.map(|d| std::sync::Arc::new(d) as _));
         let model_path = model_path.clone();
         let draft_path = draft_path.clone();
         let model_id = model_id.clone();
@@ -855,6 +874,8 @@ async fn api_load(
             .ok()
             .and_then(|s| s.load_began.map(|b| b.elapsed().as_secs_f64()))
             .unwrap_or(0.0);
+        // The loaded model holds it from here, and lets go of it when it goes.
+        tsunami_ios::install_external_drafter(None);
         if let Err(err) = &result {
             progress::log_line(format!("[load] full error: {err}"));
         }
@@ -872,7 +893,8 @@ async fn api_load(
         match result {
             Ok(loaded) => {
                 let ctx = loaded.context_tokens;
-                let drafting = loaded.drafting.clone();
+                // What really drafts: a Core ML drafter that did not open leaves the GPU's.
+                let drafting = if on_neural_engine && loaded.drafting != "plain" { "coreml".to_owned() } else { loaded.drafting.clone() };
                 progress::log_line(format!("[load] ready: {} ctx={ctx} drafting={drafting} in {total_seconds:.1}s", loaded.model_id));
                 // Under the lock an unload takes too, so that it finds this model or stops it.
                 let Ok(mut held) = state_bg.loaded.write() else { return };

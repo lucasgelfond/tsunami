@@ -7,10 +7,15 @@ struct QuantList: View {
     @ObservedObject var speeds: SpeedEstimates
     @ObservedObject var downloads: DownloadManager
     let close: () -> Void
+    /// Those too big as the list opened. One found to be so while it is open stays, so that no row moves under a finger.
+    @State private var tooBig: Set<String>?
+
+    private var nowTooBig: Set<String> { Set(settings.quants.filter { settings.isTooBig($0) && $0.id != settings.model.id }.map(\.id)) }
 
     var body: some View {
         let _ = downloads.revision
-        let shown = settings.quants.filter { !settings.isTooBig($0) || $0.id == settings.model.id }
+        let left = tooBig ?? nowTooBig
+        let shown = settings.quants.filter { !left.contains($0.id) }
         let hidden = settings.quants.count - shown.count
         VStack(spacing: 12) {
             SheetHeader(title: "Quant", glyph: .close, label: "Close", action: close)
@@ -40,6 +45,7 @@ struct QuantList: View {
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18)
             }
         }
+        .onAppear { tooBig = nowTooBig }
     }
 
     private func note(hidden: Int) -> String? {
@@ -58,7 +64,9 @@ struct QuantList: View {
         } context: {
             Text(figures.context.map(contextLabel) ?? "").foregroundStyle(Theme.figure)
         } speed: {
-            if let speed = figures.speed {
+            if settings.isTooBig(quant), !on {
+                Text("Too big").scaled(13).fixedSize().foregroundStyle(Theme.muted)
+            } else if let speed = figures.speed {
                 Text(speedLabel(speed)).fontWeight(.semibold)
             } else if speeds.running.contains(quant.id) {
                 Spinner().accessibilityLabel("Planning")

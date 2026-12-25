@@ -203,7 +203,8 @@ final class ProfileSettings: ObservableObject {
     @Published private(set) var value = 4
     @Published private(set) var context = 65536
     @Published private(set) var slots = 0
-    @Published private(set) var drafterChoice: String = "none"
+    @Published private(set) var drafterChoice = Drafters.none
+    var drafter: Drafter? { Drafters.find(drafterChoice, for: model) }
     /// The quants with a row of their own, and their profiles.
     @Published private(set) var rows: [QuantProfiles] = []
     var profiles: [TsunamiStore.Profile] { rows.flatMap(\.profiles) }
@@ -278,10 +279,10 @@ final class ProfileSettings: ObservableObject {
 
     // MARK: the setting
 
-    var drafterBytes: Double { drafterChoice == "dflash2" ? Double(model.draft?.approxBytes ?? 0) : 0 }
-    var drafterFits: Bool {
-        guard let table, let figures, let spec = model.draft else { return false }
-        return DrafterBudget.fits(budget: table.budget, margin: table.margin, baseUsed: figures.required, drafter: Double(spec.approxBytes))
+    var drafterBytes: Double { Double(drafter?.bytes ?? 0) }
+    func fits(_ drafter: Drafter) -> Bool {
+        guard let table, let figures else { return true }
+        return DrafterBudget.fits(budget: table.budget, margin: table.margin, baseUsed: figures.required, drafter: Double(drafter.bytes))
     }
     var kv: KVPrecision { KVPrecision(key: key, value: value) ?? .k8v4 }
     var figures: SettingsTable.Figures? { table?.figures(context, kv, slots: slots) }
@@ -291,7 +292,10 @@ final class ProfileSettings: ObservableObject {
         let past = -DrafterBudget.freeBytes(budget: table.budget, margin: table.margin, baseUsed: figures.required, drafter: drafterBytes)
         return past > 0 || plan == .refused ? max(past, 0) : nil
     }
-    var speed: Double? { table?.speed(slots).map { engine.corrected($0, streamed: (table?.experts ?? 0) > 0) } }
+    var speed: Double? {
+        let timed = drafter.flatMap { Drafters.measured($0, for: model)?.ratio }
+        return table?.speed(slots).map { engine.corrected($0, streamed: (table?.experts ?? 0) > 0) * (timed ?? 1) }
+    }
     private var setting: Setting { Setting(quant: model.id, kv: kv, context: context, slots: slots, drafter: drafterChoice) }
     private var isChanged: Bool { setting != loaded }
 
@@ -313,9 +317,18 @@ final class ProfileSettings: ObservableObject {
             value = kv.valueBits
         }
     }
-    func setDrafter(_ choice: String) {
-        guard choice == "none" || (choice == "dflash2" && model.draft != nil) else { return }
-        change { drafterChoice = choice }
+    func set(_ drafter: Drafter?) {
+        if let drafter { Drafters.keep(drafter) }
+        change { drafterChoice = drafter?.id ?? Drafters.none }
+    }
+    /// Time it at the setting on the controls.
+    func time(_ drafter: Drafter) { engine.time(drafter, for: model, context: context, kv: kv, weightCap: weightCap) }
+    /// What it was here, else our estimate. None for a model that reads its experts from storage:
+    /// checking many tokens at once needs many more of them, which the sizes do not tell.
+    func speedup(of drafter: Drafter) -> DrafterSpeedup? {
+        if let measured = Drafters.measured(drafter, for: model) { return measured }
+        guard let table, table.experts == 0 else { return nil }
+        return .estimate(drafter.label, bytes: drafter.draftingBytes, modelBytes: model.downloadBytes)
     }
 
     /// The same setting at another quant, or as much of it as that one has room for.
@@ -325,7 +338,7 @@ final class ProfileSettings: ObservableObject {
         change {
             model = quant
             planner.look(at: quant)
-            if model.draft == nil { drafterChoice = "none" }
+            if drafter == nil { drafterChoice = Drafters.none }
             (context, slots) = asked
             settle()
         }
@@ -362,7 +375,7 @@ final class ProfileSettings: ObservableObject {
         value = precision.valueBits
         context = profile.contextTokens
         slots = profile.expertSlots ?? table?.fewest ?? 0
-        drafterChoice = profile.drafter == "dflash2" && model.draft != nil ? "dflash2" : "none"
+        drafterChoice = Drafters.find(profile.drafter, for: model)?.id ?? Drafters.none
         wanted = (context, slots)
     }
 
@@ -384,7 +397,7 @@ final class ProfileSettings: ObservableObject {
             value = automatic.kv.valueBits
             context = automatic.context
             slots = table?.fewest ?? 0
-            drafterChoice = "none"
+            drafterChoice = Drafters.none
         }
         clamp()
         wanted = (context, slots)
@@ -446,7 +459,18 @@ final class ProfileSettings: ObservableObject {
         }
     }
 
+    /// The drafter on the controls is neither on the phone nor on its way.
+    private var needsDrafter: Bool {
+        guard let drafter, !drafter.isOnPhone else { return false }
+        switch downloads.stage(of: drafter) {
+        case .stopped, nil: return true
+        default: return false
+        }
+    }
+    var fetches: Bool { needsDownload || needsDrafter }
+
     private func finish(_ how: Saving) {
+        if needsDrafter, let drafter { downloads.download(drafter) }
         waiting = nil
         let downloading = needsDownload
         var makesDefault = how == .saveAsDefault

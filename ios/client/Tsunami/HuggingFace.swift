@@ -45,16 +45,41 @@ enum HuggingFace {
         }
     }
 
+    struct File: Decodable { let type: String; let path: String; let size: Int64 }
+    static func files(of repository: String, at commit: String = "main") async throws -> [File] {
+        let listed: [File] = try await get(URL(string: "https://huggingface.co/api/models/\(repository)/tree/\(commit)?recursive=true")!)
+        return listed.filter { $0.type == "file" }
+    }
+
+    /// A small JSON file of `repository`.
+    static func contents<T: Decodable>(_ type: T.Type, of path: String, in repository: String) async throws -> T {
+        try await get(URL(string: "https://huggingface.co/\(repository)/resolve/main/\(path)")!)
+    }
+
+    /// Open repositories with `tag` matching `text`, of one GGUF architecture where it is given, most downloaded first.
+    static func repositories(_ text: String, tag: String, architecture: String?) async throws -> [Repo] {
+        struct Found: Decodable {
+            struct GGUF: Decodable { let architecture: String? }
+            let id: String
+            let downloads: Int?
+            let gguf: GGUF?
+        }
+        var url = URLComponents(string: "https://huggingface.co/api/models")!
+        url.queryItems = [
+            .init(name: "search", value: text), .init(name: "filter", value: tag), .init(name: "gated", value: "false"),
+            .init(name: "sort", value: "downloads"), .init(name: "direction", value: "-1"), .init(name: "limit", value: "30"),
+        ] + ["downloads", "gguf"].map { .init(name: "expand[]", value: $0) }
+        let found: [Found] = try await get(url.url!)
+        return found.filter { architecture == nil || $0.gguf?.architecture == architecture }.map { Repo(id: $0.id, commit: "main", downloads: $0.downloads ?? 0) }
+    }
+
     /// The single-file model quants in `repo`, smallest first.
     static func quants(of repo: Repo) async throws -> [ModelVariant] {
-        struct File: Decodable { let type: String; let path: String; let size: Int64 }
-        let listed: [File] = try await get(
-            URL(string: "https://huggingface.co/api/models/\(repo.id)/tree/\(repo.commit)?recursive=true")!
-        )
+        let listed = try await files(of: repo.id, at: repo.commit)
         // One entry per model: a single file, or a split's files in order.
         var models: [[File]] = []
         var splits: [String: [File]] = [:]
-        for file in listed where file.type == "file" {
+        for file in listed {
             let name = (file.path as NSString).lastPathComponent.lowercased()
             guard name.hasSuffix(".gguf"), !name.hasPrefix("mtp"),
                   !["mmproj", "imatrix", "dflash", "dspark", "draft", "lora", "ngram", "-ple-"].contains(where: name.contains) else { continue }
