@@ -43,7 +43,7 @@ import {
   type WebNnCapabilities,
   type WebNnQuantizeMode,
 } from './executors/webnn/ops.ts';
-import { WebNnDraftExecutor } from './executors/webnn/drafter.ts';
+import { outputHead, WebNnDraftExecutor } from './executors/webnn/drafter.ts';
 
 export interface TsunamiCapabilities {
   webgpu: {
@@ -78,6 +78,8 @@ export interface TsunamiRuntimeConfig {
   draftBackend?: 'auto' | 'webnn' | 'webgpu' | 'none';
   /** WebNN drafter weight quantization mode (default `'int8'`). */
   webnnQuantize?: WebNnQuantizeMode;
+  /** Where a WebNN drafter's words are scored. `auto`: the Neural Engine with two streams, where the GPU is busy meanwhile, and the GPU with one. */
+  draftScoring?: 'auto' | 'gpu' | 'npu';
   /** Enable Progressive Bit-Plane Exact LM Head (default `true`). */
   useProgressiveLmHead?: boolean;
   /** Maximum KV cache sequence length (default `512`). */
@@ -296,6 +298,7 @@ export async function createTsunamiRuntime(config: TsunamiRuntimeConfig): Promis
     useProgressiveLmHead = true,
     draftBackend = 'auto',
     webnnQuantize = 'int8',
+    draftScoring = 'auto',
   } = config;
 
   let device = config.gpuDevice;
@@ -355,6 +358,7 @@ export async function createTsunamiRuntime(config: TsunamiRuntimeConfig): Promis
 
   let drafter: DraftExecutor | null = null;
   if (draftArtifact && draftDefinition && draftBackend !== 'none') {
+    const scoreOnNpu = draftScoring === 'npu' || (draftScoring === 'auto' && numStreams > 1);
     const tryWebNn = draftBackend === 'webnn' || (draftBackend === 'auto' && typeof navigator !== 'undefined' && !!navigator.ml);
     if (tryWebNn) {
       try {
@@ -363,6 +367,7 @@ export async function createTsunamiRuntime(config: TsunamiRuntimeConfig): Promis
         drafter = await new WebNnDraftExecutor(mlCtx, draftArtifact, draftDefinition, {
           maxCtxSeq: maxSeq,
           quantize: webnnQuantize,
+          lmHead: scoreOnNpu ? outputHead(gguf, decoderContract) : null,
           numStreams,
           useIoSurface: true,
         }).init();

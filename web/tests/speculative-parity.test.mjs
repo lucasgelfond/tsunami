@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 // shim with Float32Array for deterministic speculative-runner contract tests.
 globalThis.Float16Array ??= Float32Array;
 
-const { CandidateSelector } = await import('../src/core/draft-method.ts');
+const { CandidateSelector, topKOfParts } = await import('../src/core/draft-method.ts');
 const {
   runTargetBaseline,
   runBlockSpeculative,
@@ -152,6 +152,36 @@ test('CandidateSelector computes exact bilinear predecessor*hidden*successor sco
   const chosen = sel.select(1, 1, new Uint32Array([0, 1]), new Float32Array([1.0, 0.5]), new Float32Array([1, 3]));
   assert.deepEqual(Array.from(chosen), [1]);
   void mkSt;
+});
+
+test('topKOfParts ranks each row across its parts, negative scores too', { skip: Float16Array === Float32Array && 'no Float16Array here' }, () => {
+  const half = (values) => new Float16Array(values);
+  const rows = 2;
+  const parts = [half([1, -2, 5, -1, -4, -3]), half([3, 5.5, -0.5, -6])];
+  const { topIds, topVals } = topKOfParts(parts, rows, 3);
+  assert.deepEqual(Array.from(topIds), [4, 2, 3, 3, 0, 2]);
+  assert.deepEqual(Array.from(topVals), [5.5, 5, 3, -0.5, -1, -3]);
+});
+
+test('a drafter that scores its own words gives the same tokens, without the GPU head', async () => {
+  const seq = (_s, idx) => (idx >= 23 ? 99 : (idx * 3 + 5) % 45);
+  const prompt = [1, 2, 3, 4];
+  const base = await runTargetBaseline(createMockTargetDecoder(seq), mockTok, prompt, { maxNewTokens: 40 });
+  for (const withSelector of [false, true]) {
+    const target = createMockTargetDecoder(seq);
+    const reference = createMockTargetDecoder(seq);
+    const drafter = createMockDrafter(seq, { matchRate: 1, withSelector });
+    const stepAndDraft = drafter.stepAndDraft;
+    drafter.stepAndDraft = async (...args) => {
+      const draft = await stepAndDraft(...args);
+      const slots = drafter.definition.blockSize - 1;
+      return { ...draft, top: await reference.runLmHeadTopK(draft.hiddenF16, slots, withSelector ? drafter.selector.topK : 1) };
+    };
+    const scoredOnGpu = () => { throw new Error('the GPU scored a draft that came scored'); };
+    Object.assign(target, { runLmHeadF16: scoredOnGpu, runLmHeadTopK: scoredOnGpu, runLmHeadAndSelectChain: scoredOnGpu });
+    const spec = await runBlockSpeculative(target, drafter, mockTok, prompt, { maxNewTokens: 40, fixedVerifyB: 8 });
+    assert.deepEqual(spec.tokens, base.tokens);
+  }
 });
 
 test('runBlockSpeculative maintains 100% bit-exact greedy parity under 0%, 50%, and 100% drafter accuracy + EOS', async () => {

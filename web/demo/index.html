@@ -356,7 +356,7 @@
     import { recognizeDecoder, recognizeDraft } from '../src/families/registry.ts';
     import { WebGpuDecoderExecutor } from '../src/executors/webgpu/decoder.ts';
     import { WebGpuDraftExecutor } from '../src/executors/webgpu/drafter.ts';
-    import { WebNnDraftExecutor } from '../src/executors/webnn/drafter.ts';
+    import { outputHead, WebNnDraftExecutor } from '../src/executors/webnn/drafter.ts';
 
     const $ = (id) => document.getElementById(id);
     const params = new URLSearchParams(location.search);
@@ -838,6 +838,9 @@
             useProgressiveLmHead: true,
             subgroupSize: sgMax,
           });
+          // The Neural Engine scores the draft's words while the GPU checks the other stream; with one stream the GPU is free to.
+          const scoring = params.get('scoring') || (allocStreams > 1 && modelKey === 'lfm3' ? 'npu' : 'gpu');
+          const lmHead = needWebNn && scoring === 'npu' ? outputHead(gguf, decoderDef) : null;
           if (gguf.chunks) gguf.chunks.length = 0;
           gguf = null;
 
@@ -850,7 +853,7 @@
             const mlCtx = await navigator.ml.createContext({ deviceType: 'npu', powerPreference: 'high-performance' });
             // INT8 on ANE runs at ~6.4ms/block (3x faster than FP16 on non-overlapped steps and 100% hidden when overlapped)
             aneDrafter = await new WebNnDraftExecutor(mlCtx, st, draftDef, {
-              maxCtxSeq: allocMaxSeq, quantize: 'int8', numStreams: allocStreams, useIoSurface: true,
+              maxCtxSeq: allocMaxSeq, quantize: 'int8', numStreams: allocStreams, useIoSurface: true, lmHead,
             }).init();
           }
 

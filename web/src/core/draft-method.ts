@@ -27,6 +27,41 @@ function readCodebookF16(artifact: DraftArtifact, name: string): Float16Array {
  * Selects `nDraft` tokens sequentially starting from `anchorId`:
  *   score(s, k) = unary[s, k] + sum_r (predecessor[prev, r] * hiddenProj[s, r]) * successor[cand(s, k), r]
  */
+/** The K best of each row of FP16 scores given in parts, best first. Halves are compared as integers in their own order, so few are converted. */
+export function topKOfParts(parts: Float16Array[], rows: number, K: number): { topIds: Uint32Array; topVals: Float32Array } {
+  const topIds = new Uint32Array(rows * K);
+  const topVals = new Float32Array(rows * K);
+  const keys = new Int32Array(K);
+  for (let row = 0; row < rows; row++) {
+    const base = row * K;
+    keys.fill(-0x8000);
+    let least = -0x8000;
+    let first = 0;
+    for (const part of parts) {
+      const width = part.length / rows;
+      const bits = new Int16Array(part.buffer, part.byteOffset + row * width * 2, width);
+      for (let i = 0; i < width; i++) {
+        const x = bits[i];
+        const key = x >= 0 ? x : -(x & 0x7fff);
+        if (key <= least) continue;
+        let at = K - 1;
+        while (at > 0 && keys[at - 1] < key) {
+          keys[at] = keys[at - 1];
+          topIds[base + at] = topIds[base + at - 1];
+          topVals[base + at] = topVals[base + at - 1];
+          at--;
+        }
+        keys[at] = key;
+        topIds[base + at] = first + i;
+        topVals[base + at] = part[row * width + i];
+        least = keys[K - 1];
+      }
+      first += width;
+    }
+  }
+  return { topIds, topVals };
+}
+
 export class CandidateSelector {
   readonly rank: number;
   readonly topK: number;

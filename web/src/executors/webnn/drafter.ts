@@ -13,9 +13,10 @@ import {
   readSafetensorAsF16,
   repackAnyToQ8SplitSOA,
   type GgufArtifact,
+  type Q8SplitSoa,
   type SafetensorsArtifact,
 } from '../../core/gguf.ts';
-import { CandidateSelector, type DraftArtifact } from '../../core/draft-method.ts';
+import { CandidateSelector, topKOfParts, type DraftArtifact } from '../../core/draft-method.ts';
 import type { DraftExecutor, DraftStepResult } from '../../core/speculative-runner.ts';
 import {
   BlockAttention,
@@ -23,6 +24,7 @@ import {
   RotaryLayout,
   validateDraftDefinition,
   type AttentionOperator,
+  type DecoderContract,
   type DenseFfnOperator,
   type DraftDefinition,
   type RotaryLayoutType,
@@ -40,7 +42,12 @@ import {
   type WebNnQuantizeMode,
 } from './ops.ts';
 
+/** The Neural Engine takes at most 16,384 channels at once, so the vocabulary is scored in parts. */
+const HEAD_PART = 16000;
+
 export interface WebNnDraftOptions {
+  /** The target's output head. With it the drafter scores the vocabulary itself, which leaves the GPU free. */
+  lmHead?: Q8SplitSoa | null;
   maxCtxSeq?: number;
   quantize?: WebNnQuantizeMode;
   numStreams?: number;
@@ -53,6 +60,23 @@ interface WebNnDraftStream {
   validMask: Uint8Array;
   kPack: [MLTensor, MLTensor] | null;
   vPack: [MLTensor, MLTensor] | null;
+}
+
+/** The target's output head, for `WebNnDraftOptions.lmHead`. None where its scores are capped, which only the GPU's readout does. */
+export function outputHead(gguf: GgufArtifact, { entry, exit }: DecoderContract): Q8SplitSoa | null {
+  return exit.softcap ? null : repackAnyToQ8SplitSOA(gguf, exit.tiedEmbedding ? entry.embedding : exit.projection);
+}
+
+function headRowsF16(head: Q8SplitSoa, first: number, count: number): Float16Array {
+  const { inDim, qsI8 } = head;
+  const scales = new Float16Array(head.scales.buffer, head.scales.byteOffset);
+  const blocks = inDim >>> 5;
+  const out = new Float16Array(count * inDim);
+  for (let i = 0; i < out.length; i++) {
+    const at = first * inDim + i;
+    out[i] = qsI8[at] * scales[first * blocks + (i >>> 5)];
+  }
+  return out;
 }
 
 export class WebNnDraftExecutor implements DraftExecutor {
@@ -92,6 +116,9 @@ export class WebNnDraftExecutor implements DraftExecutor {
   private tSinQ!: MLTensor;
   private tHOut!: MLTensor;
   private tSelOut: MLTensor | null = null;
+  private lmHead: Q8SplitSoa | null;
+  private readonly headParts: number[] = [];
+  private tLogits: MLTensor[] = [];
   private _tapsNchw!: Float16Array;
   private _cosBuf!: Float16Array;
   private _sinBuf!: Float16Array;
@@ -107,6 +134,7 @@ export class WebNnDraftExecutor implements DraftExecutor {
       quantize = 'int8',
       numStreams = 2,
       useIoSurface = true,
+      lmHead = null,
     }: WebNnDraftOptions = {},
   ) {
     this.ctx = mlContext;
@@ -118,6 +146,7 @@ export class WebNnDraftExecutor implements DraftExecutor {
     this.numStreams = Math.max(1, numStreams);
     this.useIoSurface = useIoSurface;
     this.ctxLen = 0;
+    this.lmHead = lmHead;
 
     this.selector = draftDef.method.variant === DraftVariant.DFlash2 && draftDef.method.selector
       ? new CandidateSelector(artifact, draftDef.method.selector)
@@ -471,6 +500,15 @@ export class WebNnDraftExecutor implements DraftExecutor {
       outputs.sel = b.transpose(b.reshape(selNchw, [selDef.rank, B - 1]), { permutation: [1, 0] });
     }
 
+    const head = this.lmHead;
+    for (let first = 0; head && first < head.outDim; first += HEAD_PART) {
+      const width = Math.min(HEAD_PART, head.outDim - first);
+      const scores = b.conv2d(hDraftNchw, buildConvWeight(b, headRowsF16(head, first, width), width, hidden, { quantize: 'int8' }));
+      outputs[`logits${this.headParts.length}`] = b.transpose(b.reshape(scores, [width, B - 1]), { permutation: [1, 0] });
+      this.headParts.push(width);
+    }
+    this.lmHead = null;
+
     this.stepGraph = await b.build(outputs);
   }
 
@@ -499,6 +537,9 @@ export class WebNnDraftExecutor implements DraftExecutor {
     this.tSinQ = await mk([1, 1, B, headDim >> 1]);
     this.tHOut = await mk([B - 1, hidden]);
     this.tSelOut = this.selector && def.method.selector ? await mk([B - 1, def.method.selector.rank]) : null;
+
+    this.tLogits = [];
+    for (const width of this.headParts) this.tLogits.push(await mk([B - 1, width]));
 
     this._tapsNchw = new Float16Array(inCh * B);
     this._cosBuf = new Float16Array(B * (headDim >> 1));
@@ -659,15 +700,14 @@ export class WebNnDraftExecutor implements DraftExecutor {
 
     const outs: Record<string, MLTensor> = { h: this.tHOut, kNext: st.kPack![dstIdx], vNext: st.vPack![dstIdx] };
     if (this.tSelOut) outs.sel = this.tSelOut;
+    this.tLogits.forEach((tensor, n) => { outs[`logits${n}`] = tensor; });
 
     this.ctx.dispatch(this.stepGraph, inputs, outs);
     st.kvPing = dstIdx;
 
-    if (this.tSelOut) {
-      const [hBuf, selBuf] = await Promise.all([this.ctx.readTensor(this.tHOut), this.ctx.readTensor(this.tSelOut)]);
-      return { hiddenF16: new Float16Array(hBuf), selectorProjF16: new Float16Array(selBuf), ms: performance.now() - t0 };
-    }
-    const hBuf = await this.ctx.readTensor(this.tHOut);
-    return { hiddenF16: new Float16Array(hBuf), selectorProjF16: null, ms: performance.now() - t0 };
+    const read = async (tensor: MLTensor) => new Float16Array(await this.ctx.readTensor(tensor));
+    const [hiddenF16, selectorProjF16, ...logits] = await Promise.all([read(this.tHOut), this.tSelOut && read(this.tSelOut), ...this.tLogits.map(read)]);
+    const top = logits.length ? topKOfParts(logits as Float16Array[], B - 1, this.selector?.topK ?? 1) : null;
+    return { hiddenF16: hiddenF16!, selectorProjF16, top, ms: performance.now() - t0 };
   }
 }

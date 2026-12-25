@@ -66,6 +66,8 @@ export interface TargetDecoderExecutor {
 export interface DraftStepResult {
   hiddenF16: Float16Array;
   selectorProjF16: Float16Array | null;
+  /** Each slot's best tokens (the selector's `topK`, or one), where the drafter scores the vocabulary itself. */
+  top?: { topIds: Uint32Array; topVals: Float32Array } | null;
   ms: number;
 }
 
@@ -245,7 +247,35 @@ function readDraftGeometry(drafter: DraftExecutor) {
     hidden: def.dimensions.hidden,
     maskId: def.mask.id,
     nTaps: def.taps.length,
-    selectorTopK: def.method.selector?.topK ?? 16,
+  };
+}
+
+/**
+ * Reads a draft's tokens, wherever its vocabulary scores come from: the drafter's own (`top`), or the target's head on the GPU.
+ * Answers with the anchor and the guesses after it, as the target verifies them.
+ */
+function guessReader(
+  target: TargetDecoderExecutor,
+  drafter: DraftExecutor,
+  { useSelector, useGpuSelector }: { useSelector: boolean; useGpuSelector: boolean },
+): (draft: DraftStepResult, anchor: number, count: number) => Promise<{ verifyIds: Uint32Array; lmHeadMs: number }> {
+  const { hidden } = readDraftGeometry(drafter);
+  const selector = useSelector ? drafter.selector : null;
+  if (selector && useGpuSelector && target.attachGpuSelector && !target._gpuSel) target.attachGpuSelector(selector);
+  const onGpu = !!(selector && useGpuSelector && target._gpuSel && target.runLmHeadAndSelectChain);
+
+  return async ({ hiddenF16, selectorProjF16, top }, anchor, count) => {
+    const hiddenRows = hiddenF16.subarray(0, count * hidden);
+    if (!selector || !selectorProjF16) {
+      const { tokenIds, ms } = top ? { tokenIds: top.topIds.subarray(0, count), ms: 0 } : await target.runLmHeadF16(hiddenRows, count);
+      return { verifyIds: Uint32Array.of(anchor, ...tokenIds), lmHeadMs: ms };
+    }
+    if (!top && onGpu) {
+      const { verifyIds, ms } = await target.runLmHeadAndSelectChain!(hiddenRows, selectorProjF16.subarray(0, count * selector.rank), anchor, count);
+      return { verifyIds, lmHeadMs: ms };
+    }
+    const { topIds, topVals, ms } = top ? { ...top, ms: 0 } : await target.runLmHeadTopK(hiddenRows, count, selector.topK);
+    return { verifyIds: Uint32Array.of(anchor, ...selector.select(anchor, count, topIds, topVals, selectorProjF16)), lmHeadMs: ms };
   };
 }
 
@@ -269,13 +299,9 @@ export async function runBlockSpeculative(
     onBlock = null,
   }: SpeculativeRunOptions = {},
 ): Promise<SpeculativeRunResult> {
-  const { blockSize: B, hidden: H, maskId, nTaps, selectorTopK } = readDraftGeometry(drafter);
+  const { blockSize: B, hidden: H, maskId, nTaps } = readDraftGeometry(drafter);
   const tapStride = nTaps * H;
-  const hasSelector = !!(useSelector && drafter.selector);
-  if (hasSelector && useGpuSelector && typeof targetDecoder.attachGpuSelector === 'function' && !targetDecoder._gpuSel) {
-    targetDecoder.attachGpuSelector(drafter.selector!);
-  }
-  const canUseGpuSelector = !!(hasSelector && useGpuSelector && targetDecoder._gpuSel && targetDecoder.runLmHeadAndSelectChain);
+  const guessesOf = guessReader(targetDecoder, drafter, { useSelector, useGpuSelector });
 
   drafter.reset();
   const { firstToken, tapsF16, prefillMs } = await targetDecoder.prefill(promptIds, { captureTaps: true });
@@ -337,46 +363,20 @@ export async function runBlockSpeculative(
       ? targetDecoder.embedTokensNchwF16(fullBlockIds)
       : targetDecoder.embedTokensRowMajorF16(fullBlockIds);
 
-    let hiddenF16: Float16Array;
-    let selectorProjF16: Float16Array | null;
-    let draftMs: number;
+    let draft: DraftStepResult;
     if (pendingIngest && typeof drafter.stepAndDraft === 'function') {
-      ({ hiddenF16, selectorProjF16, ms: draftMs } = await drafter.stepAndDraft(
+      draft = await drafter.stepAndDraft(
         pendingIngest.taps, pendingIngest.cnt, pendingIngest.startPos, noiseEmb, start, 0,
         { prepackedNchw: !!pendingIngest.prepackedNchw },
-      ));
+      );
       pendingIngest = null;
     } else {
-      ({ hiddenF16, selectorProjF16, ms: draftMs } = await drafter.draftBlock(noiseEmb, start));
+      draft = await drafter.draftBlock(noiseEmb, start);
     }
+    const draftMs = draft.ms;
     totalDraftMs += draftMs;
 
-    const draftHiddenSlice = nDraft === B - 1 ? hiddenF16 : hiddenF16.subarray(0, nDraft * H);
-    let verifyIds: ArrayLike<number>;
-    let lmHeadMs: number;
-    if (canUseGpuSelector && selectorProjF16) {
-      const selProjSlice = nDraft === B - 1
-        ? selectorProjF16
-        : selectorProjF16.subarray(0, nDraft * drafter.selector!.rank);
-      const chainRes = await targetDecoder.runLmHeadAndSelectChain!(draftHiddenSlice, selProjSlice, anchor, nDraft);
-      verifyIds = chainRes.verifyIds;
-      lmHeadMs = chainRes.ms;
-    } else if (hasSelector && selectorProjF16) {
-      const topRes = await targetDecoder.runLmHeadTopK(draftHiddenSlice, nDraft, selectorTopK);
-      lmHeadMs = topRes.ms;
-      const draftToks = drafter.selector!.select(anchor, nDraft, topRes.topIds, topRes.topVals, selectorProjF16);
-      const arr = new Array<number>(curB);
-      arr[0] = anchor;
-      for (let i = 0; i < nDraft; i++) arr[i + 1] = draftToks[i];
-      verifyIds = arr;
-    } else {
-      const argRes = await targetDecoder.runLmHeadF16(draftHiddenSlice, nDraft);
-      lmHeadMs = argRes.ms;
-      const arr = new Array<number>(curB);
-      arr[0] = anchor;
-      for (let i = 0; i < nDraft; i++) arr[i + 1] = argRes.tokenIds[i];
-      verifyIds = arr;
-    }
+    const { verifyIds, lmHeadMs } = await guessesOf(draft, anchor, nDraft);
     totalLmHeadMs += lmHeadMs;
     totalDrafted += nDraft;
 
@@ -504,14 +504,10 @@ export async function runPipelinedDualStream(
   if (!drafter.stepAndDraft) {
     throw new Error('runPipelinedDualStream requires a drafter supporting stepAndDraft');
   }
-  const { blockSize: B, hidden: H, maskId, nTaps, selectorTopK } = readDraftGeometry(drafter);
+  const { blockSize: B, hidden: H, maskId, nTaps } = readDraftGeometry(drafter);
   const tapStride = nTaps * H;
   const nDraft = fixedVerifyB - 1;
-  const hasSelector = !!(useSelector && drafter.selector);
-  if (hasSelector && useGpuSelector && typeof targetDecoder.attachGpuSelector === 'function' && !targetDecoder._gpuSel) {
-    targetDecoder.attachGpuSelector(drafter.selector!);
-  }
-  const canUseGpuSelector = !!(hasSelector && useGpuSelector && targetDecoder._gpuSel && targetDecoder.runLmHeadAndSelectChain);
+  const guessesOf = guessReader(targetDecoder, drafter, { useSelector, useGpuSelector });
   const prompts = [promptIdsA, promptIdsB];
 
   const states: DualStreamState[] = [0, 1].map((s) => ({
@@ -559,29 +555,7 @@ export async function runPipelinedDualStream(
       : targetDecoder.embedTokensRowMajorF16(ids);
   };
 
-  const buildVerifyIds = async (st: DualStreamState, draftRes: DraftStepResult): Promise<{ verifyIds: ArrayLike<number>; lmHeadMs: number }> => {
-    const hiddenSlice = nDraft === B - 1 ? draftRes.hiddenF16 : draftRes.hiddenF16.subarray(0, nDraft * H);
-    if (canUseGpuSelector && draftRes.selectorProjF16) {
-      const selSlice = nDraft === B - 1 ? draftRes.selectorProjF16 : draftRes.selectorProjF16.subarray(0, nDraft * drafter.selector!.rank);
-      const chainRes = await targetDecoder.runLmHeadAndSelectChain!(hiddenSlice, selSlice, st.anchor, nDraft);
-      return { verifyIds: chainRes.verifyIds, lmHeadMs: chainRes.ms };
-    }
-    let draftToks: Uint32Array;
-    let lmHeadMs: number;
-    if (hasSelector && draftRes.selectorProjF16) {
-      const topRes = await targetDecoder.runLmHeadTopK(hiddenSlice, nDraft, selectorTopK);
-      lmHeadMs = topRes.ms;
-      draftToks = drafter.selector!.select(st.anchor, nDraft, topRes.topIds, topRes.topVals, draftRes.selectorProjF16);
-    } else {
-      const argRes = await targetDecoder.runLmHeadF16(hiddenSlice, nDraft);
-      lmHeadMs = argRes.ms;
-      draftToks = argRes.tokenIds;
-    }
-    const verifyIds = new Array<number>(fixedVerifyB);
-    verifyIds[0] = st.anchor;
-    for (let i = 0; i < nDraft; i++) verifyIds[i + 1] = draftToks[i];
-    return { verifyIds, lmHeadMs };
-  };
+  const buildVerifyIds = (st: DualStreamState, draftRes: DraftStepResult) => guessesOf(draftRes, st.anchor, nDraft);
 
   const useGpuNchwTaps = drafter.backend === 'webnn' && typeof drafter.stepAndDraft === 'function' && targetDecoder.maxBatch === B;
 
@@ -784,13 +758,9 @@ export async function runContinuousDualStream(
   if (!drafter.stepAndDraft) {
     throw new Error('runContinuousDualStream requires a drafter supporting stepAndDraft');
   }
-  const { blockSize: B, hidden: H, maskId, nTaps, selectorTopK } = readDraftGeometry(drafter);
+  const { blockSize: B, hidden: H, maskId, nTaps } = readDraftGeometry(drafter);
   const tapStride = nTaps * H;
-  const hasSelector = !!(useSelector && drafter.selector);
-  if (hasSelector && useGpuSelector && typeof targetDecoder.attachGpuSelector === 'function' && !targetDecoder._gpuSel) {
-    targetDecoder.attachGpuSelector(drafter.selector!);
-  }
-  const canUseGpuSelector = !!(hasSelector && useGpuSelector && targetDecoder._gpuSel && targetDecoder.runLmHeadAndSelectChain);
+  const guessesOf = guessReader(targetDecoder, drafter, { useSelector, useGpuSelector });
   const useGpuNchwTaps = drafter.backend === 'webnn' && typeof drafter.stepAndDraft === 'function' && targetDecoder.maxBatch === B;
 
   interface SlotState {
@@ -892,31 +862,7 @@ export async function runContinuousDualStream(
       : targetDecoder.embedTokensRowMajorF16(ids);
   };
 
-  const buildVerifyIds = async (st: SlotState, draftRes: DraftStepResult): Promise<{ verifyIds: ArrayLike<number>; lmHeadMs: number }> => {
-    const curB = adaptiveHorizon ? st.verifyB : Math.min(fixedVerifyB, B);
-    const nDraft = curB - 1;
-    const hiddenSlice = nDraft === B - 1 ? draftRes.hiddenF16 : draftRes.hiddenF16.subarray(0, nDraft * H);
-    if (canUseGpuSelector && draftRes.selectorProjF16) {
-      const selSlice = nDraft === B - 1 ? draftRes.selectorProjF16 : draftRes.selectorProjF16.subarray(0, nDraft * drafter.selector!.rank);
-      const chainRes = await targetDecoder.runLmHeadAndSelectChain!(hiddenSlice, selSlice, st.anchor, nDraft);
-      return { verifyIds: chainRes.verifyIds, lmHeadMs: chainRes.ms };
-    }
-    let draftToks: Uint32Array;
-    let lmHeadMs: number;
-    if (hasSelector && draftRes.selectorProjF16) {
-      const topRes = await targetDecoder.runLmHeadTopK(hiddenSlice, nDraft, selectorTopK);
-      lmHeadMs = topRes.ms;
-      draftToks = drafter.selector!.select(st.anchor, nDraft, topRes.topIds, topRes.topVals, draftRes.selectorProjF16);
-    } else {
-      const argRes = await targetDecoder.runLmHeadF16(hiddenSlice, nDraft);
-      lmHeadMs = argRes.ms;
-      draftToks = argRes.tokenIds;
-    }
-    const verifyIds = new Array<number>(curB);
-    verifyIds[0] = st.anchor;
-    for (let i = 0; i < nDraft; i++) verifyIds[i + 1] = draftToks[i];
-    return { verifyIds, lmHeadMs };
-  };
+  const buildVerifyIds = (st: SlotState, draftRes: DraftStepResult) => guessesOf(draftRes, st.anchor, (adaptiveHorizon ? st.verifyB : Math.min(fixedVerifyB, B)) - 1);
 
   const finalizeSlot = (st: SlotState): void => {
     const text = tokenizer.decode(st.tokens);
