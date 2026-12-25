@@ -48,7 +48,7 @@ test('MagnitudeTokenizer.fromHfJson round-trips ByteBPE text and special tokens 
 });
 
 test('MagnitudeTokenizer.fromGguf decodes real LFM 3 ByteBPE + Jinja chat_template via Magnitude WASM', async (t) => {
-  const p = new URL('../web/models/lfm3/LFM3-1.7B-QAD-Q4_0.gguf', import.meta.url).pathname;
+  const p = new URL('../models/lfm3/LFM3-1.7B-QAD-Q4_0.gguf', import.meta.url).pathname;
   if (!fs.existsSync(p)) return t.skip('LFM3 GGUF not downloaded locally');
 
   const tok = await MagnitudeTokenizer.fromGguf(readGgufPrefix(p));
@@ -70,7 +70,7 @@ test('MagnitudeTokenizer.fromGguf decodes real LFM 3 ByteBPE + Jinja chat_templa
 });
 
 test('MagnitudeTokenizer.fromGguf decodes real Nanbeige 4.3 SentencePiece BPE + non-thinking Jinja template via Magnitude WASM', async (t) => {
-  const p = new URL('../web/models/nanbeige/Nanbeige4.3-3B-Q4_K_M.gguf', import.meta.url).pathname;
+  const p = new URL('../models/nanbeige/Nanbeige4.3-3B-Q4_K_M.gguf', import.meta.url).pathname;
   if (!fs.existsSync(p)) return t.skip('Nanbeige GGUF not downloaded locally');
 
   const tok = await MagnitudeTokenizer.fromGguf(readGgufPrefix(p));

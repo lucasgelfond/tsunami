@@ -17,7 +17,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm run typecheck
-      - run: node --test tests/gguf-repack.test.mjs tests/shaders-and-rope.test.mjs tests/speculative-parity.test.mjs
+      - run: node --test web/tests/gguf-repack.test.mjs web/tests/shaders-and-rope.test.mjs web/tests/speculative-parity.test.mjs
 
   rust:
     strategy:

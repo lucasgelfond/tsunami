@@ -130,7 +130,7 @@ test('recognizeDecoder via Magnitude WASM recognizes Llama + Nanbeige looped sch
 });
 
 test('recognizeDecoder via Magnitude WASM recognizes real LFM 3 1.7B (ShortConv + Attention + PerHeadSigmoid gate + PostNorm)', async (t) => {
-  const p = new URL('../web/models/lfm3/LFM3-1.7B-QAD-Q4_0.gguf', import.meta.url).pathname;
+  const p = new URL('../models/lfm3/LFM3-1.7B-QAD-Q4_0.gguf', import.meta.url).pathname;
   if (!fs.existsSync(p)) return t.skip('LFM3 GGUF not downloaded locally');
 
   const def = await recognizeDecoder(readGgufPrefix(p));
@@ -150,7 +150,7 @@ test('recognizeDecoder via Magnitude WASM recognizes real LFM 3 1.7B (ShortConv 
 });
 
 test('recognizeDecoder via Magnitude WASM recognizes real Nanbeige 4.3 3B (22 physical x 2 loops = 44 layers)', async (t) => {
-  const p = new URL('../web/models/nanbeige/Nanbeige4.3-3B-Q4_K_M.gguf', import.meta.url).pathname;
+  const p = new URL('../models/nanbeige/Nanbeige4.3-3B-Q4_K_M.gguf', import.meta.url).pathname;
   if (!fs.existsSync(p)) return t.skip('Nanbeige GGUF not downloaded locally');
 
   const def = await recognizeDecoder(readGgufPrefix(p));

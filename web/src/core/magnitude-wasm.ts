@@ -12,7 +12,7 @@ import initWasm, {
   inspect_gguf_dflash,
   parse_gguf_directory,
   type InitOutput,
-} from '../../web/pkg/tsunami-magnitude/tsunami_magnitude_wasm.js';
+} from '../../pkg/tsunami-magnitude/tsunami_magnitude_wasm.js';
 import type { GgufArtifact } from './gguf.ts';
 
 let wasmInitPromise: Promise<InitOutput> | null = null;
@@ -25,7 +25,7 @@ let wasmReady = false;
 export async function initMagnitudeWasm(): Promise<InitOutput> {
   if (!wasmInitPromise) {
     wasmInitPromise = (async () => {
-      const wasmUrl = new URL('../../web/pkg/tsunami-magnitude/tsunami_magnitude_wasm_bg.wasm', import.meta.url);
+      const wasmUrl = new URL('../../pkg/tsunami-magnitude/tsunami_magnitude_wasm_bg.wasm', import.meta.url);
       if (wasmUrl.protocol === 'file:') {
         const nodeFsSpec = 'node:fs';
         const fs = await (import(nodeFsSpec) as Promise<{ readFileSync(p: URL): Uint8Array }>);

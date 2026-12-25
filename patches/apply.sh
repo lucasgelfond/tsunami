@@ -16,7 +16,7 @@ set -euo pipefail
 #   0008 — Cross-layer MoE expert SSD prefetch foresight (Prefetch::foresee)
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
+ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 TARGET_DIR="${1:-$ROOT_DIR/vendor/magnitude}"
 UPSTREAM_REPO="${MAGNITUDE_REPO:-https://github.com/magnitudedev/magnitude.git}"
 BASE_REV="${MAGNITUDE_BASE_REV:-3ba3f7b}"

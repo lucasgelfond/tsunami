@@ -5,23 +5,23 @@
   "license": "Apache-2.0",
   "packageManager": "pnpm@10.29.1",
   "type": "module",
-  "main": "./src/index.ts",
-  "types": "./src/index.ts",
+  "main": "./web/src/index.ts",
+  "types": "./web/src/index.ts",
   "exports": {
-    ".": "./src/index.ts",
-    "./runtime": "./src/runtime.ts",
-    "./core/*": "./src/core/*.ts",
-    "./families/*": "./src/families/*.ts",
-    "./executors/*": "./src/executors/*.ts"
+    ".": "./web/src/index.ts",
+    "./runtime": "./web/src/runtime.ts",
+    "./core/*": "./web/src/core/*.ts",
+    "./families/*": "./web/src/families/*.ts",
+    "./executors/*": "./web/src/executors/*.ts"
   },
   "files": [
-    "src",
+    "web/src",
     "web/pkg/tsunami-magnitude"
   ],
   "scripts": {
     "build:wasm": "cd crates/wasm && wasm-pack build --target web --release --no-opt --out-dir ../../web/pkg/tsunami-magnitude",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "node --test tests/*.test.mjs",
+    "test": "node --test web/tests/*.test.mjs",
     "dev": "node web/serve.mjs",
     "verify:models": "node web/run-verify.mjs models",
     "verify:spec": "node web/run-verify.mjs spec",

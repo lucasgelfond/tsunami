@@ -777,13 +777,13 @@
   </div>
 
   <script type="module">
-    import { loadGgufFromUrl, parseSafetensors } from '../../src/core/gguf.ts';
-    import { MagnitudeTokenizer } from '../../src/core/magnitude-wasm.ts';
-    import { runBlockSpeculative, runContinuousDualStream, runPipelinedDualStream, runTargetBaseline } from '../../src/core/speculative-runner.ts';
-    import { recognizeDecoder, recognizeDraft } from '../../src/families/registry.ts';
-    import { WebGpuDecoderExecutor } from '../../src/executors/webgpu/decoder.ts';
-    import { WebGpuDraftExecutor } from '../../src/executors/webgpu/drafter.ts';
-    import { WebNnDraftExecutor } from '../../src/executors/webnn/drafter.ts';
+    import { loadGgufFromUrl, parseSafetensors } from '../src/core/gguf.ts';
+    import { MagnitudeTokenizer } from '../src/core/magnitude-wasm.ts';
+    import { runBlockSpeculative, runContinuousDualStream, runPipelinedDualStream, runTargetBaseline } from '../src/core/speculative-runner.ts';
+    import { recognizeDecoder, recognizeDraft } from '../src/families/registry.ts';
+    import { WebGpuDecoderExecutor } from '../src/executors/webgpu/decoder.ts';
+    import { WebGpuDraftExecutor } from '../src/executors/webgpu/drafter.ts';
+    import { WebNnDraftExecutor } from '../src/executors/webnn/drafter.ts';
 
     const $ = (id) => document.getElementById(id);
     const params = new URLSearchParams(location.search);

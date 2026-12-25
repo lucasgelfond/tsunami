@@ -12,12 +12,12 @@ export CARGO_PROFILE_RELEASE_DEBUG="${CARGO_PROFILE_RELEASE_DEBUG:-0}"
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}"
 
 if [ ! -e "$TSUNAMI_ROOT/vendor/magnitude/inference/Cargo.toml" ]; then
-  "$TSUNAMI_ROOT/patches/magnitude/apply.sh"
+  "$TSUNAMI_ROOT/patches/apply.sh"
 fi
 
 # What plans are kept under: they are made again when the planning code changes, not with
 # every install.
-export TSUNAMI_PLANNER="$(cat "$TSUNAMI_ROOT"/patches/magnitude/000*.patch "$IOS_DIR"/bridge/src/plans.rs | shasum -a 256 | cut -c1-16)"
+export TSUNAMI_PLANNER="$(cat "$TSUNAMI_ROOT"/patches/000*.patch "$IOS_DIR"/bridge/src/plans.rs | shasum -a 256 | cut -c1-16)"
 # TSUNAMI_DEV=1: rebuild only what changed. Slower code, minutes instead of half an hour.
 [[ "${TSUNAMI_DEV:-}" == 1 ]] && export CARGO_INCREMENTAL=1
 

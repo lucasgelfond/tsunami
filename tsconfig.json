@@ -5,7 +5,7 @@
     "moduleResolution": "bundler",
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "types": ["@webgpu/types"],
-    "rootDir": "./src",
+    "rootDir": "./web/src",
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,
@@ -17,5 +17,5 @@
     "resolveJsonModule": true,
     "verbatimModuleSyntax": true
   },
-  "include": ["src/**/*.ts", "src/**/*.d.ts"]
+  "include": ["web/src/**/*.ts", "web/src/**/*.d.ts"]
 }
