@@ -1,6 +1,9 @@
 """Turns a DFlash2 drafter (.safetensors) into a Core ML model for the Neural Engine: the graph of web/src/executors/webnn/drafter.ts.
 
-    .venv/bin/python convert.py <drafter.safetensors> <out.mlpackage> [--context 512] [--bits 8|16]
+    .venv/bin/python convert.py <drafter.safetensors> <target.gguf> <out.mlpackage> [--context 512] [--bits 8|16]
+
+The target gives its output head: the model answers with each slot's score for every token. `context` is the target's captured layers after `fc`, which the
+engine's GPU works out already.
 """
 import argparse
 
@@ -9,16 +12,25 @@ import coremltools.optimize.coreml as cto
 import numpy as np
 from coremltools.converters.mil import Builder as mb
 from coremltools.converters.mil.mil import types
+from gguf import GGUFReader
+from gguf.quants import dequantize
 
 from dflash2 import Draft
 
 F16 = np.float16
 TINY = F16(6.2e-5)
+PART = 16000
 # The running sum passes a half's largest number (241,470 against 65,504). Every layer starts by dividing its scale out, so it is kept at 1/64.
 SUM = F16(1 / 64)
 
 
-def build(d, S):
+def head(path):
+    tensors = {t.name: t for t in GGUFReader(path).tensors}
+    t = tensors.get("output.weight") or tensors["token_embd.weight"]
+    return dequantize(t.data, t.tensor_type).astype(F16)
+
+
+def build(d, vocabulary, S):
     H, B, D, HD = d.hidden, d.block, d.head, d.head // 2
     L, N, KV = d.layers, d.heads, d.kv_heads
     G, C, K = d.groups, d.hidden // d.groups, d.kernel
@@ -64,13 +76,12 @@ def build(d, S):
         return run
 
     @mb.program(
-        input_specs=[spec(1, d.taps_width, 1, B), spec(1, 1, B, HD), spec(1, 1, B, HD), spec(1, H, 1, B), spec(1, 1, B, HD), spec(1, 1, B, HD),
+        input_specs=[spec(1, H, 1, B), spec(1, 1, B, HD), spec(1, 1, B, HD), spec(1, H, 1, B), spec(1, 1, B, HD), spec(1, 1, B, HD),
                      spec(1, 1, B, S + B), spec(L, KV, D, S), spec(L, KV, S, D)],
         opset_version=ct.target.iOS18,
     )
-    def program(taps, cos_taps, sin_taps, x, cos, sin, mask, k_in, v_in):
-        largest = mb.add(x=mb.reduce_max(x=mb.abs(x=taps), axes=[1], keep_dims=True), y=TINY)
-        context = rms(conv(mb.real_div(x=taps, y=largest), "fc.weight"), "hidden_norm.weight", 1, (1, H, 1, 1))
+    def program(context, cos_taps, sin_taps, x, cos, sin, mask, k_in, v_in):
+        context = rms(context, "hidden_norm.weight", 1, (1, H, 1, 1))
         new_k, new_v = [], []
         for i in range(L):
             p = f"layers.{i}.self_attn."
@@ -110,7 +121,11 @@ def build(d, S):
         h = mb.slice_by_size(x=rms(h, "norm.weight", 1, (1, H, 1, 1)), begin=[0, 0, 0, 1], size=[1, H, 1, B - 1])
         selector = conv(h, "candidate_selector.hidden_projection.weight")
         rows = lambda t, width, name: mb.transpose(x=mb.reshape(x=t, shape=[width, B - 1]), perm=[1, 0], name=name)
-        return rows(h, H, "h"), rows(selector, d.rank, "selector"), k_out, v_out
+        # The Neural Engine takes at most 16,384 channels at once, so the head goes in parts. Picking the best is left to the caller: a topk here
+        # moves work to the CPU and takes three times as long.
+        logits = [rows(mb.conv(x=h, weight=vocabulary[a : a + PART][:, :, None, None], pad_type="valid"), len(vocabulary[a : a + PART]), f"logits_{n}")
+                  for n, a in enumerate(range(0, len(vocabulary), PART))]
+        return *logits, rows(selector, d.rank, "selector"), k_out, v_out
 
     return program
 
@@ -118,11 +133,12 @@ def build(d, S):
 if __name__ == "__main__":
     args = argparse.ArgumentParser()
     args.add_argument("draft")
+    args.add_argument("target")
     args.add_argument("out")
     args.add_argument("--context", type=int, default=512)
     args.add_argument("--bits", type=int, default=8, choices=(8, 16))
     args = args.parse_args()
-    model = ct.convert(build(Draft(args.draft), args.context), minimum_deployment_target=ct.target.iOS18, compute_precision=ct.precision.FLOAT16,
+    model = ct.convert(build(Draft(args.draft), head(args.target), args.context), minimum_deployment_target=ct.target.iOS18, compute_precision=ct.precision.FLOAT16,
                        compute_units=ct.ComputeUnit.CPU_AND_NE, skip_model_load=True)
     if args.bits == 8:
         model = cto.linear_quantize_weights(model, cto.OptimizationConfig(cto.OpLinearQuantizerConfig(mode="linear_symmetric", weight_threshold=65536)))
