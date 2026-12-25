@@ -17,7 +17,7 @@ IOS_DIR = Path(__file__).resolve().parent.parent
 REPO_ROOT = IOS_DIR.parent
 APPICON_DIR = IOS_DIR / "client/Tsunami/Assets.xcassets/AppIcon.appiconset"
 SITE_ICON = IOS_DIR / "site/public/icon.png"
-ASSETS_DIR = REPO_ROOT / "assets"
+ASSETS_DIR = REPO_ROOT / "web/demo/assets"
 
 PITCH = 64.0
 RADIUS = 21.5

@@ -1,5 +1,5 @@
 <p align="center">
-  <img alt="tsunami" src="assets/hero-banner.svg" width="320">
+  <img alt="tsunami" src="web/demo/assets/hero-banner.svg" width="320">
 </p>
 
 Tsunami is an inference engine for the edge: WebGPU, WebNN, iOS/CoreML. It’s built as a set of alternative backends for [Magnitude](https://github.com/magnitudedev/magnitude), an existing local inference product that has excellent handling of MoE streaming, memory planning on light hardware, and existing/mature handling of GGUFs, tokenization, and a variety of model families.
@@ -10,6 +10,6 @@ Examples of a WebGPU/WebNN implementations are in the `web` folder. I’m also c
 
 <p align="center">
   <a href="web/demo/lfm3-2stream-3way-comparison.mp4">
-    <img alt="LFM 3 1.7B 2-stream 3-way comparison: ONNX Runtime vs Tsunami WebGPU drafter vs Tsunami WebNN drafter" src="assets/demo-lfm3-preview.gif" width="760">
+    <img alt="LFM 3 1.7B 2-stream 3-way comparison: ONNX Runtime vs Tsunami WebGPU drafter vs Tsunami WebNN drafter" src="web/demo/assets/demo-lfm3-preview.gif" width="760">
   </a>
 </p>

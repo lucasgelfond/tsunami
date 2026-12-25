@@ -6,6 +6,8 @@ license.workspace = true
 
 [dependencies]
 tsunami-core = { path = "../core" }
-tsunami-ane = { path = "../ane", default-features = false }
 serde.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
+tsunami-ane = { path = "../ane", default-features = false }
