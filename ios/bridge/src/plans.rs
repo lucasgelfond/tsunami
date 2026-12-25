@@ -452,6 +452,7 @@ fn point(cache_dir: &Path, request: &PlanRequest, context: u32, codec: Option<Kv
             None,
             projector,
         )?;
+        progress::log_line(format!("[plan] read the model again in {:.1}s", began.elapsed().as_secs_f64()));
         check_cancelled()?;
         let (selected, resident) = progress::prepare_loader_resident(&resolved.manifest, cache_dir)?;
         check_cancelled()?;

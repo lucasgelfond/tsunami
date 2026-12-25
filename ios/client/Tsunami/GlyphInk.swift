@@ -8,6 +8,7 @@ extension Glyph {
         case .forward: 9
         case .down, .up: 6
         case .tick: 5
+        case .clock: 3.5
         case .add, .download, .done: 2.5
         default: 0
         }

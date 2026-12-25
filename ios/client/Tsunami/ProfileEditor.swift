@@ -492,6 +492,14 @@ struct ProfileEditor: View {
 
     // MARK: saving
 
+    /// With the sign for a download where the quant is not on the phone.
+    private func label(_ words: String, fetches: Bool) -> some View {
+        HStack(spacing: 7) {
+            if fetches { GlyphIcon(.fetch, size: 21, line: 2) }
+            Text(words)
+        }
+    }
+
     private var buttons: some View {
         Group {
             if settings.waiting != nil {
@@ -505,15 +513,17 @@ struct ProfileEditor: View {
             } else {
                 // Over, both are off: grey fill, grey words.
                 let off = settings.table == nil || settings.over != nil
-                let verb = settings.needsDownload ? "Download" : "Save"
+                let fetches = settings.needsDownload
                 HStack(spacing: 10) {
                     Button { Haptics.firm(); settings.save(.save) } label: {
-                        Text(verb).foregroundStyle(off ? Theme.faint : Theme.text).frame(width: 112, height: 52).background(Theme.inset, in: Capsule())
+                        label("Save", fetches: fetches).foregroundStyle(off ? Theme.faint : Theme.text).frame(width: 112, height: 52).background(Theme.inset, in: Capsule())
                     }
+                    .accessibilityLabel(fetches ? "Download and save" : "Save")
                     Button { Haptics.firm(); settings.save(.saveAsDefault) } label: {
-                        Text("\(verb) and set default").foregroundStyle(off ? Theme.faint : Theme.onMain).frame(maxWidth: .infinity).frame(height: 52)
+                        label("Save and set default", fetches: fetches).foregroundStyle(off ? Theme.faint : Theme.onMain).frame(maxWidth: .infinity).frame(height: 52)
                             .background(off ? Theme.inset : Theme.main, in: Capsule())
                     }
+                    .accessibilityLabel(fetches ? "Download, save and set default" : "Save and set default")
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)

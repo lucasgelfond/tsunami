@@ -94,7 +94,8 @@ struct AppState {
     /// GGUF's header, sharing the tokenizer between a repo's quants, and caches it.
     previews: tokio::sync::OnceCell<ManagedModelStore>,
     /// Estimates run one at a time.
-    estimating: tokio::sync::Mutex<()>,
+    /// A permit for each plan that may be made at once.
+    estimating: tokio::sync::Semaphore,
     /// Counts loads and unloads: a load that is not the latest of them gives its model up.
     asked: std::sync::atomic::AtomicU64,
     /// Held while a model loads or is let go of, so no two are ever in memory.
@@ -1176,6 +1177,9 @@ async fn api_plan(State(state): State<Arc<AppState>>, Json(req): Json<PlanReques
     }
 }
 
+/// Plans are worked out on the CPU alone, each from its own header.
+const PLANS_AT_ONCE: u32 = 3;
+
 /// Three ready-made settings (most context, balanced, fastest) from Magnitude's
 /// plan at 8-bit and 4-bit KV, without loading the model.
 async fn api_plan_choices(State(state): State<Arc<AppState>>, Json(req): Json<PlanRequest>) -> Response {
@@ -1186,7 +1190,7 @@ async fn api_plan_choices(State(state): State<Arc<AppState>>, Json(req): Json<Pl
         _ => ModelMethod::Auto,
     };
     let cache_dir = state.cache_dir.clone();
-    let _one = state.estimating.lock().await;
+    let _all = state.estimating.acquire_many(PLANS_AT_ONCE).await;
     let source = req.source.clone().unwrap_or(ModelSource {
         path: Some(PathBuf::from(&req.model_path)),
         repository: None,
@@ -1446,14 +1450,12 @@ async fn api_estimate(State(state): State<Arc<AppState>>, Json(req): Json<Estima
         Err(err) => return fail(StatusCode::BAD_GATEWAY, err),
     };
     let header_seconds = began.elapsed().as_secs_f64();
-    // One plan at a time, but headers arrive side by side.
-    let _one = state.estimating.lock().await;
+    let _permit = state.estimating.acquire().await;
     let cache_dir = state.cache_dir.clone();
     let in_use = state.status.read().is_ok_and(|s| s.state == "loading" || s.state == "ready");
     let planned = tokio::task::spawn_blocking(move || {
         // Below the interface and a reply, unless someone looks at a page that waits for it.
         let _qos = if urgent { ThreadQos::user_initiated() } else { ThreadQos::utility() };
-        let _fg = urgent.then(plans::ForegroundPlan::begin);
         let behind = if urgent { plans::Behind::Work } else { plans::Behind::Everything };
         let model = &source.model;
         // The plan an automatic load of this model will use: kept for it.
@@ -1466,12 +1468,18 @@ async fn api_estimate(State(state): State<Arc<AppState>>, Json(req): Json<Estima
             weight_cap_bytes: None,
         };
         let key = plans::PlanKey::of(&request, &cache_dir);
-        let plan = || plans::stored(&cache_dir, &key).map_or_else(|| plans::plan(&cache_dir, &request, &key, behind), Ok);
-        let mut chosen = plan()?;
-        if chosen.fits && chosen.decode_tokens_per_second.is_none() && !in_use {
+        let plan = || {
+            // Begun here, not while waiting for a measurement: the plans that one waits for
+            // stand aside for this.
+            let _fg = urgent.then(plans::ForegroundPlan::begin);
+            plans::stored(&cache_dir, &key).map_or_else(|| plans::plan(&cache_dir, &request, &key, behind), Ok)
+        };
+        let unmeasured = |plan: &progress::LoadPlan| plan.fits && plan.decode_tokens_per_second.is_none() && !in_use;
+        let mut chosen = progress::beside_plans(plan)?;
+        if unmeasured(&chosen) {
             let resolved = resolve_engine(model, None, ModelMethod::Plain, None, true, Some(4096), &cache_dir, None, None)?;
             progress::settle_machine(&resolved.manifest)?;
-            chosen = plan()?;
+            chosen = progress::beside_plans(plan)?;
         }
         Ok::<_, String>(chosen)
     })
@@ -1906,7 +1914,7 @@ pub extern "C" fn tsunami_start_server(
             }),
             http_client: reqwest::Client::new(),
             previews: tokio::sync::OnceCell::new(),
-            estimating: tokio::sync::Mutex::new(()),
+            estimating: tokio::sync::Semaphore::new(PLANS_AT_ONCE as usize),
             asked: std::sync::atomic::AtomicU64::new(0),
             turn: std::sync::Mutex::new(()),
             foreground_plan_gen: Arc::new(std::sync::atomic::AtomicU64::new(0)),

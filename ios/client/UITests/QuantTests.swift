@@ -137,18 +137,35 @@ final class QuantTests: XCTestCase {
 
     /// By size the stand-in has IQ1_S, IQ2_XXS, IQ2_S, IQ3_XXS, Q3_K_XL, IQ4_XS and Q8_0, then the phone's own IQ2_XS.
     func testTheNearestQuantIsPlannedFirstUntilAnotherIsChosen() {
-        open(planSeconds: 3)
+        open(planSeconds: 8) // long enough to choose another while the first three are planned
         profile("Default", "IQ2_XS").tap()
         eventually("the count") { text(containing: "of 9 quants)").exists }
         shot("planning-others")
         pick("IQ1_S")
         shot("skeletons")
-        eventually("every quant planned", timeout: 40) { events("estimate").count == 7 }
+        eventually("every quant planned", timeout: 60) { events("estimate").count == 7 }
         let planned = events("estimate").compactMap { $0["quant"] as? String }
         XCTAssertEqual(Set(planned.prefix(3)), ["Q8_0", "IQ4_XS", "Q3_K_XL"], "the three nearest")
         XCTAssertLessThan(planned.firstIndex(of: "IQ1_S")!, planned.firstIndex(of: "IQ2_XXS")!)
         XCTAssertEqual(Set(planned).count, 7, "each once")
         eventually("the count is gone") { !text(containing: "quants)").exists }
+    }
+
+    func testOneClockWorksOutTheSpeedOfEveryQuant() {
+        open(planSeconds: 2)
+        button(containing: "Add other models").tap()
+        let clocks = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Estimate speed of ' AND NOT label CONTAINS 'every quant'"))
+        let all = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Estimate speed of every quant of '")).firstMatch
+        XCTAssertTrue(all.waitForExistence(timeout: 10))
+        shot("clocks")
+        let clock = clocks.firstMatch, before = clocks.count
+        XCTAssertEqual(all.frame.maxX, clock.frame.maxX, accuracy: 1, "over the clocks")
+        XCTAssertEqual(clock.frame.maxX, app.staticTexts["~tok/s"].frame.maxX, accuracy: 1.5, "level with the column")
+        all.tap()
+        eventually("every quant of the card is working") { clocks.count < before && !all.label.isEmpty }
+        shot("clocks-running")
+        eventually("the speeds") { !app.descendants(matching: .any)["Calculating speed"].exists }
+        shot("clocks-done")
     }
 
     func testMinusAndPlusGoToTheNextQuantThatFits() {
@@ -184,8 +201,8 @@ final class QuantTests: XCTestCase {
         XCTAssertTrue(app.buttons["Save"].exists)
         XCTAssertTrue(app.buttons["Save and set default"].exists)
         pick("Q3_K_XL")
-        XCTAssertTrue(app.buttons["Download"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Download and set default"].exists)
+        XCTAssertTrue(app.buttons["Download and save"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Download, save and set default"].exists)
         XCTAssertFalse(app.buttons["Save"].exists)
         XCTAssertTrue(app.staticTexts["32K"].exists, "less context, where 64K does not fit")
         XCTAssertFalse(text(containing: "Lowered").exists)
@@ -208,7 +225,7 @@ final class QuantTests: XCTestCase {
         open()
         openDefault()
         pick("IQ2_S")
-        app.buttons["Download"].tap()
+        app.buttons["Download and save"].tap()
         XCTAssertTrue(app.staticTexts["Your models"].waitForExistence(timeout: 15), "the page closes")
         XCTAssertTrue(profile("New profile", "IQ2_S").waitForExistence(timeout: 5))
         XCTAssertTrue(text(containing: "Downloading").waitForExistence(timeout: 5))
@@ -225,7 +242,7 @@ final class QuantTests: XCTestCase {
         open()
         openDefault()
         pick("IQ2_S")
-        app.buttons["Download and set default"].tap()
+        app.buttons["Download, save and set default"].tap()
         XCTAssertTrue(profile("New profile", "IQ2_S").waitForExistence(timeout: 15))
         XCTAssertTrue(profile("Default", "IQ2_XS").isSelected, "until then the old one is used")
         eventually("the new quant loaded") { loads.count == 2 && loads[1].hasSuffix("IQ2_S.gguf") }
@@ -257,7 +274,7 @@ final class QuantTests: XCTestCase {
         open()
         openDefault()
         pick("IQ2_S")
-        app.buttons["Download"].tap()
+        app.buttons["Download and save"].tap()
         XCTAssertTrue(profile("Default", "IQ2_S").waitForExistence(timeout: 30))
         app.buttons["Back"].tap()
         app.buttons["Close"].tap()
@@ -284,6 +301,6 @@ final class QuantTests: XCTestCase {
         // It opens on its quant, to download it again.
         profile("New profile", "IQ2_S").tap()
         XCTAssertTrue(app.buttons["Quant: IQ2_S"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Download"].exists)
+        XCTAssertTrue(app.buttons["Download and save"].exists)
     }
 }

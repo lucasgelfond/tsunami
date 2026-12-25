@@ -64,7 +64,7 @@ struct SpeedFigure: View {
             Spinner().accessibilityElement().accessibilityLabel("Working out the speed of \(model.displayName)")
         } else {
             Button { speeds.request(model, commit: nil) } label: {
-                GlyphIcon(.clock, size: 18).foregroundStyle(Theme.muted)
+                GlyphIcon(.clock, size: 18).flushRight().foregroundStyle(Theme.muted)
                     .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
                     .contentShape(Rectangle())
             }
