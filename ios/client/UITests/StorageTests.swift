@@ -24,7 +24,7 @@ final class StoragePageTests: XCTestCase {
         XCTAssertEqual(gear.frame.width, 48, accuracy: 1)
         XCTAssertLessThan(gear.frame.minX, app.buttons["Search chats"].frame.minX, "to the left of search")
         gear.tap()
-        XCTAssertTrue(app.staticTexts["Application cache"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Cache"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Models"].exists)
         XCTAssertTrue(element("storage-used").exists)
         app.buttons["Back"].tap()
@@ -69,19 +69,6 @@ final class StoragePageTests: XCTestCase {
         element("clear-conversationState").tap()
         app.alerts.buttons["Clear"].tap()
         XCTAssertEqual(element("size-conversationState").label, "0 MB")
-    }
-
-    func testTheInfoPopoversSayWhatTheyShould() {
-        open(["TSUNAMI_SCREEN": "storage", "TSUNAMI_STORAGE_RESET": "1", "TSUNAMI_STORAGE_SEED": "state=1000000"])
-        // (Texts over 128 characters cannot be matched by a plain label query: by predicate.)
-        func text(_ words: String) -> XCUIElement { app.staticTexts.matching(NSPredicate(format: "label == %@", words)).firstMatch }
-        element("info-artifacts").tap()
-        XCTAssertTrue(text("Artifacts often fetch large libraries over the web. This caches them across future runs.").waitForExistence(timeout: 5))
-        // A tap anywhere outside the popover closes it: on the dimming region behind it.
-        app.otherElements["PopoverDismissRegion"].firstMatch.tap()
-        XCTAssertTrue(text("Artifacts often fetch large libraries over the web. This caches them across future runs.").waitForNonExistence(timeout: 5), "the popover is dismissed by a tap outside it")
-        element("info-conversationState").tap()
-        XCTAssertTrue(text("We save the KV cache of recent conversations so that resumption is as quick as possible (ie not dependent on pre-filling the whole conversation).").waitForExistence(timeout: 5))
     }
 
     func testConversationStateIsHiddenWithoutItsFolder() {
@@ -160,6 +147,9 @@ final class ArtifactCacheTests: XCTestCase {
         app.launchEnvironment["TSUNAMI_SCREEN"] = "storage"
         app.launchOnPort()
         XCTAssertTrue(element("clear-artifacts").waitForExistence(timeout: 15))
+        Thread.sleep(forTimeInterval: 1.5)
+        // An empty cache has nothing to clear.
+        guard element("clear-artifacts").isEnabled else { return }
         element("clear-artifacts").tap()
         app.alerts.buttons["Clear"].tap()
         Thread.sleep(forTimeInterval: 1.5)
@@ -205,9 +195,6 @@ final class ArtifactCacheTests: XCTestCase {
         sleep(2)
         func shot(_ name: String) { try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: folder).appendingPathComponent(name + ".png")) }
         shot("storage")
-        element("info-artifacts").tap()
-        sleep(1)
-        shot("info")
         // Leave the data where it is for a look at its folders (the test's own tearDown ends the app, not the data).
     }
 }

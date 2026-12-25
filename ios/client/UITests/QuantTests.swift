@@ -1,0 +1,246 @@
+import XCTest
+
+/// Quants and profiles against dev/sim/engine.py, which also stands in for Hugging Face: the model on the phone has seven
+/// more quants there, two of them too big for it, and one, Q3_K_XL, with room for 32K of context but not for 64K.
+final class QuantTests: XCTestCase {
+    private let qwen = "qwen4-35b-a3b-uncensored-iq2_xs"
+    private let engine = URL(string: "http://127.0.0.1:\(Engine.port)")!
+    private var app: XCUIApplication!
+
+    override func tearDown() { app?.terminate(); super.tearDown() }
+
+    private func call(_ path: String, body: [String: Any]? = nil) -> Any? {
+        var request = URLRequest(url: engine.appendingPathComponent(path))
+        if let body {
+            request.httpMethod = "POST"
+            request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        }
+        var result: Any?
+        let done = expectation(description: path)
+        URLSession.shared.dataTask(with: request) { data, _, _ in
+            result = data.flatMap { try? JSONSerialization.jsonObject(with: $0) }
+            done.fulfill()
+        }.resume()
+        wait(for: [done], timeout: 10)
+        return result
+    }
+    private func events(_ name: String) -> [[String: Any]] { ((call("sim/log") as? [[String: Any]]) ?? []).filter { $0["event"] as? String == name } }
+    private var loads: [String] { events("load").compactMap { $0["model"] as? String } }
+
+    private func eventually(_ what: String, timeout: TimeInterval = 25, file: StaticString = #filePath, line: UInt = #line, _ check: () -> Bool) {
+        let end = Date().addingTimeInterval(timeout)
+        while !check() {
+            if Date() > end { return XCTFail("never: \(what)", file: file, line: line) }
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+    }
+
+    /// Model settings, by taps from the chat, with no profiles saved.
+    private func open(_ more: [String: String] = [:]) {
+        continueAfterFailure = false
+        _ = call("sim/reset", body: ["load_seconds": 0.3])
+        app = XCUIApplication()
+        app.launchArguments = ["-tsunami_selected_model", qwen, "-tsunami_load_deaths", "0", "-tsunami_speed_estimates", "none", "-tsunami_estimates_planner", "1",
+                               "-tsunami_chat_speeds", "none", "-tsunami_planned_speeds", "none", "-tsunami_failed_estimates", "()"]
+        app.launchEnvironment = ["TSUNAMI_CHATS": "[]", "TSUNAMI_FORGET_PROFILES": "1", "TSUNAMI_HUB": engine.appendingPathComponent("hub").absoluteString,
+                                 "TSUNAMI_DOWNLOADS": engine.appendingPathComponent("models").absoluteString].merging(more) { $1 }
+        app.launchOnPort()
+        eventually("the launch load") { loads == [qwen] }
+        // The line over the composer goes when the model is ready: the chat is redrawn then.
+        eventually("the model is ready") { !text(containing: "Loading").exists && !text(containing: "ready…").exists }
+        openSettings()
+    }
+    private func openSettings() {
+        let pill = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Model: '")).firstMatch
+        XCTAssertTrue(pill.waitForExistence(timeout: 10))
+        pill.tap()
+        // The first launch after the simulator starts can drop a tap.
+        if !app.buttons["Model settings"].waitForExistence(timeout: 5) { pill.tap() }
+        XCTAssertTrue(app.buttons["Model settings"].waitForExistence(timeout: 5))
+        app.buttons["Model settings"].tap()
+        XCTAssertTrue(app.staticTexts["Your models"].waitForExistence(timeout: 5))
+    }
+
+    private func element(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
+    private func profile(_ name: String, _ quant: String) -> XCUIElement { element("profile-\(name)-\(quant)") }
+    private func text(containing words: String) -> XCUIElement { app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch }
+    private func button(containing words: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch }
+    private var quantButton: XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Quant: '")).firstMatch }
+
+    /// Default's page, once every quant is planned.
+    private func openDefault() {
+        profile("Default", "IQ2_XS").tap()
+        XCTAssertTrue(quantButton.waitForExistence(timeout: 10))
+        eventually("every quant planned") { app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Planned'")).firstMatch.exists }
+    }
+    private func pick(_ quant: String) {
+        quantButton.tap()
+        // The simulator can drop a tap.
+        if !element("quant-\(quant)").waitForExistence(timeout: 5) { quantButton.tap() }
+        XCTAssertTrue(element("quant-\(quant)").waitForExistence(timeout: 5))
+        element("quant-\(quant)").coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["Quant: \(quant)"].waitForExistence(timeout: 5))
+    }
+    private func shot(_ name: String) {
+        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        picture.name = name
+        picture.lifetime = .keepAlways
+        add(picture)
+    }
+
+    func testModelSettingsListsTheProfilesUnderTheirModel() {
+        open()
+        shot("model-settings")
+        XCTAssertTrue(app.staticTexts["Model settings"].exists)
+        let row = profile("Default", "IQ2_XS")
+        XCTAssertTrue(row.exists)
+        XCTAssertTrue(row.isSelected, "the one in use is marked")
+        let quant = row.staticTexts["IQ2_XS"], name = row.staticTexts["Default"], context = app.staticTexts["Context"].firstMatch
+        XCTAssertLessThan(name.frame.maxX, quant.frame.minX)
+        XCTAssertLessThan(quant.frame.minX, context.frame.minX)
+        // Sizes are for the Storage page and the list of quants.
+        let edge = app.staticTexts["Recommended"].frame.minY
+        let sizes = app.staticTexts.matching(NSPredicate(format: "label MATCHES '.*[0-9] Gi?B.*'")).allElementsBoundByIndex.filter { $0.frame.maxY < edge }
+        XCTAssertEqual(sizes.map(\.label), [])
+        row.tap()
+        XCTAssertTrue(app.staticTexts["GPU tuning"].waitForExistence(timeout: 5))
+    }
+
+    func testTheControlsAndTheListOfQuants() {
+        open()
+        openDefault()
+        shot("profile")
+        let experts = app.staticTexts["Experts in memory"], context = app.staticTexts.matching(identifier: "Context").allElementsBoundByIndex.last!
+        XCTAssertLessThan(quantButton.frame.midY, experts.frame.midY)
+        XCTAssertLessThan(experts.frame.midY, context.frame.midY)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label MATCHES '\\\\([0-9]+%\\\\)'")).firstMatch.exists, "the share of the experts is in parentheses")
+        // The quant stands over the figures below it.
+        let less = app.buttons["Less: Context"].frame, more = app.buttons["More: Context"].frame
+        XCTAssertEqual(quantButton.frame.midX, (less.midX + more.midX) / 2, accuracy: 1.5)
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'total'")).firstMatch.exists)
+        // Each of the others was planned once, and none was downloaded.
+        let planned = events("estimate").compactMap { $0["quant"] as? String }
+        XCTAssertEqual(planned.sorted(), ["IQ1_S", "IQ2_S", "IQ2_XXS", "IQ3_XXS", "IQ4_XS", "Q3_K_XL", "Q8_0"])
+        XCTAssertEqual(events("download").count, 0)
+
+        quantButton.tap()
+        XCTAssertTrue(app.staticTexts["2 more are too big for this iPhone"].waitForExistence(timeout: 5))
+        shot("quants")
+        XCTAssertFalse(element("quant-Q8_0").exists)
+        XCTAssertTrue(app.staticTexts["Size"].exists)
+        XCTAssertTrue(text(containing: "23 MB").exists)
+        XCTAssertTrue(element("quant-IQ2_XS").isSelected)
+        // Up to 64K was asked for: the heaviest has room for 32K.
+        XCTAssertTrue(element("quant-Q3_K_XL").staticTexts["32K"].exists)
+        XCTAssertTrue(element("quant-IQ1_S").staticTexts["64K"].exists)
+    }
+
+    func testAQuantIsChosenWithoutDownloadingItAndTheButtonsSayWhatTheyDo() {
+        open()
+        openDefault()
+        XCTAssertTrue(app.buttons["Save"].exists)
+        XCTAssertTrue(app.buttons["Save and set default"].exists)
+        pick("Q3_K_XL")
+        XCTAssertTrue(app.buttons["Download"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Download and set default"].exists)
+        XCTAssertFalse(app.buttons["Save"].exists)
+        XCTAssertTrue(app.staticTexts["32K"].exists, "less context, where 64K does not fit")
+        XCTAssertFalse(text(containing: "Lowered").exists)
+        shot("bigger-quant")
+        // A smaller one has room for what was asked for at first.
+        pick("IQ1_S")
+        XCTAssertTrue(app.staticTexts["64K"].exists)
+        pick("IQ2_XS")
+        XCTAssertTrue(app.buttons["Save"].waitForExistence(timeout: 5))
+        XCTAssertEqual(events("download").count, 0, "looking downloads nothing")
+        // Left without saving, nothing stays.
+        app.buttons["Back"].tap()
+        XCTAssertTrue(app.staticTexts["Your models"].waitForExistence(timeout: 5))
+        XCTAssertFalse(profile("New profile", "IQ2_XS").exists)
+        // What the page planned stands on the row.
+        XCTAssertTrue(profile("Default", "IQ2_XS").staticTexts["64K"].exists)
+    }
+
+    func testDownloadSavesTheProfileAndLeavesTheDefault() {
+        open()
+        openDefault()
+        pick("IQ2_S")
+        app.buttons["Download"].tap()
+        XCTAssertTrue(app.staticTexts["Your models"].waitForExistence(timeout: 15), "the page closes")
+        XCTAssertTrue(profile("New profile", "IQ2_S").waitForExistence(timeout: 5))
+        XCTAssertTrue(text(containing: "Downloading").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label MATCHES 'Downloading [0-9]+%'")).firstMatch.exists)
+        shot("downloading")
+        XCTAssertTrue(profile("Default", "IQ2_S").waitForExistence(timeout: 20), "downloaded")
+        XCTAssertFalse(text(containing: "Downloading").exists)
+        sleep(2)
+        XCTAssertTrue(profile("Default", "IQ2_XS").isSelected, "the default is as it was")
+        XCTAssertEqual(loads, [qwen])
+    }
+
+    func testDownloadAndSetDefaultSwitchesOnceItIsHere() {
+        open()
+        openDefault()
+        pick("IQ2_S")
+        app.buttons["Download and set default"].tap()
+        XCTAssertTrue(profile("New profile", "IQ2_S").waitForExistence(timeout: 15))
+        XCTAssertTrue(profile("Default", "IQ2_XS").isSelected, "until then the old one is used")
+        eventually("the new quant loaded") { loads.count == 2 && loads[1].hasSuffix("IQ2_S.gguf") }
+        eventually("the mark moved") { profile("New profile", "IQ2_S").isSelected }
+        XCTAssertFalse(profile("Default", "IQ2_XS").isSelected)
+        shot("new-default")
+        // One row for the model in the sheet, whatever quants it has.
+        app.buttons["Back"].tap()
+        XCTAssertTrue(app.staticTexts["Select model"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Qwen 4 35B A3B'")).count, 1)
+        shot("select-model")
+    }
+
+    func testTheArrowInTheListDownloadsWithoutChoosing() {
+        open()
+        openDefault()
+        quantButton.tap()
+        let row = element("quant-IQ1_S")
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Download '")).firstMatch.tap()
+        XCTAssertTrue(row.buttons.matching(NSPredicate(format: "label ENDSWITH 'Stop'")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Size"].exists, "the list stays open")
+        XCTAssertTrue(element("quant-IQ2_XS").isSelected)
+        eventually("the tick") { row.descendants(matching: .any).matching(NSPredicate(format: "label == 'Downloaded'")).firstMatch.exists }
+        XCTAssertEqual(loads, [qwen])
+    }
+
+    func testStorageKeepsTheProfilesOfAQuantItRemoves() {
+        open()
+        openDefault()
+        pick("IQ2_S")
+        app.buttons["Download"].tap()
+        XCTAssertTrue(profile("Default", "IQ2_S").waitForExistence(timeout: 30))
+        app.buttons["Back"].tap()
+        app.buttons["Close"].tap()
+        XCTAssertTrue(app.staticTexts["Select model"].waitForNonExistence(timeout: 5))
+        app.buttons["Chats"].tap()
+        app.buttons["Storage"].tap()
+        let remove = app.buttons.matching(NSPredicate(format: "label == 'Remove Qwen 4 35B A3B IQ2_S'")).firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'total-'")).firstMatch.exists, "two quants have a total")
+        shot("storage")
+        remove.tap()
+        XCTAssertTrue(app.alerts.staticTexts["Frees 26 MB. New profile uses it. It stays, and needs it downloaded again."].waitForExistence(timeout: 5))
+        shot("storage-remove")
+        app.alerts.buttons["Remove"].tap()
+        XCTAssertTrue(remove.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'total-'")).firstMatch.exists)
+        app.buttons["Back"].tap()
+        XCTAssertTrue(app.buttons["Storage"].waitForExistence(timeout: 5))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        sleep(1)
+        openSettings()
+        XCTAssertTrue(profile("New profile", "IQ2_S").staticTexts["Not downloaded"].waitForExistence(timeout: 5))
+        XCTAssertFalse(profile("Default", "IQ2_S").exists)
+        // It opens on its quant, to download it again.
+        profile("New profile", "IQ2_S").tap()
+        XCTAssertTrue(app.buttons["Quant: IQ2_S"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Download"].exists)
+    }
+}

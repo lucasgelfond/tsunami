@@ -138,10 +138,7 @@ final class SpeedEstimates: ObservableObject {
                 if lacksProfileSpeed(variant), let profile = engine.defaultProfile(of: variant) {
                     _ = await engine.plan(of: variant, context: profile.contextTokens, kv: KVPrecision(rawValue: profile.kvCodec) ?? .k8v4, weightCap: profile.weightCapBytes)
                 }
-                if estimates[variant.id] == nil { estimates[variant.id] = try await estimate(variant, commit: commit) }
-                // A speed that is still unknown is asked for again next time.
-                let known = estimates.filter { !$0.value.fits || $0.value.decode_tokens_per_second != nil }
-                UserDefaults.standard.set(try? JSONEncoder().encode(known), forKey: Self.key)
+                if estimates[variant.id] == nil { keep(try await estimate(variant, commit: commit), of: variant) }
             } catch {
                 fputs("tsunami-swift: estimate of \(variant.id) failed: \(error.localizedDescription)\n", stderr)
                 failed.insert(variant.id)
@@ -153,6 +150,15 @@ final class SpeedEstimates: ObservableObject {
             }
             running.remove(variant.id)
         }
+    }
+
+    /// A quant's automatic setting, from an estimate or from the plans its profile page read.
+    func keep(_ estimate: Estimate, of variant: ModelVariant) {
+        guard estimates[variant.id] == nil else { return }
+        estimates[variant.id] = estimate
+        // A speed that is still unknown is asked for again next time.
+        let known = estimates.filter { !$0.value.fits || $0.value.decode_tokens_per_second != nil }
+        UserDefaults.standard.set(try? JSONEncoder().encode(known), forKey: Self.key)
     }
 
     private func estimate(_ variant: ModelVariant, commit: String?) async throws -> Estimate {

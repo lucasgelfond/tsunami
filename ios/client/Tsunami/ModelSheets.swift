@@ -14,7 +14,6 @@ struct ModelColumnWidths {
     let context: CGFloat, speed: CGFloat
     var icon: CGFloat?
     static let sheet = Self(gib: nil, context: 64, speed: 60)
-    static let mine = Self(gib: nil, context: 58, speed: 50)
     static let recommended = Self(gib: nil, context: 58, speed: 50, icon: 44)
     static let firstLaunch = Self(gib: 46, context: 68, speed: 54)
 }
@@ -53,7 +52,7 @@ struct ModelColumns<Name: View, Icon: View>: View {
 }
 
 /// A model's speed; a clock to work it out with a tap, and dots from then until it is there.
-private struct SpeedFigure: View {
+struct SpeedFigure: View {
     let model: ModelVariant
     let speed: Double?
     @ObservedObject var speeds: SpeedEstimates
@@ -197,7 +196,7 @@ struct ModelPicker: View {
             MoreModelsView(engine: engine, downloads: downloads, speeds: speeds, menu: menu)
         }
         .page(item: $editing) { subject in
-            ProfileEditor(subject: subject, engine: engine)
+            ProfileEditor(subject: subject, engine: engine, speeds: speeds, downloads: downloads)
         }
         .onAppear {
             if startOnMore { showMore = true }
@@ -211,7 +210,7 @@ struct ModelPicker: View {
                 case .profile, .profileChanged, .profileEdit, .profileOver:
                     editing = menu.mine.first { $0.menuTitle.contains("Qwen") }
                         .map { .init(model: $0, profile: engine.savedProfiles(of: $0).first) }
-                case .more, .moreRemove, .moreDownload, .explore, .main: showMore = true
+                case .more, .moreDownload, .explore, .main: showMore = true
                 default: break
                 }
             }
@@ -223,45 +222,28 @@ struct ModelPicker: View {
         SheetHeader(title: "Select model", glyph: .close, label: "Close", action: close)
         VStack(spacing: 0) {
             ModelColumnsHeader(widths: .sheet, first: "Name")
-            ForEach(Array(menu.mine.enumerated()), id: \.element.id) { index, item in
+            ForEach(Array(items.enumerated()), id: \.element.model.id) { index, entry in
+                let item = entry.quant, isCurrent = current?.repository == entry.model.id
                 // None between the column names and the first row.
                 if index > 0 { RowLine(leading: 30) }
-                ModelColumns(widths: .sheet, model: item, figures: engine.figures(for: item, speeds: speeds), speeds: speeds, isChosen: item.id == current?.id, isLoading: engine.isBringing(item)) {
+                ModelColumns(widths: .sheet, model: item, figures: engine.figures(for: item, speeds: speeds), speeds: speeds, isChosen: isCurrent, isLoading: engine.isBringing(item)) {
                     HStack(spacing: 10) {
                         // Dots from the tap until it can answer.
-                        if engine.isBringing(item) { Spinner().frame(width: 20, height: 20).accessibilityHidden(true) } else { RadioMark(on: item.id == current?.id) }
-                        Text(item.displayName).scaled(18, .medium).foregroundStyle(Theme.text).lineLimit(1)
+                        if engine.isBringing(item) { Spinner().frame(width: 20, height: 20).accessibilityHidden(true) } else { RadioMark(on: isCurrent) }
+                        Text(entry.model.name).scaled(18, .medium).foregroundStyle(Theme.text).lineLimit(1)
                     }
                 } icon: { EmptyView() }
                 .contentShape(Rectangle())
                 // The model in use is only gone back to: a reply under way goes on.
                 .onTapGesture { Haptics.tick(); if engine.holds(item), engine.switchingTo.map({ $0.id == item.id }) ?? true { close() } else { onUse(item) } }
                 .contextMenu {
-                    let saved = engine.savedProfiles(of: item)
-                    let chosen = saved.first(where: \.isDefault)
-                    Button {
-                        Haptics.tick()
-                        engine.setDefaultProfile(nil, of: item)
-                        engine.defaultProfileChanged(of: item)
-                        if !engine.holds(item) { onUse(item) }
-                    } label: {
-                        if chosen == nil { Label("Default", systemImage: "checkmark") } else { Text("Default") }
-                    }
-                    ForEach(saved) { profile in
-                        Button {
-                            Haptics.tick()
-                            engine.setDefaultProfile(profile, of: item)
-                            engine.defaultProfileChanged(of: item)
-                            if !engine.holds(item) { onUse(item) }
-                        } label: {
-                            if chosen?.id == profile.id { Label(profile.name, systemImage: "checkmark") } else { Text(profile.name) }
+                    ForEach(entry.model.quants.filter(\.isHere)) { group in
+                        let chosen = group.profiles.first(where: \.isDefault), several = entry.model.quants.count > 1
+                        let name = { (name: String) in several ? "\(name), \(group.quant.quantLabel)" : name }
+                        choice(name("Default"), on: group.id == item.id && chosen == nil, nil, of: group.quant)
+                        ForEach(group.profiles) { profile in
+                            choice(name(profile.name), on: group.id == item.id && chosen?.id == profile.id, profile, of: group.quant)
                         }
-                    }
-                    Divider()
-                    Button {
-                        editing = .init(model: item, profile: chosen)
-                    } label: {
-                        Label("Edit profiles", systemImage: "slider.horizontal.3")
                     }
                 }
             }
@@ -269,7 +251,22 @@ struct ModelPicker: View {
         .padding(EdgeInsets(top: 4, leading: 18, bottom: 6, trailing: 18))
         .background(Theme.sheetCard, in: RoundedRectangle(cornerRadius: 24))
 
-        SheetLink(title: "More models") { showMore = true }
+        SheetLink(title: "Model settings") { showMore = true }
+    }
+
+    /// A row for each model, at the quant it is used with.
+    private var items: [(model: ModelGroup, quant: ModelVariant)] {
+        engine.groups(menu.mine).compactMap { model in engine.defaultQuant(of: model).map { (model, $0) } }
+    }
+
+    private func choice(_ name: String, on: Bool, _ profile: TsunamiStore.Profile?, of quant: ModelVariant) -> some View {
+        Button {
+            Haptics.tick()
+            engine.makeDefault(profile, of: quant)
+            if !engine.holds(quant) { onUse(quant) }
+        } label: {
+            if on { Label(name, systemImage: "checkmark") } else { Text(name) }
+        }
     }
 }
 

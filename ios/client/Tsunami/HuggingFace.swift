@@ -131,6 +131,20 @@ enum HuggingFace {
         return ("\(first[0])/\(first[1])", paths.map { $0[4...].joined(separator: "/") })
     }
 
+    /// Every quant in the repository of `known`, smallest first; those the app knows as it knows them.
+    static func siblings(of known: [ModelVariant]) async throws -> [ModelVariant] {
+        guard let first = known.first else { return [] }
+        let commit = try await commit(of: first.repository)
+        let found = try await quants(of: Repo(id: first.repository, commit: commit, downloads: 0))
+        return found.map { quant in
+            if let same = known.first(where: { source(of: $0)?.files == source(of: quant)?.files }) { return same }
+            var quant = quant
+            quant.base = first.base
+            quant.draft = first.draft
+            return quant
+        }
+    }
+
     /// How often `repository` was downloaded in the last month.
     static func downloads(of repository: String) async -> Int? {
         struct Answer: Decodable { let downloads: Int }
@@ -148,6 +162,10 @@ enum HuggingFace {
     }
 
     private static func get<T: Decodable>(_ url: URL) async throws -> T {
+        #if DEBUG
+        // Simulator: TSUNAMI_HUB=<url> answers in Hugging Face's place (dev/sim/engine.py).
+        let url = ProcessInfo.processInfo.environment["TSUNAMI_HUB"].flatMap { URL(string: url.absoluteString.replacingOccurrences(of: "https://huggingface.co", with: $0)) } ?? url
+        #endif
         let (data, response) = try await URLSession.shared.data(from: url)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
         return try JSONDecoder().decode(T.self, from: data)

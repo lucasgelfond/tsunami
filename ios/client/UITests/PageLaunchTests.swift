@@ -68,8 +68,8 @@ final class PageLaunchTests: XCTestCase {
         let pill = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Model: '")).firstMatch
         XCTAssertTrue(pill.waitForExistence(timeout: 10))
         pill.tap()
-        XCTAssertTrue(app.staticTexts["More models"].waitForExistence(timeout: 5))
-        app.staticTexts["More models"].tap()
+        XCTAssertTrue(app.staticTexts["Model settings"].waitForExistence(timeout: 5))
+        app.staticTexts["Model settings"].tap()
         XCTAssertTrue(app.staticTexts["Your models"].waitForExistence(timeout: 5))
         sleep(1)
     }

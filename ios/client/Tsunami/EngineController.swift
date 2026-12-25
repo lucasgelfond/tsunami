@@ -985,6 +985,8 @@ final class EngineController: ObservableObject {
     private var losses: [Date] = []
 
     var onModelReady: ((ModelVariant, Int) -> Void)?
+    /// Switches the chat to another model.
+    var useForChat: ((ModelVariant) -> Void)?
 
     private var pollTimer: Timer?
 

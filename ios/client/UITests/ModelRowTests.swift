@@ -87,13 +87,10 @@ final class ModelRowTests: XCTestCase {
         XCTAssertLessThanOrEqual(clock.maxX, download.minX)
     }
 
-    func testARowOpensItsMenu() {
+    func testAProfileOpensItsPage() {
         let edge = openModels()
-        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 120, dy: edge - 60)).tap()
-        XCTAssertTrue(app.buttons["Profiles"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Delete '")).firstMatch.exists)
         XCTAssertFalse(app.staticTexts["GPU tuning"].exists)
-        app.buttons["Profiles"].tap()
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 120, dy: edge - 60)).tap()
         XCTAssertTrue(app.staticTexts["GPU tuning"].waitForExistence(timeout: 5))
     }
 

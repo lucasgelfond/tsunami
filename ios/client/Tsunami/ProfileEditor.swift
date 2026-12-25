@@ -14,6 +14,8 @@ struct ProfileEditor: View {
     }
 
     private let engine: EngineController
+    @ObservedObject private var speeds: SpeedEstimates
+    @ObservedObject private var downloads: DownloadManager
     @StateObject private var settings: ProfileSettings
     @Environment(\.pageDismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -23,11 +25,14 @@ struct ProfileEditor: View {
     @State private var renaming: TsunamiStore.Profile?
     @State private var naming = false
     @State private var name = ""
+    @State private var choosingQuant = false
     @Namespace private var chosenBits
 
-    init(subject: Subject, engine: EngineController) {
+    init(subject: Subject, engine: EngineController, speeds: SpeedEstimates, downloads: DownloadManager) {
         self.engine = engine
-        _settings = StateObject(wrappedValue: ProfileSettings(subject: subject, engine: engine))
+        self.speeds = speeds
+        self.downloads = downloads
+        _settings = StateObject(wrappedValue: ProfileSettings(subject: subject, engine: engine, speeds: speeds, downloads: downloads))
     }
 
     private var model: ModelVariant { settings.model }
@@ -63,6 +68,11 @@ struct ProfileEditor: View {
         }
         .foregroundStyle(Theme.text)
         .background(Theme.ground.ignoresSafeArea())
+        .overlay {
+            FloatingSheet(isPresented: $choosingQuant) {
+                QuantList(settings: settings, speeds: speeds, downloads: downloads) { choosingQuant = false }
+            }
+        }
         .onChange(of: settings.isFinished) { _, finished in if finished { dismiss() } }
         .onDisappear { settings.close() }
         .alert("Rename profile", isPresented: $naming) {
@@ -92,7 +102,7 @@ struct ProfileEditor: View {
         ZStack {
             VStack(spacing: 2) {
                 Text(model.displayName).scaled(18, .semibold).frame(height: 22).accessibilityAddTraits(.isHeader)
-                Text("\(model.owner)  \(model.quantLabel)").scaled(13).foregroundStyle(Theme.muted).frame(height: 17)
+                Text(model.owner).scaled(13).foregroundStyle(Theme.muted).frame(height: 17)
             }
             HStack {
                 Button { dismiss() } label: { GlyphIcon(.back).frame(width: 44, height: 44).contentShape(Rectangle()) }
@@ -116,16 +126,22 @@ struct ProfileEditor: View {
 
     private var profiles: some View {
         VStack(spacing: 0) {
-            row("Default", automatic, engine.automaticFigures(of: model).speed, on: settings.selected == nil && settings.draft == nil, id: "default") { settings.choose(nil) }
-            ForEach(settings.profiles) { profile in
-                RowLine()
-                row(profile.name, line(profile.contextTokens, KVPrecision(rawValue: profile.kvCodec) ?? .k8v4, profile.expertSlots ?? settings.table?.fewest ?? 0),
-                    engine.figures(of: profile, model: model).speed,
-                    on: settings.selected?.id == profile.id && settings.draft == nil, id: String(profile.id)) { settings.choose(profile) }
+            ForEach(Array(settings.rows.enumerated()), id: \.element.id) { index, group in
+                if group.isHere {
+                    if index > 0 { RowLine() }
+                    row("Default", automatic(group.quant), engine.automaticFigures(of: group.quant).speed,
+                        on: settings.selected == nil && settings.draft == nil && model.id == group.id, id: "default|\(group.id)") { settings.choose(nil, of: group.quant) }
+                }
+                ForEach(Array(group.profiles.enumerated()), id: \.element.id) { place, profile in
+                    if index > 0 || group.isHere || place > 0 { RowLine() }
+                    row(profile.name, line(group.quant, profile.contextTokens, KVPrecision(rawValue: profile.kvCodec) ?? .k8v4, profile.expertSlots ?? settings.table?.fewest ?? 0),
+                        engine.figures(of: profile, model: group.quant).speed,
+                        on: settings.selected?.id == profile.id && settings.draft == nil, id: String(profile.id)) { settings.choose(profile, of: group.quant) }
+                }
             }
             if let draft = settings.draft {
                 RowLine()
-                row(draft, line(settings.context, settings.kv, settings.slots), settings.speed, on: true, id: "draft") {}
+                row(draft, line(model, settings.context, settings.kv, settings.slots), settings.speed, on: true, id: "draft") {}
             }
         }
         .padding(.horizontal, 16)
@@ -133,14 +149,14 @@ struct ProfileEditor: View {
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 20))
     }
 
-    private var automatic: String {
-        guard let table = settings.table, let set = table.automatic else { return " " }
-        return line(set.context, set.kv, table.fewest)
+    private func automatic(_ quant: ModelVariant) -> String {
+        if quant.id == model.id, let table = settings.table, let set = table.automatic { return line(quant, set.context, set.kv, table.fewest) }
+        return ([quant.quantLabel] + (engine.automaticFigures(of: quant).context.map { [contextLabel($0)] } ?? [])).joined(separator: ", ")
     }
 
-    private func line(_ context: Int, _ kv: KVPrecision, _ slots: Int) -> String {
+    private func line(_ quant: ModelVariant, _ context: Int, _ kv: KVPrecision, _ slots: Int) -> String {
         let experts = settings.table?.experts ?? 0
-        return "\(contextLabel(context)), KV \(kv.keyBits)/\(kv.valueBits)" + (experts > 0 ? ", \(slots * 100 / experts)% experts in memory" : "")
+        return "\(quant.quantLabel), \(contextLabel(context)), KV \(kv.keyBits)/\(kv.valueBits)" + (experts > 0 ? ", \(slots * 100 / experts)% experts" : "")
     }
 
     private func row(_ name: String, _ detail: String, _ speed: Double?, on: Bool, id: String, pick: @escaping () -> Void) -> some View {
@@ -165,9 +181,14 @@ struct ProfileEditor: View {
 
     private func heldItems(_ id: String) -> [HoldItem] {
         let profile = settings.profiles.first { String($0.id) == id }
-        let copy = HoldItem(title: "Make a copy") { withAnimation(motion) { settings.copy(profile, isDraft: id == "draft") } }
+        let copy = HoldItem(title: "Make a copy") {
+            withAnimation(motion) {
+                if let group = settings.rows.first(where: { id == "default|\($0.id)" }) { settings.choose(nil, of: group.quant) }
+                settings.copy(profile, isDraft: id == "draft")
+            }
+        }
         // Default is the engine's own choice: it can be copied, not changed.
-        if id == "default" { return [copy] }
+        if id.hasPrefix("default|") { return [copy] }
         return [
             HoldItem(title: "Rename") {
                 renaming = profile
@@ -284,7 +305,13 @@ struct ProfileEditor: View {
                 Text("Memory plan").scaled(16)
                 Spacer()
                 switch settings.plan {
+                case .working where settings.failed: Text("Couldn’t be planned").scaled(15).foregroundStyle(Theme.muted)
                 case .working: Spinner().accessibilityLabel("Planning")
+                case .done where settings.isPlanningQuants:
+                    HStack(spacing: 8) {
+                        Text("\(settings.plannedQuants) of \(settings.quants.count) quants").scaled(15).monospacedDigit().foregroundStyle(Theme.muted)
+                        Spinner().accessibilityHidden(true)
+                    }
                 case .done: GlyphIcon(.tick, size: 20).foregroundStyle(.primary).accessibilityElement().accessibilityLabel("Planned")
                 case .refused: Text("Doesn’t fit").scaled(15).foregroundStyle(Theme.over)
                 }
@@ -303,19 +330,45 @@ struct ProfileEditor: View {
 
     private var controls: some View {
         VStack(spacing: 0) {
-            stepper("Context", contextLabel(settings.context), settings.context, less: settings.nextContext(false) != nil, more: settings.nextContext(true) != nil) {
-                settings.step(context: $0)
-            }
+            quant
+            RowLine()
             if let table = settings.table, table.experts > 0 {
-                RowLine()
-                stepper("Experts in memory", "\(settings.slots)", settings.slots, share: "\(settings.slots * 100 / table.experts)%", less: settings.canDropExpert, more: settings.canAddExpert) {
+                stepper("Experts in memory", "\(settings.slots)", settings.slots, share: "(\(settings.slots * 100 / table.experts)%)", less: settings.canDropExpert, more: settings.canAddExpert) {
                     settings.step(experts: $0 ? 1 : -1)
                 }
+                RowLine()
+            }
+            stepper("Context", contextLabel(settings.context), settings.context, less: settings.nextContext(false) != nil, more: settings.nextContext(true) != nil) {
+                settings.step(context: $0)
             }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 4)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 20))
+    }
+
+    /// The quant, over the column of the figures below it.
+    private var quant: some View {
+        HStack(spacing: 0) {
+            Text("Quant").scaled(16)
+            Spacer()
+            Button { Haptics.tick(); choosingQuant = true } label: {
+                HStack(spacing: 4) {
+                    Text(model.quantLabel).scaled(16, .semibold).lineLimit(1)
+                    GlyphIcon(.down, size: 14).foregroundStyle(Theme.muted)
+                }
+                .padding(.horizontal, 8)
+                .frame(width: 116, height: 36)
+                .background(Theme.button, in: RoundedRectangle(cornerRadius: 12))
+                .frame(height: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(Bare())
+            .accessibilityLabel("Quant: \(model.quantLabel)")
+            // Its middle is the middle of the 84 points between − and +.
+            .padding(.trailing, 14)
+        }
+        .frame(height: 54)
     }
 
     private func stepper(_ title: String, _ value: String, _ number: Int, share: String? = nil, less: Bool, more: Bool, step: @escaping (Bool) -> Void) -> some View {
@@ -327,7 +380,7 @@ struct ProfileEditor: View {
                 Text(value).font(.system(size: 16, weight: .semibold).monospacedDigit())
                     .contentTransition(reduceMotion ? .identity : .numericText(value: Double(number)))
                     .animation(motion, value: number)
-                // A share beside a count is grey, without parentheses.
+                // A share beside a count is grey, in parentheses.
                 if let share { Text(share).font(.system(size: 16).monospacedDigit()).foregroundStyle(Theme.muted) }
             }
             .frame(minWidth: 84)
@@ -438,15 +491,18 @@ struct ProfileEditor: View {
             } else {
                 // Over, both are off: grey fill, grey words.
                 let off = settings.table == nil || settings.over != nil
+                let verb = settings.needsDownload ? "Download" : "Save"
                 HStack(spacing: 10) {
                     Button { Haptics.firm(); settings.save(.save) } label: {
-                        Text("Save").foregroundStyle(off ? Theme.faint : Theme.text).frame(width: 112, height: 52).background(Theme.inset, in: Capsule())
+                        Text(verb).foregroundStyle(off ? Theme.faint : Theme.text).frame(width: 112, height: 52).background(Theme.inset, in: Capsule())
                     }
                     Button { Haptics.firm(); settings.save(.saveAsDefault) } label: {
-                        Text("Save and set default").foregroundStyle(off ? Theme.faint : Theme.onMain).frame(maxWidth: .infinity).frame(height: 52)
+                        Text("\(verb) and set default").foregroundStyle(off ? Theme.faint : Theme.onMain).frame(maxWidth: .infinity).frame(height: 52)
                             .background(off ? Theme.inset : Theme.main, in: Capsule())
                     }
                 }
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
                 .buttonStyle(Bare())
                 .disabled(off)
             }

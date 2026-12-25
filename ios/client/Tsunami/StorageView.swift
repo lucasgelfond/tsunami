@@ -23,12 +23,13 @@ final class StorageModel: ObservableObject {
     /// The saved conversation states exist only once the KV cache on disk does: the row is there only then.
     @Published private(set) var hasConversationState = false
     @Published var asking: StorageAsk?
-    @Published var info: StorageCache?
 
     init(_ sources: Sources) {
         self.sources = sources
         refresh()
     }
+
+    var models: [StorageModelGroup] { StorageModelGroup.of(rows) }
 
     var summary: StorageSummary {
         StorageSummary(models: rows.reduce(0) { $0 + $1.bytes }, cache: artifactBytes + stateBytes, free: free)
@@ -75,8 +76,9 @@ final class StorageModel: ObservableObject {
                 return there.map { variant in
                     let own = variant.downloadFiles.reduce(Int64(0)) { $0 + StorageDisk.bytes(at: ModelCatalog.localURL(for: $1.fileName)) }
                     let draft = ownDraft(of: variant, among: there)
-                    return StorageModelRow(id: variant.id, name: variant.menuTitle, quant: ModelName.quant(in: variant.quantLabel) ?? variant.quantLabel,
-                                           bytes: own + (draft.map { StorageDisk.bytes(at: ModelCatalog.localURL(for: $0.fileName)) } ?? 0))
+                    return StorageModelRow(id: variant.id, name: variant.displayName, quant: ModelName.quant(in: variant.quantLabel) ?? variant.quantLabel,
+                                           bytes: own + (draft.map { StorageDisk.bytes(at: ModelCatalog.localURL(for: $0.fileName)) } ?? 0),
+                                           model: variant.repository, profiles: engine.savedProfiles(of: variant).map(\.name))
                 }
             },
             remove: { row in
@@ -130,15 +132,16 @@ struct StorageView: View {
                 card.padding(.top, 10)
                 heading("Models")
                 list {
-                    ForEach(Array(model.rows.enumerated()), id: \.element.id) { index, row in
+                    ForEach(Array(model.models.enumerated()), id: \.element.id) { index, group in
                         if index > 0 { line }
-                        modelRow(row)
+                        modelRow(group)
+                        ForEach(group.quants) { quantRow($0) }
                     }
                     if model.rows.isEmpty {
                         Text("No models on this iPhone").scaled(17).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 56, alignment: .leading).padding(.horizontal, 16)
                     }
                 }
-                heading("Application cache")
+                heading("Cache")
                 list {
                     if model.hasConversationState {
                         cacheRow(.conversationState, bytes: model.stateBytes)
@@ -159,9 +162,6 @@ struct StorageView: View {
         }
         .onAppear {
             model.refresh()
-            #if DEBUG
-            if DebugScreen.asked == .storageInfo { model.info = model.hasConversationState ? .conversationState : .artifacts }
-            #endif
         }
     }
 
@@ -206,10 +206,10 @@ struct StorageView: View {
             .clipShape(RoundedRectangle(cornerRadius: 10))
             .padding(.top, 18)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Models \(StorageText.size(summary.models)), application cache \(StorageText.size(summary.cache)), free \(StorageText.size(summary.free))")
+            .accessibilityLabel("Models \(StorageText.size(summary.models)), cache \(StorageText.size(summary.cache)), free \(StorageText.size(summary.free))")
             HStack(spacing: 12) {
                 legend("Models", Theme.weightsPart)
-                legend("Application cache", Theme.contextPart)
+                legend("Cache", Theme.contextPart)
                 legend("Free", Color(uiColor: .tertiarySystemFill))
             }
             .scaled(13).foregroundStyle(.secondary).lineLimit(1).fixedSize(horizontal: false, vertical: true)
@@ -224,7 +224,7 @@ struct StorageView: View {
     }
 
     private func heading(_ title: String) -> some View {
-        Text(title).scaled(15, .semibold).foregroundStyle(.secondary)
+        Text(title).scaled(21, .semibold)
             .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4).padding(.top, 6)
             .accessibilityAddTraits(.isHeader)
     }
@@ -237,47 +237,51 @@ struct StorageView: View {
 
     private var line: some View { Rectangle().fill(Color(uiColor: .separator)).frame(height: 0.5).padding(.leading, 16) }
 
-    private func modelRow(_ row: StorageModelRow) -> some View {
-        HStack(spacing: 14) {
-            (Text(row.name) + Text(" (\(row.quant))").foregroundStyle(.secondary)).scaled(17).lineLimit(2)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Text(StorageText.size(row.bytes)).scaled(17).foregroundStyle(.secondary).monospacedDigit()
-            Button("Remove") { model.askRemove(row) }
-                .scaled(17).foregroundStyle(Color(uiColor: .systemRed)).buttonStyle(Bare())
-                .accessibilityIdentifier("remove-\(row.id)")
-                .accessibilityLabel("Remove \(row.name)")
+    private func modelRow(_ group: StorageModelGroup) -> some View {
+        HStack(spacing: 10) {
+            MakerLogo(name: "\(group.name) \(group.id)")
+            Text(group.name).scaled(18, .semibold).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+            if let total = group.total {
+                Text(StorageText.size(total)).scaled(16, .semibold).monospacedDigit().padding(.trailing, 36)
+                    .accessibilityIdentifier("total-\(group.id)")
+            }
         }
         .padding(.horizontal, 16).frame(minHeight: 56)
+    }
+
+    private func quantRow(_ row: StorageModelRow) -> some View {
+        VStack(spacing: 0) {
+            Rectangle().fill(Color(uiColor: .separator)).frame(height: 0.5)
+            HStack(spacing: 4) {
+                Text(row.quant).scaled(16, .medium).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                Text(StorageText.size(row.bytes)).scaled(16).foregroundStyle(.secondary).monospacedDigit()
+                trash("Remove \(row.name) \(row.quant)", id: "remove-\(row.id)") { model.askRemove(row) }
+            }
+            .frame(minHeight: 50)
+        }
+        .padding(.leading, 58).padding(.trailing, 16)
         .accessibilityElement(children: .contain)
     }
 
     private func cacheRow(_ cache: StorageCache, bytes: Int64, known: Bool = true) -> some View {
-        HStack(spacing: 14) {
-            HStack(spacing: 8) {
-                Text(cache.title).scaled(17).lineLimit(1)
-                Button { model.info = cache } label: {
-                    GlyphIcon(.info, size: 18, line: 2).foregroundStyle(Color(uiColor: .tertiaryLabel)).frame(width: 28, height: 28).contentShape(Rectangle())
-                }
-                .buttonStyle(Bare())
-                .accessibilityLabel(cache == .artifacts ? "About the artifact cache" : "About conversation state")
-                .accessibilityIdentifier("info-\(cache.rawValue)")
-                .popover(isPresented: Binding(get: { model.info == cache }, set: { if !$0, model.info == cache { model.info = nil } })) {
-                    Text(cache == .artifacts ? StorageText.artifactCacheInfo : StorageText.conversationStateInfo)
-                        .scaled(15).lineSpacing(3).foregroundStyle(.primary)
-                        .padding(.horizontal, 16).padding(.vertical, 14)
-                        .frame(width: 300, alignment: .leading)
-                        .presentationCompactAdaptation(.popover)
-                        .presentationBackground(Color(uiColor: .tertiarySystemBackground))
-                }
-                Spacer(minLength: 0)
-            }
-            Text(known ? StorageText.size(bytes) : "Unknown").scaled(17).foregroundStyle(.secondary).monospacedDigit()
+        HStack(spacing: 4) {
+            Text(cache.title).scaled(16, .medium).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+            Text(known ? StorageText.size(bytes) : "Unknown").scaled(16).foregroundStyle(.secondary).monospacedDigit()
                 .accessibilityIdentifier("size-\(cache.rawValue)")
-            Button("Clear") { model.askClear(cache) }
-                .scaled(17).foregroundStyle(Color(uiColor: .systemRed)).buttonStyle(Bare())
-                .accessibilityIdentifier("clear-\(cache.rawValue)")
-                .accessibilityLabel("Clear \(cache.title.lowercased())")
+            trash("Clear \(cache.title.lowercased())", id: "clear-\(cache.rawValue)") { model.askClear(cache) }
+                .disabled(known && bytes == 0)
+                .opacity(known && bytes == 0 ? 0.3 : 1)
         }
-        .padding(.horizontal, 16).frame(minHeight: 56)
+        .padding(.horizontal, 16).frame(minHeight: 52)
+    }
+
+    private func trash(_ label: String, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            GlyphIcon(.trash, size: 20).foregroundStyle(Color(uiColor: .systemRed)).frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(Bare())
+        .padding(.trailing, -12)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(id)
     }
 }

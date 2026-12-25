@@ -116,6 +116,7 @@ struct ContentView: View {
             chatStore.models.attach(engine)
             meter.attach(chat: chatStore, engine: engine)
             engine.onModelReady = { _, _ in chatStore.prime(engine: engine) }
+            engine.useForChat = { chatStore.choose($0, engine: engine) }
             // iOS may start the app unseen, for the title task: that loads nothing.
             loadsWhenSeen = BackgroundTitles.inBackground
             let mayLoad = !loadsWhenSeen && ModelDeaths.mayLoad()
@@ -128,7 +129,7 @@ struct ContentView: View {
                     // The open chat that waited for it gets it; with a new session open and nothing in
                     // memory, it is simply ready to use.
                     if chatStore.activeChatIsFixed { chatStore.downloaded(variant, engine: engine) }
-                    else if engine.state != "ready", !engine.isBusy { chatStore.choose(variant, engine: engine) }
+                    else if !engine.isBusy, engine.state != "ready" || engine.waitsAsDefault(variant) { chatStore.choose(variant, engine: engine) }
                 }
             }
 
@@ -203,7 +204,7 @@ struct ContentView: View {
             case .searchStart, .search, .searchNone: searching = true
             case .attach: attaching = true
             case .toolLevels: showTools = true
-            case .storage, .storageInfo: showStorage = true
+            case .storage: showStorage = true
             case .startMid, .startDone, .startOpen, .onPick, .onDownload, .onReady: showOnboarding = true
             case .chat, .chatMissing, nil: break
             default: showModels = true
