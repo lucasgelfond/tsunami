@@ -1,0 +1,129 @@
+{
+  "source": "IMG_2603.MOV",
+  "output": "IMG_2603_edit_v16.mov",
+  "fps": 30,
+  "totalFrames": 790,
+  "durationSeconds": 26.3333,
+  "video": {
+    "rotateDegrees": 180,
+    "crop": {
+      "width": 1440,
+      "height": 810,
+      "x": 275,
+      "y": 140,
+      "note": "applied after rotation"
+    },
+    "scale": {
+      "width": 1920,
+      "height": 1080,
+      "filter": "lanczos"
+    },
+    "lutyuv10bit": {
+      "y": "val-if(between(val,414,896),876*0.08*pow(sin(PI*(val-414)/482),2),0)",
+      "u": "(val-512)*1.15+512",
+      "v": "(val-512)*1.15+512"
+    }
+  },
+  "segments": [
+    {
+      "label": "Turn on airplane mode",
+      "sourceStart": 31.3,
+      "sourceEnd": 33.3,
+      "outputStart": 0.0,
+      "outputEnd": 2.0,
+      "frames": 60,
+      "speed": 1,
+      "audio": true
+    },
+    {
+      "label": "Open keyboard, delete typo",
+      "sourceStart": 33.3,
+      "sourceEnd": 38.0,
+      "outputStart": 2.0,
+      "outputEnd": 2.4,
+      "frames": 12,
+      "speed": 11.8,
+      "audio": false
+    },
+    {
+      "label": "Type \"make me\"",
+      "sourceStart": 38.0,
+      "sourceEnd": 38.7333,
+      "outputStart": 2.4,
+      "outputEnd": 3.1333,
+      "frames": 22,
+      "speed": 1,
+      "audio": true
+    },
+    {
+      "label": "Type the rest of the prompt",
+      "sourceStart": 38.7333,
+      "sourceEnd": 112.5333,
+      "outputStart": 3.1333,
+      "outputEnd": 4.0667,
+      "frames": 28,
+      "speed": 79.1,
+      "audio": false
+    },
+    {
+      "label": "Tap send",
+      "sourceStart": 112.5333,
+      "sourceEnd": 113.5,
+      "outputStart": 4.0667,
+      "outputEnd": 5.0333,
+      "frames": 29,
+      "speed": 1,
+      "audio": true
+    },
+    {
+      "label": "Put the phone down",
+      "sourceStart": 113.5,
+      "sourceEnd": 116.3,
+      "outputStart": 5.0333,
+      "outputEnd": 5.5,
+      "frames": 14,
+      "speed": 6.0,
+      "audio": false
+    },
+    {
+      "label": "Model writes the game",
+      "sourceStart": 116.3,
+      "sourceEnd": 1421.0,
+      "outputStart": 5.5,
+      "outputEnd": 7.1333,
+      "frames": 49,
+      "speed": 798.8,
+      "audio": false
+    },
+    {
+      "label": "Scroll up, tap the file",
+      "sourceStart": 1421.0,
+      "sourceEnd": 1423.2667,
+      "outputStart": 7.1333,
+      "outputEnd": 9.4,
+      "frames": 68,
+      "speed": 1,
+      "audio": true
+    },
+    {
+      "label": "Game loads",
+      "sourceStart": 1423.2667,
+      "sourceEnd": 1425.6667,
+      "outputStart": 9.4,
+      "outputEnd": 10.0,
+      "frames": 18,
+      "speed": 4.0,
+      "audio": false
+    },
+    {
+      "label": "Tap Start and play",
+      "sourceStart": 1425.6667,
+      "sourceEnd": 1442.0,
+      "outputStart": 10.0,
+      "outputEnd": 26.3333,
+      "frames": 490,
+      "speed": 1,
+      "audio": true
+    }
+  ]
+}
