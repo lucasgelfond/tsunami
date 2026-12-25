@@ -4,7 +4,7 @@
 
 Tsunami is an inference engine for the edge: WebGPU, WebNN, iOS/CoreML. It’s built as a set of alternative backends for [Magnitude](https://github.com/magnitudedev/magnitude), an existing local inference product that has excellent handling of MoE streaming, memory planning on light hardware, and existing/mature handling of GGUFs, tokenization, and a variety of model families.
 
-Tsunami implements traits from Magnitude’s `seismic` runtime, implementing the API they define upstream. We try not to vendor too much code and use as much upstream as we can, providing new backends and a few relevant speedups (which we plan to upstream!).
+Tsunami builds on Magnitude’s `seismic` runtime, and our backends mirror the interfaces it defines upstream. We try not to vendor too much code and use as much upstream as we can, providing new backends and a few relevant speedups (which we plan to upstream!).
 
 Examples of a WebGPU/WebNN implementations are in the `web` folder.
 
