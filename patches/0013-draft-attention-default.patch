@@ -1,0 +1,40 @@
+--- a/inference/engine/families/dflash/src/lib.rs
++++ b/inference/engine/families/dflash/src/lib.rs
+@@ -424,7 +424,8 @@
+         )?
+     } else {
+         let (domains, block_attention): (Vec<_>, Vec<_>) =
+-            layer_attention(&m, block_count, context_length, false)?
++            // The published converters leave it out, and llama.cpp runs every block without a causal mask.
++            layer_attention(&m, block_count, context_length, true)?
+                 .into_iter()
+                 .unzip();
+         let rotary = rotary_table(&m, width)?;
+--- a/inference/engine/families/dflash/tests/interpretation.rs
++++ b/inference/engine/families/dflash/tests/interpretation.rs
+@@ -721,15 +721,19 @@
+ }
+ 
+ #[test]
+-fn missing_causality_is_not_inferred_from_windows() {
+-    let (mut directory, model) = qwen_draft();
++fn missing_causality_is_bidirectional() {
++    let (mut directory, model) = qwen_draft();
++    let causality = directory
++        .metadata
++        .iter_mut()
++        .find(|entry| entry.name == "dflash.attention.causal")
++        .unwrap();
++    causality.value = Value::Scalar(Scalar::Bool(false));
++    let declared = inspect_qwen(&directory, &model).unwrap();
+     directory
+         .metadata
+         .retain(|entry| entry.name != "dflash.attention.causal");
+-    assert_eq!(
+-        inspect_qwen(&directory, &model),
+-        Err(Error::MissingCausality)
+-    );
++    assert_eq!(inspect_qwen(&directory, &model).unwrap(), declared);
+ }
+ 
+ #[test]

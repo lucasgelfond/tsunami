@@ -5,7 +5,7 @@ use std::process::Command;
 fn main() {
     println!("cargo::rustc-check-cfg=cfg(has_apple_coreml)");
     println!("cargo::rustc-check-cfg=cfg(has_ane_native)");
-    println!("cargo:rerun-if-changed=csrc/coreml_drafter.m");
+    println!("cargo:rerun-if-changed=csrc");
     println!("cargo:rerun-if-env-changed=ANE_NATIVE_DIR");
 
     let target_vendor = env::var("CARGO_CFG_TARGET_VENDOR").unwrap_or_default();
@@ -15,7 +15,6 @@ fn main() {
 
     if target_vendor == "apple" && has_coreml_feature {
         let out_dir = PathBuf::from(env::var("OUT_DIR").unwrap());
-        let obj = out_dir.join("coreml_drafter.o");
         let lib = out_dir.join("libtsunami_coreml_drafter.a");
 
         let mut cmd = Command::new("clang");
@@ -23,10 +22,11 @@ fn main() {
             "-fobjc-arc",
             "-O2",
             "-c",
-            "csrc/coreml_drafter.m",
-            "-o",
-            obj.to_str().unwrap(),
         ]);
+        let sources = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap()).join("csrc");
+        // One object a source, beside each other in the output folder.
+        cmd.args(["coreml_drafter.m", "coreml_run.m"].map(|name| sources.join(name)))
+            .current_dir(&out_dir);
 
         let rust_target = env::var("TARGET").unwrap_or_default();
         let sdk_name = match target_os.as_str() {
@@ -61,7 +61,8 @@ fn main() {
         assert!(status.success(), "clang failed compiling csrc/coreml_drafter.m");
 
         let ar_status = Command::new("ar")
-            .args(["rcs", lib.to_str().unwrap(), obj.to_str().unwrap()])
+            .args(["rcs", lib.to_str().unwrap(), "coreml_drafter.o", "coreml_run.o"])
+            .current_dir(&out_dir)
             .status()
             .expect("failed to invoke ar");
         assert!(

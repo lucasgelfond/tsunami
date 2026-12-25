@@ -94,7 +94,8 @@ struct AppState {
     /// GGUF's header, sharing the tokenizer between a repo's quants, and caches it.
     previews: tokio::sync::OnceCell<ManagedModelStore>,
     /// Estimates run one at a time.
-    estimating: tokio::sync::Mutex<()>,
+    /// A permit for each plan that may be made at once.
+    estimating: tokio::sync::Semaphore,
     /// Counts loads and unloads: a load that is not the latest of them gives its model up.
     asked: std::sync::atomic::AtomicU64,
     /// Held while a model loads or is let go of, so no two are ever in memory.
@@ -204,6 +205,9 @@ struct LoadRequest {
     model_name: Option<String>,
     model_path: String,
     draft_path: Option<String>,
+    /// The same drafter compiled for Core ML, in a folder with its `drafter.json` and
+    /// `codebooks.bin`: it then drafts on the Neural Engine in place of `draft_path`'s.
+    coreml_draft: Option<PathBuf>,
     /// The model's vision projector: with it the load takes pictures, and holds fewer
     /// experts for the memory it needs.
     projector_path: Option<PathBuf>,
@@ -449,6 +453,8 @@ async fn api_load(
         _ => req.draft_path.map(PathBuf::from).filter(|p| p.exists()),
     };
 
+    let coreml_draft = req.coreml_draft.filter(|_| draft_path.is_some());
+
     state.set_status(|s| {
         s.state = "loading".into();
         s.model_id = Some(model_id.clone());
@@ -635,9 +641,23 @@ async fn api_load(
             }
         }
 
+        let mut on_neural_engine = false;
         let result: Result<LoadedModel, String> = if let Some(failure) = plan_failure.clone() {
             Err(failure)
         } else {
+        let drafter = coreml_draft.as_deref().map(|folder| tsunami_ios::coreml_drafter::CoreMlDrafter::open(folder, &model_path)).transpose();
+        let drafter = match drafter {
+            Ok(drafter) => drafter,
+            Err(err) => {
+                progress::log_line(format!("[draft] Core ML drafter not used, drafting on the GPU: {err}"));
+                None
+            }
+        };
+        if drafter.is_some() {
+            on_neural_engine = true;
+            lap("Core ML drafter ready");
+        }
+        tsunami_ios::install_external_drafter(drafter.map(|d| std::sync::Arc::new(d) as _));
         let model_path = model_path.clone();
         let draft_path = draft_path.clone();
         let model_id = model_id.clone();
@@ -854,6 +874,8 @@ async fn api_load(
             .ok()
             .and_then(|s| s.load_began.map(|b| b.elapsed().as_secs_f64()))
             .unwrap_or(0.0);
+        // The loaded model holds it from here, and lets go of it when it goes.
+        tsunami_ios::install_external_drafter(None);
         if let Err(err) = &result {
             progress::log_line(format!("[load] full error: {err}"));
         }
@@ -871,7 +893,8 @@ async fn api_load(
         match result {
             Ok(loaded) => {
                 let ctx = loaded.context_tokens;
-                let drafting = loaded.drafting.clone();
+                // What really drafts: a Core ML drafter that did not open leaves the GPU's.
+                let drafting = if on_neural_engine && loaded.drafting != "plain" { "coreml".to_owned() } else { loaded.drafting.clone() };
                 progress::log_line(format!("[load] ready: {} ctx={ctx} drafting={drafting} in {total_seconds:.1}s", loaded.model_id));
                 // Under the lock an unload takes too, so that it finds this model or stops it.
                 let Ok(mut held) = state_bg.loaded.write() else { return };
@@ -1176,6 +1199,9 @@ async fn api_plan(State(state): State<Arc<AppState>>, Json(req): Json<PlanReques
     }
 }
 
+/// Plans are worked out on the CPU alone, each from its own header.
+const PLANS_AT_ONCE: u32 = 3;
+
 /// Three ready-made settings (most context, balanced, fastest) from Magnitude's
 /// plan at 8-bit and 4-bit KV, without loading the model.
 async fn api_plan_choices(State(state): State<Arc<AppState>>, Json(req): Json<PlanRequest>) -> Response {
@@ -1186,7 +1212,7 @@ async fn api_plan_choices(State(state): State<Arc<AppState>>, Json(req): Json<Pl
         _ => ModelMethod::Auto,
     };
     let cache_dir = state.cache_dir.clone();
-    let _one = state.estimating.lock().await;
+    let _all = state.estimating.acquire_many(PLANS_AT_ONCE).await;
     let source = req.source.clone().unwrap_or(ModelSource {
         path: Some(PathBuf::from(&req.model_path)),
         repository: None,
@@ -1446,14 +1472,12 @@ async fn api_estimate(State(state): State<Arc<AppState>>, Json(req): Json<Estima
         Err(err) => return fail(StatusCode::BAD_GATEWAY, err),
     };
     let header_seconds = began.elapsed().as_secs_f64();
-    // One plan at a time, but headers arrive side by side.
-    let _one = state.estimating.lock().await;
+    let _permit = state.estimating.acquire().await;
     let cache_dir = state.cache_dir.clone();
     let in_use = state.status.read().is_ok_and(|s| s.state == "loading" || s.state == "ready");
     let planned = tokio::task::spawn_blocking(move || {
         // Below the interface and a reply, unless someone looks at a page that waits for it.
         let _qos = if urgent { ThreadQos::user_initiated() } else { ThreadQos::utility() };
-        let _fg = urgent.then(plans::ForegroundPlan::begin);
         let behind = if urgent { plans::Behind::Work } else { plans::Behind::Everything };
         let model = &source.model;
         // The plan an automatic load of this model will use: kept for it.
@@ -1466,12 +1490,18 @@ async fn api_estimate(State(state): State<Arc<AppState>>, Json(req): Json<Estima
             weight_cap_bytes: None,
         };
         let key = plans::PlanKey::of(&request, &cache_dir);
-        let plan = || plans::stored(&cache_dir, &key).map_or_else(|| plans::plan(&cache_dir, &request, &key, behind), Ok);
-        let mut chosen = plan()?;
-        if chosen.fits && chosen.decode_tokens_per_second.is_none() && !in_use {
+        let plan = || {
+            // Begun here, not while waiting for a measurement: the plans that one waits for
+            // stand aside for this.
+            let _fg = urgent.then(plans::ForegroundPlan::begin);
+            plans::stored(&cache_dir, &key).map_or_else(|| plans::plan(&cache_dir, &request, &key, behind), Ok)
+        };
+        let unmeasured = |plan: &progress::LoadPlan| plan.fits && plan.decode_tokens_per_second.is_none() && !in_use;
+        let mut chosen = progress::beside_plans(plan)?;
+        if unmeasured(&chosen) {
             let resolved = resolve_engine(model, None, ModelMethod::Plain, None, true, Some(4096), &cache_dir, None, None)?;
             progress::settle_machine(&resolved.manifest)?;
-            chosen = plan()?;
+            chosen = progress::beside_plans(plan)?;
         }
         Ok::<_, String>(chosen)
     })
@@ -1906,7 +1936,7 @@ pub extern "C" fn tsunami_start_server(
             }),
             http_client: reqwest::Client::new(),
             previews: tokio::sync::OnceCell::new(),
-            estimating: tokio::sync::Mutex::new(()),
+            estimating: tokio::sync::Semaphore::new(PLANS_AT_ONCE as usize),
             asked: std::sync::atomic::AtomicU64::new(0),
             turn: std::sync::Mutex::new(()),
             foreground_plan_gen: Arc::new(std::sync::atomic::AtomicU64::new(0)),

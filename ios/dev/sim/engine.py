@@ -137,6 +137,16 @@ QUANTS = {"IQ1_S": 21_272_000, "IQ2_XXS": 23_397_000, "IQ2_S": 25_540_000, "IQ3_
 HEAVIER = {"Q3_K_XL": 0.4e9, "IQ4_XS": 5e9, "Q8_0": 5e9}
 
 
+# Drafters at /hub: the repositories a search finds by their tag, and their files. The first is for this app, the second another app's.
+CORE_ML, OTHER_CORE_ML, GGUF_DRAFTS = "tsunami/Qwen4-35B-A3B-DFlash2-CoreML", "someone/Qwen4-35B-A3B-DFlash2-CoreML", "tsunami/Qwen4-35B-A3B-DFlash2-GGUF"
+DRAFTERS = {
+    CORE_ML: {"drafter.json": 200, "drafter.mlpackage/Manifest.json": 600, "drafter.mlpackage/Data/com.apple.CoreML/weights/weight.bin": 20_000_000, "codebooks.bin": 1_000_000},
+    OTHER_CORE_ML: {"model.mlpackage/Manifest.json": 600},
+    GGUF_DRAFTS: {"Qwen4-35B-A3B-DFlash2-BF16.gguf": 40_000_000, "Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf": 12_000_000, "README.md": 900},
+}
+DRAFTER_SETTINGS = {"target": "Qwen/Qwen4-35B-A3B", "method": "dflash2", "bits": 8, "gguf": GGUF_DRAFTS + "/Qwen4-35B-A3B-DFlash2-BF16.gguf", "speedup": 1.4}
+
+
 # Those planned since the reset: a table has nothing to say about the others, like the engine's.
 PLANNED = set()
 
@@ -564,9 +574,17 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)
+        elif path == "/hub/api/models":
+            asked = self.path.split("?")[1]
+            found = [r for r in DRAFTERS if ("CoreML" in r) == ("filter=coreml" in asked)] if "dflash" in asked else []
+            self.send([{"id": r, "downloads": 5, "gguf": None if "CoreML" in r else {"architecture": "dflash"}} for r in found])
+        elif path.startswith("/hub/") and path.endswith("/resolve/main/drafter.json"):
+            self.send(DRAFTER_SETTINGS)
         elif path.startswith("/hub/api/models/"):
             repository = "/".join(path.split("/")[4:6])
-            if "/tree/" in path:
+            if "/tree/" in path and repository in DRAFTERS:
+                self.send([{"type": "file", "path": f, "size": n} for f, n in DRAFTERS[repository].items()])
+            elif "/tree/" in path:
                 self.send([{"type": "file", "path": "%s-%s.gguf" % (repository.split("/")[1].removesuffix("-GGUF"), q), "size": n} for q, n in QUANTS.items()])
             else:
                 self.send({"id": repository, "sha": "main", "downloads": 1})
@@ -585,7 +603,7 @@ class Handler(BaseHTTPRequestHandler):
                 stage = "Reading model & planning memory…" if done < 0.25 else "Preparing" if done < 0.5 else "Initializing" if done < 0.9 else "Loading"
                 if FIRST_LOAD and done >= 0.9: stage = "Initializing"
             self.send({"stage": stage, "state": STATE["state"], "model_id": STATE["model"], "model_name": STATE["model"], "calibration_records": 0 if FIRST_LOAD else 4000,
-                       "context_tokens": STATE["context"], "drafting": "plain", "available_memory_bytes": 2_000_000_000, "phases": load_phases(min(1.0, (time.time() - STATE["at"]) / max(LOAD_SECONDS, 0.001)), time.time() - STATE["at"], FIRST_LOAD) if LOAD_PHASES and STATE["state"] == "loading" else [], "log": [],
+                       "context_tokens": STATE["context"], "drafting": STATE.get("drafting", "plain"), "available_memory_bytes": 2_000_000_000, "phases": load_phases(min(1.0, (time.time() - STATE["at"]) / max(LOAD_SECONDS, 0.001)), time.time() - STATE["at"], FIRST_LOAD) if LOAD_PHASES and STATE["state"] == "loading" else [], "log": [],
                        "load_seconds": LOAD_SECONDS, "plan": plan(STATE["context"], STATE["kv"]) if on else None, "vision": False, "kv_codec": STATE["kv"],
                        "setting_refused": False, "untuned": 0 if STATE["model"] in TUNED else UNTUNED})
         elif path == "/sim/log":
@@ -696,11 +714,11 @@ class Handler(BaseHTTPRequestHandler):
                 note(event="load refused", model=body.get("model_id"), loaded=STATE["model"])
                 return self.send({"error": "A model is already loading; wait for it to finish."}, 409)
             note(event="load", model=body.get("model_id"), loaded=STATE["model"], state=STATE["state"], tune_kernels=bool(body.get("tune_kernels")),
-                 auto=bool(body.get("auto")), method=body.get("method"))
+                 auto=bool(body.get("auto")), method=body.get("method"), drafts=bool(body.get("draft_path")))
             if body.get("tune_kernels"):
                 TUNED.add(body.get("model_id") or body.get("id") or "model")
             STATE.update(state="loading", at=time.time(), model=body.get("model_id") or body.get("id") or "model",
-                         context=CONTEXT or body.get("context_tokens") or 65536, kv=body.get("kv_codec") or "affine-k8v4")
+                         drafting="coreml" if body.get("coreml_draft") else "dflash2" if body.get("draft_path") else "plain", context=CONTEXT or body.get("context_tokens") or 65536, kv=body.get("kv_codec") or "affine-k8v4")
             self.send({"ok": True})
         elif path == "/api/model/unload":
             note(event="unload", loaded=STATE["model"])
@@ -843,6 +861,9 @@ class Handler(BaseHTTPRequestHandler):
         # The speed and the first wait of the model asked for are the ones measured on the iPhone 16 Pro Max (see MEASURED).
         model = str(body.get("model") or STATE["model"] or "").lower()
         first_wait, speed = next((v for k, v in MEASURED.items() if k in model), (1.0, SPEED))
+        if body.get("temperature") == 0 and body.get("max_tokens"):
+            # The app times a drafter: quick, and twice as fast with one.
+            first_wait, speed = 0.05, SPEED * (4 if STATE.get("drafting") == "dflash2" else 2)
         try:
             self.close_connection = True
             begun = False

@@ -6,11 +6,14 @@
 //! bridge). Contains no UI or HTTP server — iOS apps link this backend
 //! directly from their own bridge layer.
 
+#[cfg(target_vendor = "apple")]
+pub mod coreml_drafter;
 pub mod external_drafter;
 
 pub use magnitude_artifacts;
 pub use magnitude_engine;
 pub use magnitude_executor;
+pub use magnitude_generation::install_external_drafter;
 pub use magnitude_serving;
 pub use magnitude_state;
 pub use seismic;

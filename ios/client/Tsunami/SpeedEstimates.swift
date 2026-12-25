@@ -29,7 +29,9 @@ final class SpeedEstimates: ObservableObject {
     /// The plans of the other quants of the models on the phone.
     private(set) lazy var quants = QuantPlanner(engine: engine, speeds: self)
     var planner: String { UserDefaults.standard.string(forKey: Self.plannerKey) ?? "none" }
-    private var worker: Task<Void, Never>?
+    private var workers = 0
+    /// As many plans as the engine makes at once.
+    private static let workerCount = 3
     private static let key = "tsunami_speed_estimates"
     private static let failedKey = "tsunami_failed_estimates"
     /// The planning code they came from: another one asks again, another app build does not.
@@ -130,11 +132,14 @@ final class SpeedEstimates: ObservableObject {
         }
         failed.remove(variant.id)
         waiting.insert((variant, commit, urgent), at: urgent ? 0 : waiting.count)
-        if worker == nil { worker = Task { await work() } }
+        if workers < Self.workerCount {
+            workers += 1
+            Task { await work() }
+        }
     }
 
     private func work() async {
-        defer { worker = nil }
+        defer { workers -= 1 }
         while !waiting.isEmpty {
             // Planning beside a load, a reply or its warm-up slows both and takes memory they
             // need, whoever asked for it.

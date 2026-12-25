@@ -26,6 +26,7 @@ struct ProfileEditor: View {
     @State private var naming = false
     @State private var name = ""
     @State private var choosingQuant = false
+    @State private var choosingDrafter = false
     @Namespace private var chosenBits
 
     init(subject: Subject, engine: EngineController, speeds: SpeedEstimates, downloads: DownloadManager) {
@@ -43,7 +44,7 @@ struct ProfileEditor: View {
             header
             ScrollView {
                 VStack(spacing: 12) {
-                    if ModelCatalog.isDownloaded(model) { Tuning(engine: engine, settings: settings) }
+                    Tuning(engine: engine, settings: settings)
                     profiles
                     if let warning { warningLine(warning) }
                     if LiveMemoryPressure.shouldWarnLargeContext(modelBytes: model.approxBytes, contextTokens: settings.context, deviceTotalBytes: ProcessInfo.processInfo.physicalMemory) {
@@ -57,7 +58,6 @@ struct ProfileEditor: View {
                     memory
                     controls
                     precision
-                    if let draft = model.draft { drafterCard(draft) }
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 76)
@@ -71,6 +71,11 @@ struct ProfileEditor: View {
         .overlay {
             FloatingSheet(isPresented: $choosingQuant) {
                 QuantList(settings: settings, speeds: speeds, downloads: downloads) { choosingQuant = false }
+            }
+        }
+        .overlay {
+            FloatingSheet(isPresented: $choosingDrafter) {
+                DrafterList(engine: engine, settings: settings, downloads: downloads) { choosingDrafter = false }
             }
         }
         .onChange(of: settings.isFinished) { _, finished in if finished { dismiss() } }
@@ -222,6 +227,21 @@ struct ProfileEditor: View {
         ].compactMap { $0 }
     }
 
+    private func names(_ parts: some RandomAccessCollection<Part>) -> some View {
+        ForEach(parts) { part in
+            HStack(spacing: 6) {
+                Circle().fill(part.color).frame(width: 8, height: 8)
+                Text(part.name)
+            }
+        }
+    }
+    private var reservedName: some View {
+        HStack(spacing: 6) {
+            Stripes().stroke(Theme.reserved, lineWidth: 2).frame(width: 8, height: 8).background(Theme.button).clipShape(RoundedRectangle(cornerRadius: 2))
+            Text("Reserved")
+        }
+    }
+
     private func gb(_ bytes: Double) -> String { String(format: "%.1f", bytes / 1e9) }
 
     /// The "x GB free" of the memory card, in bytes; less than nothing where the setting is over.
@@ -291,25 +311,23 @@ struct ProfileEditor: View {
             .overlay { if settings.isBlank { Skeleton(width: nil, height: 40, radius: 0) } }
             .clipShape(RoundedRectangle(cornerRadius: 10))
             .padding(.top, 18)
-            HStack(spacing: 12) {
+            Group {
                 if settings.isBlank {
-                    ForEach([64, 58, 46, 66], id: \.self) { Skeleton(width: $0, height: 11, radius: 4) }
+                    HStack(spacing: 12) { ForEach([64, 58, 46, 66], id: \.self) { Skeleton(width: $0, height: 11, radius: 4) } }.frame(height: 17)
                 } else {
-                    ForEach(parts) { part in
-                        HStack(spacing: 6) {
-                            Circle().fill(part.color).frame(width: 8, height: 8)
-                            Text(part.name)
+                    // With a drafter there can be too many for one line.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 12) { names(parts); reservedName }
+                        Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 6) {
+                            GridRow { names(parts.prefix(3)) }
+                            GridRow { names(parts.dropFirst(3)); reservedName }
                         }
-                    }
-                    HStack(spacing: 6) {
-                        Stripes().stroke(Theme.reserved, lineWidth: 2).frame(width: 8, height: 8).background(Theme.button).clipShape(RoundedRectangle(cornerRadius: 2))
-                        Text("Reserved")
                     }
                 }
             }
+            .lineLimit(1)
             .scaled(13)
             .foregroundStyle(Theme.figure)
-            .frame(height: 17)
             .padding(.top, 12)
             RowLine().padding(.top, 14)
             HStack {
@@ -342,6 +360,8 @@ struct ProfileEditor: View {
     private var controls: some View {
         VStack(spacing: 0) {
             quant
+            RowLine()
+            drafter
             RowLine()
             if let table = settings.table, table.experts > 0 {
                 stepper("Experts in memory", "\(settings.slots)", settings.slots, share: "(\(settings.slots * 100 / table.experts)%)", less: settings.canDropExpert, more: settings.canAddExpert) {
@@ -382,6 +402,28 @@ struct ProfileEditor: View {
         .frame(height: 54)
     }
 
+    private var drafter: some View {
+        let chosen = settings.drafter?.label.text ?? "None"
+        return HStack(spacing: 12) {
+            Text("Drafter").scaled(16)
+            Spacer(minLength: 0)
+            Button { Haptics.tick(); choosingDrafter = true } label: {
+                HStack(spacing: 4) {
+                    Text(chosen).scaled(16, .semibold).lineLimit(1).minimumScaleFactor(0.7)
+                    GlyphIcon(.down, size: 14).foregroundStyle(Theme.muted)
+                }
+                .padding(.horizontal, 12)
+                .frame(minWidth: Self.middle).frame(height: 36)
+                .background(Theme.button, in: RoundedRectangle(cornerRadius: 12))
+                .frame(height: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(Bare())
+            .accessibilityLabel("Drafter: \(chosen)")
+        }
+        .frame(height: 54)
+    }
+
     /// Between − and +, on every row.
     private static let middle: CGFloat = 104
 
@@ -415,52 +457,6 @@ struct ProfileEditor: View {
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 20))
     }
 
-    private func drafterCard(_ draft: DraftSpec) -> some View {
-        let on = settings.drafterChoice == "dflash2"
-        let fits = settings.drafterFits
-        let downloaded = ModelCatalog.isDraftDownloaded(draft)
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Drafter (DFlash2)").scaled(16, .semibold)
-                    Text("\(draft.displaySize)\(downloaded ? " · downloaded" : " · not downloaded")\(fits ? "" : " · over budget")")
-                        .scaled(13)
-                        .foregroundStyle(fits ? Theme.muted : Theme.ringOrange)
-                }
-                Spacer()
-                HStack(spacing: 2) {
-                    ForEach([("Off", "none"), ("On", "dflash2")], id: \.1) { label, value in
-                        let selected = settings.drafterChoice == value
-                        let disabled = value == "dflash2" && !fits
-                        Button { Haptics.tick(); withAnimation(motion) { settings.setDrafter(value) } } label: {
-                            Text(label).scaled(14, .semibold)
-                                .foregroundStyle(selected ? Theme.onMain : disabled ? Theme.faint : Theme.choice)
-                                .frame(width: 52, height: 36)
-                                .background {
-                                    if selected { RoundedRectangle(cornerRadius: 9).fill(Theme.main) }
-                                }
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(Bare())
-                        .disabled(disabled)
-                        .accessibilityAddTraits(selected ? .isSelected : [])
-                    }
-                }
-                .padding(3)
-                .background(Theme.inset, in: RoundedRectangle(cornerRadius: 12))
-            }
-            if on && !downloaded {
-                Text("Budgeted here now; download \(draft.fileName) to use it with this profile.")
-                    .scaled(13)
-                    .foregroundStyle(Theme.muted)
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 20))
-        .accessibilityIdentifier("drafter-card")
-    }
-
     /// One side's bits. `making`: the pair that choosing a number gives; one the engine
     /// cannot hold, or that does not fit, is greyed out.
     private func bits(_ title: String, chosen: Int, slide: String, making: @escaping (Int) -> KVPrecision?) -> some View {
@@ -492,6 +488,14 @@ struct ProfileEditor: View {
 
     // MARK: saving
 
+    /// With the sign for a download where the quant is not on the phone.
+    private func label(_ words: String, fetches: Bool) -> some View {
+        HStack(spacing: 7) {
+            if fetches { GlyphIcon(.fetch, size: 21, line: 2) }
+            Text(words)
+        }
+    }
+
     private var buttons: some View {
         Group {
             if settings.waiting != nil {
@@ -505,15 +509,17 @@ struct ProfileEditor: View {
             } else {
                 // Over, both are off: grey fill, grey words.
                 let off = settings.table == nil || settings.over != nil
-                let verb = settings.needsDownload ? "Download" : "Save"
+                let fetches = settings.fetches
                 HStack(spacing: 10) {
                     Button { Haptics.firm(); settings.save(.save) } label: {
-                        Text(verb).foregroundStyle(off ? Theme.faint : Theme.text).frame(width: 112, height: 52).background(Theme.inset, in: Capsule())
+                        label("Save", fetches: fetches).foregroundStyle(off ? Theme.faint : Theme.text).frame(width: 112, height: 52).background(Theme.inset, in: Capsule())
                     }
+                    .accessibilityLabel(fetches ? "Download and save" : "Save")
                     Button { Haptics.firm(); settings.save(.saveAsDefault) } label: {
-                        Text("\(verb) and set default").foregroundStyle(off ? Theme.faint : Theme.onMain).frame(maxWidth: .infinity).frame(height: 52)
+                        label("Save and set default", fetches: fetches).foregroundStyle(off ? Theme.faint : Theme.onMain).frame(maxWidth: .infinity).frame(height: 52)
                             .background(off ? Theme.inset : Theme.main, in: Capsule())
                     }
+                    .accessibilityLabel(fetches ? "Download, save and set default" : "Save and set default")
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
@@ -535,7 +541,8 @@ struct ProfileEditor: View {
     }
 }
 
-/// GPU tuning: a check where it holds for the chosen setting, a button where it does not.
+/// GPU tuning: a check where it holds for the chosen setting, a button where it does not. It stays for a quant that is not on the
+/// phone, with nothing to tap, so that the page does not move from one quant to the next.
 private struct Tuning: View {
     @ObservedObject var engine: EngineController
     @ObservedObject var settings: ProfileSettings
@@ -561,7 +568,7 @@ private struct Tuning: View {
                     .padding(.vertical, 4)
                     .contentShape(Rectangle())
                     // Only a setting that is known to fit can be loaded to tune it.
-                    .disabled(engine.isBusy || settings.plan != .done)
+                    .disabled(engine.isBusy || settings.plan != .done || !ModelCatalog.isDownloaded(model))
             }
         }
         .padding(.horizontal, 16)

@@ -111,7 +111,8 @@ struct OtherModelsView: View {
         ForEach(suggestions, id: \.repo) { group in
             let open = !folded.contains(group.repo)
             RepoCard(title: group.quants[0].title, owner: group.quants[0].owner, downloads: downloadCounts[group.repo],
-                     logo: "\(group.quants[0].title) \(group.repo)", isOpen: open) {
+                     logo: "\(group.quants[0].title) \(group.repo)", isOpen: open,
+                     timeAll: timeAll(group.quants)) {
                 withAnimation(.snappy(duration: 0.2)) { if folded.remove(group.repo) == nil { folded.insert(group.repo) } }
             } content: {
                 ForEach(group.quants) { row($0) }
@@ -128,7 +129,7 @@ struct OtherModelsView: View {
             note("No models this app can run match “\(searchText)”.")
         }
         ForEach(repos) { repo in
-            FoundRepo(repo: repo, isOpen: openRepos.contains(repo.id), quantFilter: quantFilter) {
+            FoundRepo(repo: repo, isOpen: openRepos.contains(repo.id), quantFilter: quantFilter, timeAll: { timeAll($0, commit: repo.commit) }) {
                 withAnimation(.snappy(duration: 0.2)) { if openRepos.remove(repo.id) == nil { openRepos.insert(repo.id) } }
             } row: { row($0, commit: repo.commit) }
         }
@@ -136,6 +137,13 @@ struct OtherModelsView: View {
 
     private func row(_ variant: ModelVariant, commit: String? = nil) -> some View {
         QuantRow(variant: variant, commit: commit, engine: engine, downloads: downloads, speeds: speeds)
+    }
+
+    /// Asks for the speed of every one of `quants` that shows a clock; none when no one does.
+    private func timeAll(_ quants: [ModelVariant], commit: String? = nil) -> (() -> Void)? {
+        let left = quants.filter { engine.chatSpeeds[$0.id] == nil && speeds.estimates[$0.id] == nil && !speeds.running.contains($0.id) }
+        guard !left.isEmpty else { return nil }
+        return { for quant in left { speeds.request(quant, commit: commit) } }
     }
 
     private func note(_ text: String) -> some View {
@@ -197,6 +205,8 @@ private struct RepoCard<Content: View>: View {
     let downloads: Int?
     let logo: String
     let isOpen: Bool
+    /// Works out the speeds not known yet.
+    let timeAll: (() -> Void)?
     let toggle: () -> Void
     @ViewBuilder let content: Content
 
@@ -212,6 +222,7 @@ private struct RepoCard<Content: View>: View {
                     }
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    if isOpen, timeAll != nil { Color.clear.frame(width: 57, height: 1) }
                     GlyphIcon(isOpen ? .up : .down, size: 18).foregroundStyle(Theme.muted)
                 }
                 .padding(.top, 12)
@@ -220,6 +231,16 @@ private struct RepoCard<Content: View>: View {
             }
             .buttonStyle(Bare())
             .accessibilityHint(isOpen ? "Hides its quants" : "Shows its quants")
+            .overlay {
+                // Over the clocks of the rows below.
+                if isOpen, let timeAll {
+                    QuantColumns {
+                        Color.clear.allowsHitTesting(false)
+                        Color.clear.allowsHitTesting(false)
+                        ClockButton(label: "Estimate speed of every quant of \(title)", action: timeAll)
+                    }
+                }
+            }
             if isOpen { content }
         }
         .padding(.horizontal, 14)
@@ -232,6 +253,7 @@ private struct FoundRepo<Row: View>: View {
     let repo: HuggingFace.Repo
     let isOpen: Bool
     let quantFilter: String?
+    let timeAll: ([ModelVariant]) -> (() -> Void)?
     let toggle: () -> Void
     @ViewBuilder let row: (ModelVariant) -> Row
 
@@ -247,7 +269,7 @@ private struct FoundRepo<Row: View>: View {
         Group {
             // A search for a quant has no use for a repository without it.
             if quantFilter == nil || quants == nil || !shown.isEmpty {
-                RepoCard(title: repo.title, owner: repo.owner, downloads: repo.downloads, logo: repo.id, isOpen: isOpen, toggle: toggle) {
+                RepoCard(title: repo.title, owner: repo.owner, downloads: repo.downloads, logo: repo.id, isOpen: isOpen, timeAll: timeAll(shown), toggle: toggle) {
                     if failed {
                         message("Couldn’t list the files. Close and open to try again.")
                     } else if quants == nil {
@@ -343,6 +365,21 @@ private struct Pulse: ViewModifier {
     }
 }
 
+/// Works out speeds; stands in their column.
+private struct ClockButton: View {
+    let label: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            GlyphIcon(.clock).flushRight().foregroundStyle(Theme.text)
+                .frame(width: 44, height: 44, alignment: .trailing).contentShape(Rectangle())
+        }
+        .buttonStyle(Bare())
+        .accessibilityLabel(label)
+    }
+}
+
 /// One quant: size, speed on this phone, and its download.
 private struct QuantRow: View {
     let variant: ModelVariant
@@ -395,11 +432,7 @@ private struct QuantRow: View {
         } else if let predicted = estimate?.decode_tokens_per_second {
             figure(speedLabel(engine.corrected(predicted, streamed: estimate?.streamed ?? false)))
         } else {
-            Button { speeds.request(variant, commit: commit) } label: {
-                GlyphIcon(.clock).foregroundStyle(Theme.text).frame(width: 44, height: 44).contentShape(Rectangle())
-            }
-            .buttonStyle(Bare())
-            .accessibilityLabel("Estimate speed of \(variant.quantLabel)")
+            ClockButton(label: "Estimate speed of \(variant.quantLabel)") { speeds.request(variant, commit: commit) }
         }
     }
 

@@ -8,6 +8,8 @@
 //! - Optional feature `ane-native`: macOS-only direct MIL link (`ANE_NATIVE_DIR`).
 
 pub mod coreml;
+#[cfg(has_apple_coreml)]
+pub mod dflash2;
 pub mod mil;
 
 #[cfg(has_apple_coreml)]

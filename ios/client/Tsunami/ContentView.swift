@@ -123,6 +123,11 @@ struct ContentView: View {
             engine.bootServer()
             speeds.quants.start()
 
+            // The chat's model is loaded again with the drafter its default profile was waiting for.
+            downloads.onDrafterReady = { drafter in
+                if let model = engine.chatModel, engine.defaultProfile(of: model)?.drafter == drafter.id { engine.defaultProfileChanged(of: model) }
+            }
+
             // A finished download is ready to use, unless another model already is.
             downloads.onFinished = { fileName in
                 if !showOnboarding, let variant = ModelCatalog.variants.first(where: { $0.files.contains { $0.fileName == fileName } }),

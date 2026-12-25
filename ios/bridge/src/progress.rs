@@ -294,6 +294,7 @@ pub fn model_is_measured(cache_dir: &Path, model: &Path) -> bool {
 /// Settle only the machine's measurements: what a speed estimate of a model that is not
 /// on the phone needs (its own load points would read weights that are not there).
 pub fn settle_machine(manifest: &ExecutionManifest) -> Result<(), String> {
+    let _alone = PLANNING.write().unwrap_or_else(|e| e.into_inner());
     let _one = MEASURING.lock().unwrap_or_else(|e| e.into_inner());
     let paths = vec![manifest.store().to_path_buf()];
     let catalog = Rc::new(seismic::Devices::discover(&paths).map_err(|e| e.to_string())?);
@@ -619,6 +620,14 @@ pub fn measure_hardware(cache_dir: std::path::PathBuf) {
 
 /// Two measurement jobs at once would time each other.
 static MEASURING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+/// Held for reading by each estimate's plan, and for writing by a measurement, which plans
+/// running beside it would slow.
+static PLANNING: std::sync::RwLock<()> = std::sync::RwLock::new(());
+
+pub fn beside_plans<T>(plan: impl FnOnce() -> T) -> T {
+    let _reading = PLANNING.read().unwrap_or_else(|e| e.into_inner());
+    plan()
+}
 
 pub fn settle_measurements(
     manifest: &ExecutionManifest,
@@ -1106,8 +1115,8 @@ fn assessment_base(
     use magnitude_executor::platform::{DeviceRequest, ReleaseRate};
 
     let epoch = measurements_epoch();
-    {
-        let hit = cached_base(cache_dir, storage, |hit| {
+    let cached = || {
+        cached_base(cache_dir, storage, |hit| {
             let structure = AssessmentStructure {
                 topology: Arc::clone(&hit.structure.topology),
                 status: hit.structure.status.clone(),
@@ -1121,11 +1130,18 @@ fn assessment_base(
                 served_context,
             };
             (structure, hit.measurements.clone())
-        });
-        if let Some(hit) = hit {
-            laps.lap("cached base")?;
-            return Ok(hit);
-        }
+        })
+    };
+    if let Some(hit) = cached() {
+        laps.lap("cached base")?;
+        return Ok(hit);
+    }
+    // Plans that start together wait for the first one's.
+    static READING: Mutex<()> = Mutex::new(());
+    let _one = READING.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(hit) = cached() {
+        laps.lap("cached base")?;
+        return Ok(hit);
     }
 
     let catalog = seismic::Devices::discover(&[storage.to_path_buf()]).map_err(|e| e.to_string())?;
