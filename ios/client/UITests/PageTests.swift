@@ -53,9 +53,7 @@ final class PageTests: XCTestCase {
     /// opened again at the end.
     func testPagesOverPagesGoBackOneByOneAndOpenAgain() {
         XCTAssertTrue(app.staticTexts["Your models"].waitForExistence(timeout: 15))
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Qwen 4 35B A3B, '")).firstMatch.tap()
-        XCTAssertTrue(app.buttons["Profiles"].waitForExistence(timeout: 5))
-        app.buttons["Profiles"].tap()
+        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Qwen 4 35B A3B, Default'")).firstMatch.tap()
         XCTAssertTrue(app.staticTexts["GPU tuning"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["Your models"].exists, "the page under it is out of the accessibility tree")
         swipeFromLeftEdge()
@@ -63,7 +61,7 @@ final class PageTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Your models"].waitForExistence(timeout: 5))
         swipeFromLeftEdge()
         XCTAssertTrue(app.staticTexts["Your models"].waitForNonExistence(timeout: 5))
-        let more = app.buttons["More models"]
+        let more = app.buttons["Model settings"]
         XCTAssertTrue(more.waitForExistence(timeout: 5))
         more.tap()
         XCTAssertTrue(app.staticTexts["Your models"].waitForExistence(timeout: 5), "it opens again")
@@ -74,7 +72,7 @@ final class PageTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Your models"].waitForExistence(timeout: 15))
         tapEdgeSwipe(velocity: .fast, hold: 0)
         XCTAssertTrue(app.staticTexts["Your models"].waitForNonExistence(timeout: 5), "the page is gone")
-        let more = app.buttons["More models"]
+        let more = app.buttons["Model settings"]
         XCTAssertTrue(more.waitForExistence(timeout: 5))
         more.tap()
         XCTAssertTrue(app.staticTexts["Your models"].waitForExistence(timeout: 5), "it opens again")

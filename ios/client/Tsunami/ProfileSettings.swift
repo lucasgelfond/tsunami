@@ -48,6 +48,7 @@ struct SettingsTable: Sendable {
     let perExpert: Double
     let fewest: Int
     let automatic: (context: Int, kv: KVPrecision)?
+    let automaticSpeed: Double?
     /// Whether two contexts were planned, which the growth is read from.
     let isFitted: Bool
     private let curve: [(slots: Double, speed: Double)]
@@ -83,6 +84,7 @@ struct SettingsTable: Sendable {
         perExpert = first.slot_bytes
         fewest = experts > 0 ? first.floor_slots : 0
         automatic = answer.automatic.first.map { ($0.context_tokens, KVPrecision(rawValue: $0.kv_codec) ?? .k8v4) }
+        automaticSpeed = answer.automatic.first?.decode_tokens_per_second
         let points = first.decode_curve.compactMap { $0.count == 2 ? (slots: $0[0], speed: $0[1]) : nil }.sorted { $0.slots < $1.slots }
         curve = points.isEmpty ? first.decode_tokens_per_second.map { [(0, $0)] } ?? [] : points
 
@@ -145,6 +147,11 @@ struct SettingsTable: Sendable {
     /// The most experts this context and precision leave room for; none where it does not fit.
     func mostExperts(_ context: Int, _ kv: KVPrecision?) -> Int? { kv.flatMap { most["\(context)|\($0.rawValue)"] }.flatMap { $0 < 0 ? nil : $0 } }
     func fits(_ context: Int, _ kv: KVPrecision?) -> Bool { mostExperts(context, kv) != nil }
+    /// The largest context up to `context` that there is room for, and as many of the experts asked for as fit beside it.
+    func fitted(context: Int, _ kv: KVPrecision, slots: Int) -> (context: Int, slots: Int) {
+        let context = fits(context, kv) ? context : contexts.last { $0 <= context && fits($0, kv) } ?? contexts.first { fits($0, kv) } ?? context
+        return (context, experts > 0 ? min(max(slots, fewest), mostExperts(context, kv) ?? fewest) : slots)
+    }
     func isRefused(_ context: Int, _ kv: KVPrecision, slots: Int) -> Bool { refused.contains(Self.name(context, kv, slots)) }
 
     func speed(_ slots: Int) -> Double? {
@@ -164,17 +171,31 @@ final class ProfileSettings: ObservableObject {
     enum Plan { case working, done, refused }
     enum Saving { case save, saveAsDefault }
 
-    let model: ModelVariant
+    /// The model at the quant on the controls.
+    @Published private(set) var model: ModelVariant
     private let engine: EngineController
+    private let speeds: SpeedEstimates
+    private let downloads: DownloadManager
 
-    @Published private(set) var table: SettingsTable?
+    /// What each quant's settings take, from when its header has been planned.
+    @Published private var tables: [String: SettingsTable] = [:]
+    private(set) var table: SettingsTable? {
+        get { tables[model.id] }
+        set { tables[model.id] = newValue }
+    }
     @Published private(set) var failed = false
+    /// Every quant of the model, smallest first: those known here, then all that its repository has.
+    @Published private(set) var quants: [ModelVariant] = []
+    /// The quants are being planned one after another, to go from one to the next at once.
+    @Published private(set) var isPlanningQuants = false
     @Published private(set) var key = 8
     @Published private(set) var value = 4
     @Published private(set) var context = 65536
     @Published private(set) var slots = 0
     @Published private(set) var drafterChoice: String = "none"
-    @Published private(set) var profiles: [TsunamiStore.Profile] = []
+    /// The quants with a row of their own, and their profiles.
+    @Published private(set) var rows: [QuantProfiles] = []
+    var profiles: [TsunamiStore.Profile] { rows.flatMap(\.profiles) }
     /// The profile on the controls; none for Default, or for the draft.
     @Published private(set) var selected: TsunamiStore.Profile?
     /// A profile not saved yet, by name.
@@ -185,21 +206,57 @@ final class ProfileSettings: ObservableObject {
     /// Saved: the page can close.
     @Published private(set) var isFinished = false
 
-    private var loaded: [Int] = []
+    private struct Setting: Equatable { let quant: String, kv: KVPrecision, context: Int, slots: Int, drafter: String }
+    private var loaded: Setting?
+    /// The context and experts asked for: a quant with less room takes less, and the next one is asked for these again.
+    private var wanted = (context: 65536, slots: 0)
     private var planning: Task<Void, Never>?
     private var fitting: Task<Void, Never>?
+    private var exploring: Task<Void, Never>?
 
-    init(subject: ProfileEditor.Subject, engine: EngineController) {
+    init(subject: ProfileEditor.Subject, engine: EngineController, speeds: SpeedEstimates, downloads: DownloadManager) {
         model = subject.model
         self.engine = engine
+        self.speeds = speeds
+        self.downloads = downloads
         selected = subject.profile
-        profiles = engine.savedProfiles(of: model)
+        readRows()
+        quants = known
         if let profile = subject.profile { put(profile) }
+        open(isNew: subject.isNew)
+        exploring = Task { await planQuants() }
+    }
+
+    private var known: [ModelVariant] {
+        ModelCatalog.variants.filter { $0.repository == model.repository }.sorted { $0.approxBytes < $1.approxBytes }
+    }
+
+    private func readRows() {
+        let here = known.filter(ModelCatalog.isDownloaded)
+        rows = engine.groups(here).first { $0.id == model.repository }?.quants ?? []
+    }
+
+    /// Bring the table of the quant on the controls, and fit the setting to it.
+    private func open(isNew: Bool = false) {
+        fitting?.cancel()
+        planning?.cancel()
+        plan = .working
+        failed = false
+        let quant = model
         fitting = Task {
-            await readTable()
+            let read = await makeTable(of: quant)
             guard !Task.isCancelled else { return }
-            if selected == nil { choose(nil) } else { clamp(); loaded = setting; planSoon(after: 0) }
-            if subject.isNew { addProfile() }
+            tables[quant.id] = read
+            // Another one was picked meanwhile: this is only kept.
+            guard model.id == quant.id else { return }
+            guard read != nil else { return failed = true }
+            if draft != nil {
+                settle()
+                planSoon(after: 0)
+            } else {
+                choose(selected, of: quant)
+            }
+            if isNew { addProfile() }
             await fitTable()
         }
     }
@@ -220,7 +277,7 @@ final class ProfileSettings: ObservableObject {
         return past > 0 || plan == .refused ? max(past, 0) : nil
     }
     var speed: Double? { table?.speed(slots).map { engine.corrected($0, streamed: (table?.experts ?? 0) > 0) } }
-    private var setting: [Int] { [key, value, context, slots, drafterChoice == "dflash2" ? 1 : 0] }
+    private var setting: Setting { Setting(quant: model.id, kv: kv, context: context, slots: slots, drafter: drafterChoice) }
     private var isChanged: Bool { setting != loaded }
 
     /// The next context that fits in this direction, whatever experts it leaves room for.
@@ -246,10 +303,31 @@ final class ProfileSettings: ObservableObject {
         change { drafterChoice = choice }
     }
 
+    /// The same setting at another quant, or as much of it as that one has room for.
+    func set(quant: ModelVariant) {
+        guard quant.id != model.id else { return }
+        let asked = wanted
+        change {
+            model = quant
+            if model.draft == nil { drafterChoice = "none" }
+            (context, slots) = asked
+            settle()
+        }
+        wanted = asked
+        if table == nil { open() }
+    }
+
+    /// The largest context up to the one asked for that this quant has room for, and its experts.
+    private func settle() {
+        guard let table else { return }
+        (context, slots) = table.fitted(context: wanted.context, kv, slots: wanted.slots)
+    }
+
     private func change(_ edit: () -> Void) {
         fitting?.cancel()
         edit()
         clamp()
+        wanted = (context, slots)
         // Default is never altered: changing it starts a profile.
         if isChanged, selected == nil, draft == nil { draft = freshName }
         waiting = nil
@@ -269,14 +347,19 @@ final class ProfileSettings: ObservableObject {
         context = profile.contextTokens
         slots = profile.expertSlots ?? table?.fewest ?? 0
         drafterChoice = profile.drafter == "dflash2" && model.draft != nil ? "dflash2" : "none"
+        wanted = (context, slots)
     }
 
     // MARK: profiles
 
-    func choose(_ profile: TsunamiStore.Profile?) {
+    /// The quant a profile is for.
+    func quant(of profile: TsunamiStore.Profile) -> ModelVariant { rows.first { $0.profiles.contains { $0.id == profile.id } }?.quant ?? model }
+
+    func choose(_ profile: TsunamiStore.Profile?, of quant: ModelVariant) {
         draft = nil
         waiting = nil
         selected = profile
+        model = quant
         if let profile {
             put(profile)
         } else if let automatic = table?.automatic {
@@ -287,13 +370,14 @@ final class ProfileSettings: ObservableObject {
             drafterChoice = "none"
         }
         clamp()
+        wanted = (context, slots)
         loaded = setting
-        planSoon(after: 0)
+        if table == nil { open() } else { planSoon(after: 0) }
     }
 
     /// A new profile, from Default's setting.
     func addProfile() {
-        choose(nil)
+        choose(nil, of: ModelCatalog.isDownloaded(model) ? model : rows.first(where: \.isHere)?.quant ?? model)
         draft = freshName
     }
 
@@ -304,26 +388,27 @@ final class ProfileSettings: ObservableObject {
 
     /// A saved copy of this profile (none: Default, or the draft), chosen.
     func copy(_ profile: TsunamiStore.Profile?, isDraft: Bool) {
-        if !isDraft { choose(profile) }
+        if !isDraft { choose(profile, of: profile.map(quant(of:)) ?? model) }
         let name = Self.free(profile?.name ?? (isDraft ? draft : nil) ?? "Default", in: profiles.map(\.name) + [draft].compactMap { $0 })
         guard let made = store(name, replacing: nil, makeDefault: false) else { return }
-        choose(made)
+        choose(made, of: model)
     }
 
     func rename(_ profile: TsunamiStore.Profile?, to name: String) {
         let name = name.trimmingCharacters(in: .whitespaces)
         guard !name.isEmpty else { return }
         if let profile { engine.rename(profile, to: name) } else { draft = name }
-        profiles = engine.savedProfiles(of: model)
+        readRows()
         if let id = selected?.id { selected = profiles.first { $0.id == id } }
     }
 
     func delete(_ profile: TsunamiStore.Profile?) {
-        guard let profile else { return choose(nil) }
+        guard let profile else { return choose(nil, of: model) }
+        let quant = quant(of: profile)
         engine.deleteProfile(profile)
-        profiles = engine.savedProfiles(of: model)
-        if profile.isDefault { engine.defaultProfileChanged(of: model) }
-        if selected?.id == profile.id { choose(nil) }
+        readRows()
+        if profile.isDefault { engine.defaultProfileChanged(of: quant) }
+        if selected?.id == profile.id { choose(nil, of: rows.first(where: \.isHere)?.quant ?? model) }
     }
 
     /// Save once the setting's plan is there; refused, it is not saved.
@@ -335,30 +420,40 @@ final class ProfileSettings: ObservableObject {
         }
     }
 
+    /// The quant on the controls is neither on the phone nor on its way.
+    var needsDownload: Bool {
+        if ModelCatalog.isDownloaded(model) { return false }
+        switch downloads.stage(of: model) {
+        case .stopped, nil: return true
+        default: return false
+        }
+    }
+
     private func finish(_ how: Saving) {
         waiting = nil
+        let downloading = needsDownload
+        var makesDefault = how == .saveAsDefault
         if let name = draft ?? (isChanged ? selected?.name : nil) {
             let replaced = draft == nil ? selected : nil
-            let made = store(name, replacing: replaced, makeDefault: how == .saveAsDefault || replaced?.isDefault == true)
+            // A default profile moved to another quant stays the default.
+            if let replaced, replaced.isDefault, quant(of: replaced).id != model.id { makesDefault = true }
+            let made = store(name, replacing: replaced, makeDefault: makesDefault || replaced?.isDefault == true)
             draft = nil
             selected = made
             loaded = setting
-        } else if how == .saveAsDefault {
-            engine.setDefaultProfile(selected, of: model)
-        } else {
+        } else if how == .save, !downloading {
             return isFinished = true
         }
-        if how == .saveAsDefault {
-            engine.defaultProfileChanged(of: model)
-            isFinished = true
-        }
+        if makesDefault { engine.makeDefault(selected, of: model) }
+        if downloading { downloads.download(variant: model) }
+        if how == .saveAsDefault || downloading { isFinished = true }
     }
 
     private func store(_ name: String, replacing old: TsunamiStore.Profile?, makeDefault: Bool) -> TsunamiStore.Profile? {
         let made = engine.saveProfile(
             of: model, name: name, context: context, kv: kv, slots: (table?.experts ?? 0) > 0 ? slots : nil,
             weightCap: weightCap, drafter: drafterChoice, replacing: old, makeDefault: makeDefault)
-        profiles = engine.savedProfiles(of: model)
+        readRows()
         return made
     }
 
@@ -370,21 +465,83 @@ final class ProfileSettings: ObservableObject {
 
     // MARK: the engine's plans
 
-    /// The plans already made for this model, and the table they give.
-    private func readTable() async {
-        guard let source = try? await model.planningSource() else { return failed = table == nil }
+    /// The plans already made for `quant`, and the table they give; none where it was never planned.
+    private func readTable(of quant: ModelVariant) async -> SettingsTable? {
+        guard let source = try? await quant.planningSource() else { return nil }
         var req = URLRequest(url: EngineController.baseURL.appendingPathComponent("api/model/table"))
         req.httpMethod = "POST"
+        req.timeoutInterval = 300
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = try? JSONSerialization.data(withJSONObject: source)
         let request = req
-        let read = await Task.detached(priority: .userInitiated) { () -> SettingsTable? in
-            guard let (data, _) = try? await URLSession.engine.data(for: request),
-                  let answer = try? JSONDecoder().decode(SettingsTable.Answer.self, from: data) else { return nil }
-            return SettingsTable(answer)
+        // One read from Hugging Face is kept: reading it again would fetch its header again.
+        let kept = ModelCatalog.isDownloaded(quant) ? nil : Self.keptTable(of: quant)
+        let table = await Task.detached(priority: .userInitiated) { () -> SettingsTable? in
+            guard let (data, _) = try? await URLSession.engine.data(for: request), let table = Self.table(data) else { return nil }
+            if let kept { try? data.write(to: kept) }
+            return table
         }.value
-        if let read { table = read }
-        failed = table == nil
+        if let table, let base = table.automatic {
+            speeds.keep(.init(fits: table.fits(base.context, base.kv), context_tokens: base.context, decode_tokens_per_second: table.automaticSpeed, streamed: table.experts > 0, unsupported: nil), of: quant)
+        }
+        return table
+    }
+
+    private nonisolated static func table(_ data: Data) -> SettingsTable? {
+        (try? JSONDecoder().decode(SettingsTable.Answer.self, from: data)).flatMap { SettingsTable($0) }
+    }
+
+    /// Where the table of a quant that is not on the phone is kept, for this build of the app.
+    static let keptTables = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("quant-tables-\(AppBuild.id)", isDirectory: true)
+    private static func keptTable(of quant: ModelVariant) -> URL {
+        try? FileManager.default.createDirectory(at: keptTables, withIntermediateDirectories: true)
+        return keptTables.appendingPathComponent(quant.fileName + ".json")
+    }
+
+    /// The table of `quant`, planning it first where it never was.
+    private func makeTable(of quant: ModelVariant) async -> SettingsTable? {
+        if let made = tables[quant.id] { return made }
+        if !ModelCatalog.isDownloaded(quant), let data = try? Data(contentsOf: Self.keptTable(of: quant)), let kept = Self.table(data) { return kept }
+        if let read = await readTable(of: quant) { return read }
+        guard !Task.isCancelled, let estimate = await speeds.settle(quant), estimate.unsupported == nil else { return nil }
+        if let read = await readTable(of: quant) { return read }
+        // Its speed was known, but the engine has let go of the plan.
+        guard !Task.isCancelled, await engine.plan(of: quant, context: estimate.context_tokens, kv: .k8v4, weightCap: nil) != nil else { return nil }
+        return await readTable(of: quant)
+    }
+
+    /// What the setting on the controls would come to at `quant`: the context it has room for, and the speed.
+    func figures(of quant: ModelVariant) -> (context: Int?, speed: Double?) {
+        if quant.id == model.id { return (context, speed) }
+        guard let table = tables[quant.id] else { return (nil, nil) }
+        let fitted = table.fitted(context: wanted.context, kv, slots: wanted.slots)
+        return (fitted.context, table.speed(fitted.slots).map { engine.corrected($0, streamed: table.experts > 0) })
+    }
+
+    /// Whether `quant` is known not to run on this phone.
+    func isTooBig(_ quant: ModelVariant) -> Bool { speeds.estimates[quant.id].map { !$0.fits || $0.unsupported != nil } ?? false }
+    func isPlanned(_ quant: ModelVariant) -> Bool { tables[quant.id] != nil || isTooBig(quant) }
+    var plannedQuants: Int { quants.filter(isPlanned).count }
+
+    /// Every other quant's table, the nearest in size first and one at a time: a quant picked meanwhile goes before them.
+    private func planQuants() async {
+        if let all = try? await HuggingFace.siblings(of: known), !Task.isCancelled {
+            let more = known.filter { own in !all.contains { $0.id == own.id } }
+            quants = (all + more).sorted { $0.approxBytes < $1.approxBytes }
+        }
+        isPlanningQuants = quants.count > 1
+        defer { isPlanningQuants = false }
+        let size = model.approxBytes
+        for quant in quants.sorted(by: { abs($0.approxBytes - size) < abs($1.approxBytes - size) }) {
+            // The setting on the controls comes first.
+            while plan == .working, !failed, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(200)) }
+            guard !Task.isCancelled else { return }
+            if isPlanned(quant) || speeds.failed.contains(quant.id) { continue }
+            let made = await makeTable(of: quant)
+            guard !Task.isCancelled else { return }
+            if tables[quant.id] == nil, let made { tables[quant.id] = made }
+        }
     }
 
     /// With one context planned the others are guessed steeply: plan another, once.
@@ -392,10 +549,11 @@ final class ProfileSettings: ObservableObject {
         guard let table, !table.isFitted, let base = table.automatic else { return }
         while plan == .working, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(300)) }
         guard !Task.isCancelled else { return }
+        let quant = model
         let other = table.contexts.last { $0 <= base.context / 2 } ?? table.contexts.first { $0 > base.context }
-        guard let other, await engine.plan(of: model, context: other, kv: base.kv, weightCap: nil, background: false) != nil else { return }
-        guard !Task.isCancelled else { return }
-        await readTable()
+        guard let other, await engine.plan(of: quant, context: other, kv: base.kv, weightCap: nil, background: false) != nil else { return }
+        guard !Task.isCancelled, let read = await readTable(of: quant), !Task.isCancelled else { return }
+        tables[quant.id] = read
         clamp()
     }
 
@@ -408,7 +566,7 @@ final class ProfileSettings: ObservableObject {
         planning = Task {
             try? await Task.sleep(for: .seconds(delay))
             guard !Task.isCancelled else { return }
-            let (context, kv, slots) = (context, kv, slots)
+            let (model, context, kv, slots) = (model, context, kv, slots)
             let made = await engine.plan(of: model, context: context, kv: kv, weightCap: weightCap)
             guard !Task.isCancelled else { return }
             // The bar takes the plan's own figures, whether it fits or not.
@@ -426,6 +584,7 @@ final class ProfileSettings: ObservableObject {
     }
 
     func close() {
+        exploring?.cancel()
         fitting?.cancel()
         planning?.cancel()
     }

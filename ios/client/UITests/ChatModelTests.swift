@@ -110,6 +110,8 @@ final class ChatModelTests: XCTestCase {
     func openFromSidebar(_ title: String) {
         app.buttons["Chats"].tap()
         let row = app.descendants(matching: .any)[title].firstMatch
+        // The simulator can drop a tap.
+        if !row.waitForExistence(timeout: 5) { app.buttons["Chats"].tap() }
         XCTAssertTrue(row.waitForExistence(timeout: 5), "no chat “\(title)”")
         row.tap()
     }
@@ -283,19 +285,11 @@ final class ChatModelTests: XCTestCase {
         let models = pill("Inkling 2 Mini")
         XCTAssertTrue(models.waitForExistence(timeout: 5))
         models.tap()
-        XCTAssertTrue(app.staticTexts["More models"].waitForExistence(timeout: 5))
-        app.staticTexts["More models"].tap()
-        XCTAssertTrue(app.staticTexts["Your models"].waitForExistence(timeout: 5))
-        let row = app.staticTexts.matching(identifier: "Inkling 2 Mini").allElementsBoundByIndex.last!
-        row.press(forDuration: 1.0)
-        let delete = app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Delete '")).firstMatch
-        XCTAssertTrue(delete.waitForExistence(timeout: 5))
-        delete.tap()
-        eventually("the model was unloaded") { memory.last == "unload" }
-        app.buttons["Back"].tap()
-        if app.buttons["Close"].waitForExistence(timeout: 3) { app.buttons["Close"].tap() }
+        XCTAssertTrue(app.staticTexts["Model settings"].waitForExistence(timeout: 5))
+        app.buttons["Close"].tap()
         XCTAssertTrue(app.staticTexts["Select model"].waitForNonExistence(timeout: 5))
-        sleep(1)
+        removeInStorage(Self.inkling)
+        eventually("the model was unloaded") { memory.contains("unload") }
         openFromSidebar("Inkling chat")
         XCTAssertTrue(app.staticTexts["Inkling 2 Mini isn’t on this iPhone"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["Send"].exists)
@@ -342,23 +336,32 @@ final class ChatModelTests: XCTestCase {
         XCTAssertTrue(newSession.exists)
     }
 
+    /// A model goes on the Storage page, from the sidebar, which is open again after.
+    func removeInStorage(_ id: String) {
+        app.buttons["Chats"].tap()
+        XCTAssertTrue(app.buttons["Storage"].waitForExistence(timeout: 5))
+        app.buttons["Storage"].tap()
+        let remove = app.buttons["remove-\(id)"]
+        XCTAssertTrue(remove.waitForExistence(timeout: 10))
+        remove.tap()
+        app.alerts.buttons["Remove"].tap()
+        XCTAssertTrue(remove.waitForNonExistence(timeout: 10))
+        app.buttons["Back"].tap()
+        XCTAssertTrue(app.buttons["Storage"].waitForExistence(timeout: 5))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        sleep(1)
+    }
+
     func testNewSessionWithNoModelOnThePhoneOpensModels() {
         // Qwen is the only model; it is deleted from Models, then the Gone chat asks for a new session.
         open(chats: [Self.chats[3]], more: ["TSUNAMI_ADD_FILES": "Qwen4-35B-A3B-Uncensored-AD-IQ2_XS.gguf",
                                            "TSUNAMI_REMOVE_FILES": "Inkling-2-Mini-GSQ-RCO-Q2_K_XL.gguf," + Self.missingFile + "," + Self.originalFiles])
         XCTAssertTrue(app.staticTexts["Inkling 2 Mini isn’t on this iPhone"].waitForExistence(timeout: 10))
         newSession.tap()
-        XCTAssertTrue(app.staticTexts["More models"].waitForExistence(timeout: 5))
-        app.staticTexts["More models"].tap()
-        XCTAssertTrue(app.staticTexts["Your models"].waitForExistence(timeout: 5))
-        app.staticTexts.matching(identifier: "Qwen 4 35B A3B").allElementsBoundByIndex.last!.press(forDuration: 1.0)
-        let delete = app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Delete '")).firstMatch
-        XCTAssertTrue(delete.waitForExistence(timeout: 5))
-        delete.tap()
-        app.buttons["Back"].tap()
-        if app.buttons["Close"].waitForExistence(timeout: 3) { app.buttons["Close"].tap() }
+        XCTAssertTrue(app.staticTexts["Model settings"].waitForExistence(timeout: 5))
+        app.buttons["Close"].tap()
         XCTAssertTrue(app.staticTexts["Select model"].waitForNonExistence(timeout: 5))
-        sleep(1)
+        removeInStorage(Self.qwen)
         openFromSidebar("Gone chat")
         XCTAssertTrue(app.staticTexts["Inkling 2 Mini isn’t on this iPhone"].waitForExistence(timeout: 10))
         newSession.tap()

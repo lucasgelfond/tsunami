@@ -130,6 +130,40 @@ def synthetic_plan(context, kv, cap=None, exact=False):
     }
 
 
+# The quants of every repository asked for at /hub, in Hugging Face's place: real names, sizes a thousandth of the real ones.
+QUANTS = {"IQ1_S": 21_272_000, "IQ2_XXS": 23_397_000, "IQ2_S": 25_540_000, "IQ3_XXS": 28_735_000, "Q3_K_XL": 30_881_000,
+          "IQ4_XS": 32_036_000, "Q8_0": 60_000_000}
+# What the larger ones hold beyond the others: with Q3_K_XL there is room for less context, with the last two for none.
+HEAVIER = {"Q3_K_XL": 0.4e9, "IQ4_XS": 5e9, "Q8_0": 5e9}
+
+
+# Those planned since the reset: a table has nothing to say about the others, like the engine's.
+PLANNED = set()
+
+
+def quant_of(name):
+    return next((q for q in sorted(QUANTS, key=len, reverse=True) if name.endswith("-%s.gguf" % q)), None)
+
+
+def fitted(body, answer):
+    """A plan or an estimate for the quant that the request names: a larger one is slower, and may have less room."""
+    source = body.get("source") or body
+    quant = quant_of(str((source.get("files") or [source.get("path") or ""])[0]))
+    if quant is None:
+        return answer
+    slower, more = 25.0 / (QUANTS[quant] / 1e6), int(HEAVIER.get(quant, 0))
+    answer = answer | {k: answer[k] + more for k in ("required_bytes", "weights_bytes", "weights_outside_bank_bytes")}
+    return answer | {"fits": answer["required_bytes"] + 512e6 <= 5.73e9,
+                     "decode_tokens_per_second": answer["decode_tokens_per_second"] * slower,
+                     "decode_curve": [[s, v * slower] for s, v in answer["decode_curve"]]}
+
+
+def automatic(body):
+    """The setting the engine picks: the longest context up to 64K that fits."""
+    made = [fitted(body, plan(c, "affine-k8v4")) for c in (65536, 32768)]
+    return next((p for p in made if p["fits"]), made[-1])
+
+
 PAGE = """<!doctype html>
 <html><head><title>Marble</title>
 <style>body{margin:0;background:#101014;color:#eee;font:16px system-ui}canvas{display:block}</style></head>
@@ -492,7 +526,7 @@ class Handler(BaseHTTPRequestHandler):
         hop = path.startswith(("/api/probe/redirect-", "/api/probe/tlsredirect-"))
         if path.startswith("/api/probe"):
             SEEN.append("%s %s %s %s" % (self.command, path, self.headers.get("Host") or "", "hop" if hop else "ok" if known else "refused"))
-        if path.startswith(("/api/test", "/sim/", "/models/")) or known or hop:
+        if path.startswith(("/api/test", "/sim/", "/models/", "/hub/")) or known or hop:
             return True
         self.send({"error": "forbidden"}, 403)
         return False
@@ -530,6 +564,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)
+        elif path.startswith("/hub/api/models/"):
+            repository = "/".join(path.split("/")[4:6])
+            if "/tree/" in path:
+                self.send([{"type": "file", "path": "%s-%s.gguf" % (repository.split("/")[1].removesuffix("-GGUF"), q), "size": n} for q, n in QUANTS.items()])
+            else:
+                self.send({"id": repository, "sha": "main", "downloads": 1})
         elif path == "/api/test/last":
             self.send({"last": LAST[0]})
         elif path == "/api/model/status":
@@ -605,6 +645,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/sim/reset":
             global LOAD_SECONDS, UNLOAD_SECONDS, STOP_SECONDS, CONTEXT, UNTUNED
             TUNED.clear()
+            PLANNED.clear()
             UNTUNED = int(body.get("untuned", 12))
             with LOCK:
                 LOG.clear()
@@ -667,13 +708,19 @@ class Handler(BaseHTTPRequestHandler):
             self.send({"ok": True})
         elif path == "/api/model/plan":
             time.sleep(PLAN_SECONDS)
-            self.send(plan(body.get("context_tokens") or 65536, body.get("kv_codec") or "affine-k8v4", body.get("weight_cap_bytes"), exact=True))
+            self.send(fitted(body, plan(body.get("context_tokens") or 65536, body.get("kv_codec") or "affine-k8v4", body.get("weight_cap_bytes"), exact=True)))
         elif path == "/api/model/table":
-            made = [plan(c, "affine-k8v4") for c in (32768, 65536)]
-            self.send({"contexts": CONTEXTS, "budget_bytes": 5.73e9, "margin_bytes": 512e6, "plans": made, "automatic": made[1:]})
+            quant = quant_of(str((body.get("files") or [body.get("path") or ""])[0]))
+            if quant and quant not in PLANNED:
+                return self.send({"contexts": CONTEXTS, "budget_bytes": 5.73e9, "margin_bytes": 512e6, "plans": [], "automatic": []})
+            made = [fitted(body, plan(c, "affine-k8v4")) for c in (32768, 65536)]
+            self.send({"contexts": CONTEXTS, "budget_bytes": 5.73e9, "margin_bytes": 512e6, "plans": made, "automatic": [automatic(body)]})
         elif path == "/api/model/estimate":
             time.sleep(PLAN_SECONDS)
-            self.send(plan(65536, "affine-k8v4"))
+            quant = quant_of(str((body.get("files") or [body.get("path") or ""])[0]))
+            PLANNED.add(quant)
+            note(event="estimate", quant=quant)
+            self.send(automatic(body))
         elif path in ("/api/model/choices", "/api/model/remote", "/api/model/header"):
             time.sleep(PLAN_SECONDS)
             p = plan(65536, "affine-k8v4") | {"key": "balanced", "drafter": "none", "max_slots": 50}
@@ -689,14 +736,15 @@ class Handler(BaseHTTPRequestHandler):
         note(event="download", file=name)
         self.send_response(200)
         self.send_header("Content-Type", "application/octet-stream")
-        self.send_header("Content-Length", str(DOWNLOAD_BYTES))
+        size = QUANTS.get(quant_of(name), DOWNLOAD_BYTES)
+        self.send_header("Content-Length", str(size))
         self.end_headers()
         steps = 30
         try:
             for i in range(steps):
-                self.wfile.write(b"\0" * (DOWNLOAD_BYTES // steps + (DOWNLOAD_BYTES % steps if i == steps - 1 else 0)))
+                self.wfile.write(b"\0" * (size // steps + (size % steps if i == steps - 1 else 0)))
                 self.wfile.flush()
-                time.sleep(DOWNLOAD_SECONDS / steps)
+                time.sleep((8.0 if quant_of(name) else DOWNLOAD_SECONDS) / steps)
         except (BrokenPipeError, ConnectionResetError):
             pass
 

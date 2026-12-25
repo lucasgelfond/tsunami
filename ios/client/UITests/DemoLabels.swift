@@ -17,7 +17,7 @@ enum Label {
     // Select model sheet
     static let selectModel = "Select model"
     static let profileLink = "Profile"                 // "Profile, <value>", matched by prefix
-    static let moreModelsLink = "More models"
+    static let moreModelsLink = "Model settings"
     // Profiles
     static let profilesHeader = "Profile for"          // prefix
     static let newProfile = "New profile"

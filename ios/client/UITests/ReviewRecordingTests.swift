@@ -405,9 +405,8 @@ final class ReviewRecordingTests: XCTestCase {
         begin("models: profile", minutes: 10)
         let firstModel = any(containing: "LFM")
         waitFor(firstModel, "the model row in Select model")
-        firstModel.press(forDuration: 1.0)
-        pause(1.0)
-        tap(button("Edit profiles"), "Edit profiles")
+        tap(button("Model settings"), "Model settings")
+        tap(any(containing: "LFM 3 1.7B, Default"), "its Default profile")
         wait("the profile page", timeout: 60) { self.button("New profile").exists }
         wait("the memory plan to be ready", timeout: 3 * 60) { self.button("New profile").isEnabled }
         pause(2)
@@ -457,7 +456,7 @@ final class ReviewRecordingTests: XCTestCase {
         closeKeyboardIfOpen()
         tap(button("Chats"), "the chats button")
         tap(button("Storage"), "the gear (Storage)")
-        waitFor(text("Application cache"), "the Storage page", timeout: 30)
+        waitFor(text("Cache"), "the Storage page", timeout: 30)
         pause(6)
         tap(button("Back"), "Back")
         waitFor(button("New session"), "the sidebar", timeout: 15)
@@ -551,8 +550,8 @@ final class ReviewRecordingTests: XCTestCase {
         tap(button(startingWith: "Model:"), "the model pill")
         waitFor(text("Select model"), "the Select model sheet")
         pause(1.5)
-        tap(button(startingWith: "More models"), "More models")
-        waitFor(text("Models"), "the Models screen", timeout: 20)
+        tap(button(startingWith: "Model settings"), "Model settings")
+        waitFor(text("Model settings"), "the Model settings screen", timeout: 20)
         pause(2.0)
         let nbDownload = button(startingWith: "Download Nanbeige")
         waitFor(nbDownload, "Download Nanbeige button", timeout: 20)
@@ -572,9 +571,8 @@ final class ReviewRecordingTests: XCTestCase {
         begin("ch2:long-press-edit-profiles", minutes: 15)
         let nbRow = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Nanbeige'")).firstMatch
         waitFor(nbRow, "Nanbeige row in Select model", timeout: 20)
-        nbRow.press(forDuration: 1.0)
-        pause(1.5)
-        tap(button("Edit profiles"), "Edit profiles")
+        tap(button("Model settings"), "Model settings")
+        tap(any(containing: "Nanbeige 4.3 3B, Default"), "its Default profile")
         wait("the profile editor", timeout: 60) { self.button("New profile").exists }
         wait("the memory plan to finish", timeout: 3 * 60) { self.button("New profile").isEnabled }
         pause(1.5)
@@ -652,8 +650,8 @@ final class ReviewRecordingTests: XCTestCase {
         }
         pause(1.0)
         if text("Select model").exists {
-            tap(button(startingWith: "More models"), "More models")
-            waitFor(text("Models"), "Models screen", timeout: 20)
+            tap(button(startingWith: "Model settings"), "Model settings")
+            waitFor(text("Model settings"), "Model settings screen", timeout: 20)
             pause(2.5)
             tap(button("Back"), "Back to Select model")
             waitFor(text("Select model"), "Select model", timeout: 20)
@@ -739,7 +737,7 @@ final class ReviewRecordingTests: XCTestCase {
         tap(button("Chats"), "the chats sidebar")
         pause(1.5)
         tap(button("Storage"), "Storage gear")
-        waitFor(text("Application cache"), "the Storage screen", timeout: 30)
+        waitFor(text("Cache"), "the Storage screen", timeout: 30)
         pause(2.5)
         // Remove LFM 3 1.7B to show storage reclaiming live!
         let removeLfm = button(startingWith: "Remove LFM")
@@ -753,7 +751,7 @@ final class ReviewRecordingTests: XCTestCase {
             }
         }
         // Clear cached web libraries (e.g. Three.js) if Clear button is enabled!
-        let clearBtns = app.buttons.matching(NSPredicate(format: "label == 'Clear'")).allElementsBoundByIndex.filter { $0.exists && $0.isEnabled }
+        let clearBtns = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Clear '")).allElementsBoundByIndex.filter { $0.exists && $0.isEnabled }
         if let clearBtn = clearBtns.first {
             clearBtn.tap()
             pause(1.5)

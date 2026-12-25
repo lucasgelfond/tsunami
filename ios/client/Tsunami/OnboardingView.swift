@@ -310,7 +310,7 @@ private struct PickModel: View {
         .onChange(of: downloads.revision) { _, _ in loadWhenReady() }
         .onChange(of: isPlanned) { _, _ in loadWhenReady() }
         .page(isPresented: $showMore) {
-            MoreModelsView(engine: engine, downloads: downloads, speeds: speeds, menu: menu)
+            MoreModelsView(engine: engine, downloads: downloads, speeds: speeds, menu: menu, title: "More models")
         }
     }
 

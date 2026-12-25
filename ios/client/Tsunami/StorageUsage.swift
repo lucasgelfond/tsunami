@@ -13,19 +13,37 @@ enum StorageText {
         return "0 MB"
     }
 
-    static func free(_ bytes: Int64) -> String { "\(size(bytes)) free on iPhone" }
-
-    /// What the (i) beside each cache says.
-    static let conversationStateInfo = "We save the KV cache of recent conversations so that resumption is as quick as possible (ie not dependent on pre-filling the whole conversation)."
-    static let artifactCacheInfo = "Artifacts often fetch large libraries over the web. This caches them across future runs."
+    static func free(_ bytes: Int64) -> String { "\(size(bytes)) free" }
 }
 
-/// One model on the phone.
+/// One quant on the phone.
 struct StorageModelRow: Identifiable, Equatable {
     let id: String
     let name: String
     let quant: String
     let bytes: Int64
+    /// What the quants of one model share.
+    var model = ""
+    /// The saved profiles that use it.
+    var profiles: [String] = []
+}
+
+/// A model's quants on the phone.
+struct StorageModelGroup: Identifiable, Equatable {
+    let id: String
+    let name: String
+    let quants: [StorageModelRow]
+    /// Said only where it is not the one quant's own size.
+    var total: Int64? { quants.count > 1 ? quants.reduce(0) { $0 + $1.bytes } : nil }
+
+    static func of(_ rows: [StorageModelRow]) -> [StorageModelGroup] {
+        var order: [String] = []
+        for row in rows where !order.contains(row.model) { order.append(row.model) }
+        return order.map { model in
+            let quants = rows.filter { $0.model == model }
+            return StorageModelGroup(id: model, name: quants[0].name, quants: quants)
+        }
+    }
 }
 
 enum StorageCache: String, Equatable { case conversationState, artifacts
@@ -39,7 +57,7 @@ enum StorageAsk: Equatable {
 
     var title: String {
         switch self {
-        case .remove(let row): "Remove \(row.name) (\(row.quant))?"
+        case .remove(let row): "Remove \(row.name) \(row.quant)?"
         case .clear(let cache, _): "Clear \(cache.title.lowercased())?"
         }
     }
@@ -47,11 +65,12 @@ enum StorageAsk: Equatable {
     var message: String {
         switch self {
         case .remove(let row):
-            "This removes the model's files from this iPhone and frees \(StorageText.size(row.bytes)). You can download it again later."
+            "Frees \(StorageText.size(row.bytes)). " + (row.profiles.isEmpty ? "You can download it again later."
+                : "\(row.profiles.formatted(.list(type: .and))) \(row.profiles.count == 1 ? "uses it. It stays, and needs" : "use it. They stay, and need") it downloaded again.")
         case .clear(.artifacts, let bytes):
-            "This removes \(StorageText.size(bytes)) of libraries that pages saved. They are fetched again when a page needs them."
+            "Frees \(StorageText.size(bytes)). Libraries are downloaded again when a page needs them."
         case .clear(.conversationState, let bytes):
-            "This removes \(StorageText.size(bytes)) of saved conversation state. A conversation then takes longer to resume, once, until it is saved again."
+            "Frees \(StorageText.size(bytes)). Recent chats take longer to resume, once."
         }
     }
 

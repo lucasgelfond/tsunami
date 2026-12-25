@@ -5,8 +5,8 @@ import Foundation
 /// with its design.
 enum DebugScreen: String {
     case startMid, startEstimate, startDone, startOpen, onPick, onDownload, onReady
-    case picker, profiles, profile, profileChanged, profileEdit, profileDraft, profileSaving, profileOver, more, moreDownload, moreRemove, explore, main
-    case storage, storageInfo, chat, chatMissing, sidebar, sidebarHold, searchStart, search, searchNone, attach, toolLevels
+    case picker, profiles, profile, profileChanged, profileEdit, profileDraft, profileSaving, profileOver, more, moreDownload, explore, main
+    case storage, chat, chatMissing, sidebar, sidebarHold, searchStart, search, searchNone, attach, toolLevels
 
     /// The profiles the designs show.
     @MainActor static func seed(_ engine: EngineController, _ menu: ModelMenu) {

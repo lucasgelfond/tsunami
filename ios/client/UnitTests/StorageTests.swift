@@ -8,7 +8,7 @@ final class StorageFiguresTests: XCTestCase {
     func testTheHeadlineAndTheFreeSpaceFromKnownSizes() {
         let summary = StorageSummary(models: 23_800_000_000, cache: 600_000_000, free: 61_200_000_000)
         XCTAssertEqual(summary.headline, "24.4 GB")
-        XCTAssertEqual(summary.freeText, "61.2 GB free on iPhone")
+        XCTAssertEqual(summary.freeText, "61.2 GB free")
         XCTAssertEqual(StorageText.size(412_000_000), "412 MB")
         XCTAssertEqual(StorageText.size(18_000_000), "18 MB")
         XCTAssertEqual(StorageText.size(0), "0 MB")
@@ -34,18 +34,28 @@ final class StorageFiguresTests: XCTestCase {
         XCTAssertNil(summary.modelsLabel(width: 20), "a sliver has no room for its label")
     }
 
-    func testTheTwoExplanationsSayExactlyThis() {
-        XCTAssertEqual(StorageText.conversationStateInfo, "We save the KV cache of recent conversations so that resumption is as quick as possible (ie not dependent on pre-filling the whole conversation).")
-        XCTAssertEqual(StorageText.artifactCacheInfo, "Artifacts often fetch large libraries over the web. This caches them across future runs.")
+    func testQuantsStandUnderTheirModelWithATotalOnlyForSeveral() {
+        let small = StorageModelRow(id: "a", name: "Qwen 4 35B A3B", quant: "IQ2_XXS", bytes: 23_400_000_000, model: "unsloth/Qwen")
+        let other = StorageModelRow(id: "b", name: "LFM 3 1.7B", quant: "Q4_K_M", bytes: 1_100_000_000, model: "LiquidAI/LFM")
+        let large = StorageModelRow(id: "c", name: "Qwen 4 35B A3B", quant: "IQ2_XS", bytes: 24_500_000_000, model: "unsloth/Qwen")
+        let groups = StorageModelGroup.of([small, other, large])
+        XCTAssertEqual(groups.map(\.name), ["Qwen 4 35B A3B", "LFM 3 1.7B"])
+        XCTAssertEqual(groups[0].quants, [small, large])
+        XCTAssertEqual(groups[0].total, 47_900_000_000)
+        XCTAssertNil(groups[1].total)
     }
 
     func testRemovingAndClearingAskWhatGoesItsSizeAndThatItCanComeBack() {
         let row = StorageModelRow(id: "x", name: "Qwen 4 35B A3B", quant: "IQ2_XS", bytes: 22_800_000_000)
         let remove = StorageAsk.remove(row)
-        XCTAssertEqual(remove.title, "Remove Qwen 4 35B A3B (IQ2_XS)?")
+        XCTAssertEqual(remove.title, "Remove Qwen 4 35B A3B IQ2_XS?")
         XCTAssertTrue(remove.message.contains("22.8 GB"))
         XCTAssertTrue(remove.message.contains("download it again"))
         XCTAssertEqual(remove.button, "Remove")
+        let one = StorageModelRow(id: "x", name: "Qwen 4 35B A3B", quant: "IQ2_XS", bytes: 24_500_000_000, profiles: ["Default"])
+        XCTAssertEqual(StorageAsk.remove(one).message, "Frees 24.5 GB. Default uses it. It stays, and needs it downloaded again.")
+        let two = StorageModelRow(id: "x", name: "Qwen 4 35B A3B", quant: "IQ2_XS", bytes: 24_500_000_000, profiles: ["Default", "Fast replies"])
+        XCTAssertEqual(StorageAsk.remove(two).message, "Frees 24.5 GB. Default and Fast replies use it. They stay, and need it downloaded again.")
         let clear = StorageAsk.clear(.artifacts, bytes: 18_000_000)
         XCTAssertEqual(clear.title, "Clear artifact cache?")
         XCTAssertTrue(clear.message.contains("18 MB"))

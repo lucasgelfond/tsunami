@@ -37,7 +37,7 @@ extension EngineController {
         of variant: ModelVariant, name: String, context: Int, kv: KVPrecision, slots: Int?, weightCap: UInt64?,
         drafter: String = "none", replacing old: TsunamiStore.Profile?, makeDefault: Bool
     ) -> TsunamiStore.Profile? {
-        if let old, old.name != name { TsunamiStore.shared.deleteProfile(old.id) }
+        if let old, old.name != name || old.modelFileID != Self.modelFileID(variant) { TsunamiStore.shared.deleteProfile(old.id) }
         let id = TsunamiStore.shared.saveProfile(
             name: name, modelFileID: Self.modelFileID(variant), kvCodec: kv.rawValue, contextTokens: context,
             expertSlots: slots, weightCapBytes: weightCap, drafter: drafter, makeDefault: makeDefault)
