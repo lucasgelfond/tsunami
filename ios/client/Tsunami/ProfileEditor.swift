@@ -43,7 +43,7 @@ struct ProfileEditor: View {
             header
             ScrollView {
                 VStack(spacing: 12) {
-                    if ModelCatalog.isDownloaded(model) { Tuning(engine: engine, settings: settings) }
+                    Tuning(engine: engine, settings: settings)
                     profiles
                     if let warning { warningLine(warning) }
                     if LiveMemoryPressure.shouldWarnLargeContext(modelBytes: model.approxBytes, contextTokens: settings.context, deviceTotalBytes: ProcessInfo.processInfo.physicalMemory) {
@@ -545,7 +545,8 @@ struct ProfileEditor: View {
     }
 }
 
-/// GPU tuning: a check where it holds for the chosen setting, a button where it does not.
+/// GPU tuning: a check where it holds for the chosen setting, a button where it does not. It stays for a quant that is not on the
+/// phone, with nothing to tap, so that the page does not move from one quant to the next.
 private struct Tuning: View {
     @ObservedObject var engine: EngineController
     @ObservedObject var settings: ProfileSettings
@@ -571,7 +572,7 @@ private struct Tuning: View {
                     .padding(.vertical, 4)
                     .contentShape(Rectangle())
                     // Only a setting that is known to fit can be loaded to tune it.
-                    .disabled(engine.isBusy || settings.plan != .done)
+                    .disabled(engine.isBusy || settings.plan != .done || !ModelCatalog.isDownloaded(model))
             }
         }
         .padding(.horizontal, 16)

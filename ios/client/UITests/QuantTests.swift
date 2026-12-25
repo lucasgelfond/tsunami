@@ -200,10 +200,12 @@ final class QuantTests: XCTestCase {
         openDefault()
         XCTAssertTrue(app.buttons["Save"].exists)
         XCTAssertTrue(app.buttons["Save and set default"].exists)
+        let tuning = app.staticTexts["GPU tuning"].frame.minY
         pick("Q3_K_XL")
         XCTAssertTrue(app.buttons["Download and save"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Download, save and set default"].exists)
         XCTAssertFalse(app.buttons["Save"].exists)
+        XCTAssertEqual(app.staticTexts["GPU tuning"].frame.minY, tuning, "the page does not move for a quant that is not here")
         XCTAssertTrue(app.staticTexts["32K"].exists, "less context, where 64K does not fit")
         XCTAssertFalse(text(containing: "Lowered").exists)
         shot("bigger-quant")
