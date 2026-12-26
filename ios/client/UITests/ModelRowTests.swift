@@ -17,6 +17,13 @@ final class ModelRowTests: XCTestCase {
     /// Opens the app with no speeds known and none worked out by itself.
     private func open(_ environment: [String: String]) {
         continueAfterFailure = false
+        // Each plan takes long enough for its dots to be seen: a wait first looks after a second.
+        var reset = URLRequest(url: URL(string: "http://127.0.0.1:\(Engine.port)/sim/reset")!)
+        reset.httpMethod = "POST"
+        reset.httpBody = Data(#"{"plan_seconds": 2}"#.utf8)
+        let done = expectation(description: "reset")
+        URLSession.shared.dataTask(with: reset) { _, _, _ in done.fulfill() }.resume()
+        wait(for: [done], timeout: 10)
         app = XCUIApplication()
         app.launchArguments = ["-tsunami_speed_estimates", "none", "-tsunami_estimates_planner", "1", "-tsunami_chat_speeds", "none", "-tsunami_planned_speeds", "none",
                                "-tsunami_failed_estimates", "(" + (Self.builtIn + Self.hubModels).map { "\"\($0)\"" }.joined(separator: ",") + ")"]

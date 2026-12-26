@@ -97,7 +97,7 @@ final class WritingCardTests: XCTestCase {
     }
 
     func testScrollingUpStaysAndBackAtTheEndFollowsAgain() {
-        open("Please longfile now")
+        open("Please very longfile now")
         XCTAssertTrue(area.waitForExistence(timeout: 30))
         let tall = NSPredicate { _, _ in (self.state("logical") ?? 0) >= 20 }
         wait(for: [expectation(for: tall, evaluatedWith: nil)], timeout: 40)
@@ -308,7 +308,7 @@ final class WritingCardTests: XCTestCase {
         app.launchOnPort()
         if !app.buttons["Didn’t finish long-notes.md"].waitForExistence(timeout: 6) {
             app.buttons["Chats"].tap()
-            let chat = app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'longfile'")).firstMatch
+            let chat = app.buttons.matching(NSPredicate(format: "label CONTAINS 'longfile'")).firstMatch
             XCTAssertTrue(chat.waitForExistence(timeout: 5), "the chat is in the sidebar")
             chat.tap()
         }

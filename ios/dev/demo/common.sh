@@ -83,7 +83,7 @@ engine_pid=""
 # The stand-in engine on our own port. Only a process of this worktree's engine.py on this port is ever stopped.
 start_stand_in_engine() {
   pkill -f "$root/dev/sim/engine.py" 2>/dev/null || true
-  TSUNAMI_ENGINE_PORT="$DEMO_PORT" nohup python3 "$root/dev/sim/engine.py" > "$work/engine.log" 2>&1 &
+  TSUNAMI_MEASURED=1 TSUNAMI_ENGINE_PORT="$DEMO_PORT" nohup python3 "$root/dev/sim/engine.py" > "$work/engine.log" 2>&1 &
   engine_pid=$!
   sleep 1
   kill -0 "$engine_pid" 2>/dev/null || { echo "the stand-in engine did not start (port $DEMO_PORT busy?): $(cat "$work/engine.log")" >&2; return 1; }

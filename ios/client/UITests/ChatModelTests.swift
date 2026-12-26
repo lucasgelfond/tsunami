@@ -83,7 +83,8 @@ final class ChatModelTests: XCTestCase {
         _ = call("sim/reset", body: ["load_seconds": load, "unload_seconds": unload, "speed": speed, "first_load": firstLoad, "phases": phases])
         app = XCUIApplication()
         // The test before may have ended the app in the middle of a load, which counts as a crash.
-        app.launchArguments = ["-tsunami_selected_model", Self.qwen, "-tsunami_load_deaths", "0"]
+        // The app saves files without asking unless told to; these tests are about the question.
+        app.launchArguments = ["-tsunami_selected_model", Self.qwen, "-tsunami_load_deaths", "0", "-tsunami_tool_files", "ask"]
         // Without this, whether the chats of the uncensored Qwen were moved earlier would decide a test.
         if maskMove { app.launchArguments += ["-tsunami_chats_moved_to_original_qwen", "0"] }
         if let chats { app.launchEnvironment["TSUNAMI_CHATS"] = String(data: try! JSONSerialization.data(withJSONObject: chats), encoding: .utf8) }

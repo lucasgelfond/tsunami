@@ -430,7 +430,7 @@ def script(messages):
         body = "\n".join('Line %d: "quoted" \\ back, caf\u00e9, and some more words to fill it' % i for i in range(1, 71))
         return call("files", action="write", name="slow-notes.md", text=body + "\n")
     if "longfile" in asked:
-        body = "\n".join('Line %d: "quoted" \\ back, caf\u00e9, and some more words to fill it' % i for i in range(1, 71))
+        body = "\n".join('Line %d: "quoted" \\ back, caf\u00e9, and some more words to fill it' % i for i in range(1, 211 if "very longfile" in asked else 71))
         return call("files", action="write", name="long-notes.md", text=body + "\n")
     # An edit's call waits eight seconds before its last piece, as a model does before it closes the call: the area is there to be seen.
     def held(**args):
@@ -858,9 +858,9 @@ class Handler(BaseHTTPRequestHandler):
             if body.get("return_token_ids"):
                 self.wfile.write(b"data: " + json.dumps({"choices": [], "token_ids": [1000 + number]}).encode() + b"\n\n")
                 self.wfile.flush()
-        # The speed and the first wait of the model asked for are the ones measured on the iPhone 16 Pro Max (see MEASURED).
+        # The demos show the speeds measured on the iPhone 16 Pro Max (see MEASURED); a test gets the speed it asked for.
         model = str(body.get("model") or STATE["model"] or "").lower()
-        first_wait, speed = next((v for k, v in MEASURED.items() if k in model), (1.0, SPEED))
+        first_wait, speed = next((v for k, v in MEASURED.items() if k in model and os.environ.get("TSUNAMI_MEASURED")), (1.0, SPEED))
         if body.get("temperature") == 0 and body.get("max_tokens"):
             # The app times a drafter: quick, and twice as fast with one.
             first_wait, speed = 0.05, SPEED * (4 if STATE.get("drafting") == "dflash2" else 2)
