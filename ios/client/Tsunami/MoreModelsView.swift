@@ -142,6 +142,7 @@ struct MoreModelsView: View {
         .onTapGesture { editing = .init(model: quant, profile: saved) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(model.name), \(name), \(quant.quantLabel)")
+        .accessibilityValue(figures.speed.map { "\(speedLabel($0)) tokens per second" } ?? "")
         .accessibilityAddTraits(inUse ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { editing = .init(model: quant, profile: saved) }
         .accessibilityIdentifier("profile-\(name)-\(quant.quantLabel)")
